@@ -75,6 +75,20 @@ export function createGfx(host, qs) {
     pool = new THREE.Mesh(pg, poolMat); pool.scale.setScalar(T.pool.radius); pool.frustumCulled = false; scene.add(pool);
   }
   gfx.pool = pool;
+  // multiplayer: ONE shared extra torch that follows the nearest remote player (constant light count, so no shader recompiles) + a ground pool per remote
+  const mpOn = !!CFG.net.enabled && qs.get('mp') !== '0';
+  const lamp2 = torchOn && mpOn ? new THREE.PointLight(T.color, 0, T.distance, T.decay) : null; if (lamp2) { lamp2.castShadow = false; scene.add(lamp2); }
+  gfx.lamp2 = lamp2;
+  gfx.makePool = () => { if (!pool) return null; const m = new THREE.Mesh(pool.geometry, pool.material); m.scale.setScalar(T.pool.radius); m.frustumCulled = false; scene.add(m); return m; };
+  gfx.updateTorch2 = (t, has, x, y, z, yaw) => {
+    if (!lamp2) return;
+    if (!has) { lamp2.intensity = 0; return; }
+    const F = T.flicker, w = F.speed, u = t + 3.7;
+    const fl = 0.55 * Math.sin(u * 7.1 * w) + 0.30 * Math.sin(u * 13.7 * w + 1.3) + 0.15 * Math.sin(u * 23.3 * w + 2.6);
+    lamp2.intensity = T.intensity * (1 + F.intensity * fl);
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), lx = fz, lz = -fx;
+    lamp2.position.set(x + fx * T.offset.forward + lx * T.offset.left, y + T.height, z + fz * T.offset.forward + lz * T.offset.left);
+  };
   // call once per frame: places the torch relative to the player's facing and applies the smooth layered-sine flicker
   gfx.updateTorch = (t, x, y, z, yaw) => {
     if (!torchOn) { lamp.intensity = 0; return; }

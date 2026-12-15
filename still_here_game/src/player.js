@@ -38,9 +38,9 @@ export class Player {
   get downed() { return this.state === 'downed'; }
   get alive() { return this.state === 'normal'; }
 
-  teleport(x, z, yaw) { this.x = x; this.z = z; this._ax = x; this._az = z; if (yaw !== undefined) this.yaw = yaw; this.kx = this.kz = 0; }
+  teleport(x, z, yaw) { this.tpN = (this.tpN || 0) + 1; this.x = x; this.z = z; this._ax = x; this._az = z; if (yaw !== undefined) this.yaw = yaw; this.kx = this.kz = 0; }
   fullRestore() {
-    this.hp = this.maxHp; this.state = 'normal'; this.invuln = 0.8; this.atk.active = false; this.atk.comboT = 0; this.dodgeEl = 99; this.dodgeCd = 0; this.flash = 0; this.sinceHurt = 99;
+    this.tpN = (this.tpN || 0) + 1; this.hp = this.maxHp; this.state = 'normal'; this.invuln = 0.8; this.atk.active = false; this.atk.comboT = 0; this.dodgeEl = 99; this.dodgeCd = 0; this.flash = 0; this.sinceHurt = 99;
   }
   setDowned(on) { this.state = on ? 'downed' : 'normal'; if (on) { this.atk.active = false; this.dodgeEl = 99; this.kx = this.kz = 0; } }
   impulse(dist, dx, dz) { const l = Math.hypot(dx, dz) || 1; this.kx += dx / l * dist * 10; this.kz += dz / l * dist * 10; }

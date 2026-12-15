@@ -3,7 +3,8 @@
 // If anything fails the caller keeps the placeholder capsule.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadBurdenAnim, ANIM_AUTHORED_SPEED, ANIM_HIT_TIME } from 'sh/burden_loader';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { loadBurdenAnim, makeAnimator, ANIM_AUTHORED_SPEED, ANIM_HIT_TIME } from 'sh/burden_loader';
 import { CFG } from 'sh/config';
 
 export { ANIM_AUTHORED_SPEED, ANIM_HIT_TIME };
@@ -55,7 +56,20 @@ export async function loadBurdenModel(gfx, o = {}) {
   root.scale.setScalar(scale); root.position.y = -footY * scale;
   root.traverse((n) => { n.frustumCulled = false; });
   const wrap = new THREE.Group(); wrap.name = 'BurdenWrap'; wrap.add(root);
-  return { root: wrap, inner: root, animator, mats, scale, naturalH, texMode: b.texMode, parts: merged || meshes, loadMs: Math.round(performance.now() - t0) };
+  // another Burden for a remote player: cloned skeleton + skinned meshes (shared geometry and textures), own materials (flash/tint are per player) and own animator
+  const makeInstance = () => {
+    const w = cloneSkinned(wrap), inner2 = w.children[0], mats2 = [];
+    w.traverse((n) => {
+      n.frustumCulled = false;
+      if (!n.isSkinnedMesh) return;
+      const m = n.material, nm = new THREE.MeshLambertMaterial({ map: m.map, normalMap: m.normalMap, aoMap: m.aoMap, side: m.side, color: m.color.clone() });
+      nm.userData.base = m.userData.base || 0; nm.emissive.setScalar(nm.userData.base); if (m.normalScale) nm.normalScale.copy(m.normalScale);
+      nm.name = m.name; gfx.bend(nm, false); n.material = nm; mats2.push(nm);
+    });
+    const an = makeAnimator(inner2, b.animations); an.play('Idle_ShoulderHammer', { fade: 0 }); an.update(0);
+    return { root: w, inner: inner2, animator: an, mats: mats2 };
+  };
+  return { root: wrap, inner: root, animator, mats, scale, naturalH, texMode: b.texMode, parts: merged || meshes, loadMs: Math.round(performance.now() - t0), makeInstance };
 }
 
 const CF = 0.12;   // default crossfade (s)

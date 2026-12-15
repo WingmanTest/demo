@@ -51,3 +51,10 @@ Hit-stop is a brief dt slow-down; dialogue freezes the simulation.
 
 ## Tests
 `tests/` has Playwright scripts (Chrome/WebKit, touch emulation, 390x844). They drive the game through `window.__game` and CDP touch events.
+
+
+## Multiplayer (v10, Photon Realtime)
+- Official Photon Realtime JS SDK 4.4.0 (npm `photon-realtime`) vendored as an ES module in `vendor/photon/photon-realtime.js`; three's SkeletonUtils vendored for cloning remote Burdens. App ID + tuning live in `CFG.net`.
+- `net.js` transport (connect via wss:443, region `usw`, room `prologue-N`, rolls to the next shard when full, auto-reconnect), `mp.js` glue, `remote.js` remote players (+ the clock-offset `Stream`). Enemies got an authority flag (`enemies.js`): the Photon master client simulates, everyone else renders interpolated replicas and sends hit/wake requests to the master.
+- Flags: `?mp=0` single player, `?name=`, `?room=` (private room base), `?maxp=`, `?region=`, `?fps=1` also shows ping/host in the status chip.
+- Tests: `tests/mp_t*.py` (Playwright, real Photon cloud; always use a unique `?room=`).

@@ -2,14 +2,19 @@
 import * as THREE from 'three';
 import { CFG } from 'sh/config';
 import { bus } from 'sh/events';
-import { clamp, lerp, dampAngle, smooth, yawOf, rng } from 'sh/util';
+import { clamp, lerp, dampAngle, smooth, yawOf, rng, angDiff } from 'sh/util';
 import { makeActor } from 'sh/actor';
 import { inSector, inCircle, inRect, dmgNumber } from 'sh/combat';
+
+// Multiplayer hooks (set by mp.js; all null in single player). The master client simulates enemies (authority = true); the others render replicas.
+export const netHooks = { hit: null, wake: null, hitApplied: null, reset: null };
+export const FOE_STATES = ['dormant', 'waking', 'rising', 'idle', 'chase', 'windup', 'strike', 'recover', 'stagger', 'dead'];
+export const FOE_ATKS = ['', 'swipe', 'slam', 'cleave', 'charge'];
 
 export class Foe {
   constructor(gfx, level, tele, o) {
     this.level = level; this.tele = tele; this.gfx = gfx;
-    this.id = o.id; this.kind = o.kind; this.pocket = o.pocket || null;
+    this.id = o.id; this.idx = o.idx || 0; this.kind = o.kind; this.pocket = o.pocket || null;
     const C = o.kind === 'boss' ? CFG.boss : CFG.enemy; this.C = C;
     this.radius = C.radius; this.height = C.height; this.maxHp = C.hp; this.name = o.name || '';
     this.sx = o.x; this.sz = o.z; this.sYaw = o.yaw || 0;
@@ -24,6 +29,7 @@ export class Foe {
         sp.position.set(Math.sin(a) * 0.48, C.height / 2 + 0.27, Math.cos(a) * 0.48); sp.frustumCulled = false; this.actor.roll.add(sp);
       }
     }
+    this.authority = true; this.buf = []; this.applied = null; this.netRt = 0; this.hc = 0; this.tgt = null; this.struckSet = new Set();
     this.reset();
   }
 
@@ -39,11 +45,20 @@ export class Foe {
   get alive() { return this.state !== 'dead'; }
   get awake() { return this.state !== 'dormant' && this.state !== 'dead'; }
 
-  wake(delay) { if (this.state === 'dormant') { this.state = 'waking'; this.wakeDelay = delay || 0; } }
+  wake(delay) {
+    if (!this.authority) { if (this.state === 'dormant' && netHooks.wake) netHooks.wake(this, delay || 0); return; }
+    if (this.state === 'dormant') { this.state = 'waking'; this.wakeDelay = delay || 0; }
+  }
 
   takeHit(dmg, fromX, fromZ, knock) {
     if (!this.targetable) return;
-    this.hp -= dmg; this.flash = 0.14;
+    if (!this.authority) {   // replica: the master applies the damage; we only show the cosmetic feedback right away
+      this.flash = 0.14; dmgNumber(this.x, this.height + 0.1, this.z, String(Math.round(dmg)), 'foe'); bus.emit('foeHit', { foe: this });
+      if (netHooks.hit) netHooks.hit(this, dmg, fromX, fromZ, knock);
+      return;
+    }
+    this.hp -= dmg; this.flash = 0.14; this.hc = (this.hc + 1) & 255;
+    if (netHooks.hitApplied) netHooks.hitApplied(this, dmg);
     const dx = this.x - fromX, dz = this.z - fromZ, l = Math.hypot(dx, dz) || 1, k = (knock || 0) * this.C.knockMul * 10;
     this.kx += dx / l * k; this.kz += dz / l * k;
     dmgNumber(this.x, this.height + 0.1, this.z, String(Math.round(dmg)), 'foe');
@@ -74,13 +89,14 @@ export class Foe {
   }
 
   beginAttack(pl, pick) {
-    this.cur = pick; this.state = 'windup'; this.st = 0; this.struck = false; this.lastAtk = pick.name;
+    this.cur = pick; this.state = 'windup'; this.st = 0; this.struck = false; this.struckSet = new Set(); this.lastAtk = pick.name;
     this.telegraph = this.tele.create(pick.def);
     this.lockYaw = this.yaw;
   }
 
   update(dt, ctx) {
-    const pl = ctx.player, C = this.C, lvl = this.level;
+    if (!this.authority) { this.updateReplica(dt, ctx); return; }
+    const pl = ctx.pickTarget ? ctx.pickTarget(this) : ctx.player, C = this.C, lvl = this.level; this.tgt = pl;
     const dx = pl.x - this.x, dz = pl.z - this.z, dist = Math.hypot(dx, dz);
     this.flash -= dt;
     const aware = pl.alive;
@@ -122,7 +138,7 @@ export class Foe {
         this.dashT += dt; const A = this.cur.def;
         const sp = A.length / A.dashTime;
         lvl.moveCircle(this, Math.sin(this.yaw) * sp * dt, Math.cos(this.yaw) * sp * dt, this.radius, true);
-        if (!this.struck && pl.alive && Math.hypot(pl.x - this.x, pl.z - this.z) < this.radius + pl.actor.radius + 0.35) { this.struck = true; pl.takeHit(A.damage, this.x, this.z, A.knock); }
+        for (const q of (ctx.players || [pl])) if (!this.struckSet.has(q) && q.alive && Math.hypot(q.x - this.x, q.z - this.z) < this.radius + q.actor.radius + 0.35) { this.struckSet.add(q); q.takeHit(A.damage, this.x, this.z, A.knock); }
         if (this.dashT >= A.dashTime) { this.state = 'recover'; this.st = A.recover; ctx.camera.shake(0.12, 0.2); }
         break;
       }
@@ -147,16 +163,78 @@ export class Foe {
   strike(ctx) {
     const A = this.cur.def, pl = ctx.player;
     this.dropTelegraph(); this.actor.setTint(0, 0, 0);
-    if (A.shape === 'rect') { this.state = 'strike'; this.dashT = 0; this.struck = false; return; }
-    let hit = false;
-    if (pl.alive) {
-      if (A.shape === 'circle') hit = inCircle(this.x, this.z, A.radius, pl.x, pl.z, pl.actor.radius);
-      else hit = inSector(this.x, this.z, this.yaw, A.radius, A.arcDeg, pl.x, pl.z, pl.actor.radius);
+    if (A.shape === 'rect') { this.state = 'strike'; this.dashT = 0; this.struck = false; this.struckSet = new Set(); return; }
+    const victims = [];
+    for (const q of (ctx.players || [pl])) {
+      if (!q.alive) continue;
+      const hit = A.shape === 'circle' ? inCircle(this.x, this.z, A.radius, q.x, q.z, q.actor.radius) : inSector(this.x, this.z, this.yaw, A.radius, A.arcDeg, q.x, q.z, q.actor.radius);
+      if (hit) victims.push(q);
     }
     if (A.lunge) { this.kx += Math.sin(this.yaw) * A.lunge * 10; this.kz += Math.cos(this.yaw) * A.lunge * 10; }
-    if (hit) pl.takeHit(A.damage, this.x, this.z, A.knock);
+    for (const q of victims) q.takeHit(A.damage, this.x, this.z, A.knock);
     if (this.kind === 'boss') { ctx.camera.shake(A.shape === 'circle' ? 0.35 : 0.18, 0.3); }
     this.state = 'recover'; this.st = A.recover;
+  }
+
+  // ---------------------------------------------------------------- multiplayer
+  // wire format of one enemy: [x, z, yaw, hp, stateIdx, st, atkIdx, hitCounter] (the master sends it ~10 Hz)
+  netState() {
+    const r2 = (v) => Math.round(v * 100) / 100;
+    return [r2(this.x), r2(this.z), r2(this.yaw), Math.round(this.hp * 10) / 10, FOE_STATES.indexOf(this.state), r2(this.st || 0), this.cur ? FOE_ATKS.indexOf(this.cur.name) : 0, this.hc];
+  }
+  netPush(t, a) { this.buf.push({ t, x: a[0], z: a[1], yaw: a[2], hp: a[3], s: a[4], st: a[5], k: a[6], hc: a[7] }); if (this.buf.length > 40) this.buf.shift(); }
+  attackDef(name) { return { name, def: name === 'swipe' ? CFG.enemy.attack : CFG.boss.attacks[name] }; }
+
+  // authority true = this client simulates it (master); false = replica driven by the master's snapshots
+  setAuthority(on) {
+    if (on === this.authority) return;
+    if (on) {   // host migration: continue from the last replicated state
+      this.authority = true; this.buf.length = 0; this.applied = null;
+      if (this.state === 'waking') { this.state = 'rising'; this.st = 0; }
+      this.atkCd = 0.5; this.struckSet = new Set(); this.lockYaw = this.yaw; this.dashT = 0; this.kx = this.kz = 0; this.wakeDelay = 0;
+      if (this.state === 'windup') { if (!this.cur) { this.state = 'chase'; this.dropTelegraph(); } else if (!this.telegraph) this.telegraph = this.tele.create(this.cur.def); }
+    } else {
+      this.authority = false; this.dropTelegraph(); this.reset(); this.buf.length = 0; this.applied = null; this.cur = null; this.hc = 0;
+    }
+  }
+
+  applyNet(a, ctx) {
+    const first = !this.applied, prev = this.state; this.applied = a;
+    const ns = FOE_STATES[a.s] || 'dormant';
+    this.hp = a.hp; this.st = a.st;
+    if (!first && a.hc !== this.hc) { this.flash = 0.14; bus.emit('foeHit', { foe: this }); }
+    this.hc = a.hc;
+    if (ns === prev && !first) return;
+    if (prev === 'windup') { this.dropTelegraph(); this.actor.setTint(0, 0, 0); }
+    this.state = ns;
+    const nm = FOE_ATKS[a.k]; if (nm) this.cur = this.attackDef(nm);
+    if (ns === 'dead') { this.dropTelegraph(); this.actor.setTint(0, 0, 0); this.deadT = first ? 9 : 0; this.hp = 0; if (!first) bus.emit('foeDied', { foe: this }); }
+    else if (!first) {
+      if (ns === 'rising' && prev !== 'rising') bus.emit('foeWoke', { foe: this });
+      if (ns === 'recover' && prev === 'windup' && this.kind === 'boss' && ctx && Math.hypot(ctx.player.x - this.x, ctx.player.z - this.z) < 14 && this.cur) ctx.camera.shake(this.cur.def.shape === 'circle' ? 0.35 : 0.18, 0.3);
+      if (ns === 'recover' && prev === 'strike' && ctx) ctx.camera.shake(0.12, 0.2);
+    }
+  }
+
+  updateReplica(dt, ctx) {
+    const buf = this.buf, rt = this.netRt;
+    if (buf.length) {
+      let i = buf.length - 1; while (i > 0 && buf[i].t > rt) i--;
+      const a = buf[i], b = buf[i + 1];
+      if (a !== this.applied) this.applyNet(a, ctx);
+      if (b && rt > a.t && b.t > a.t && Math.hypot(b.x - a.x, b.z - a.z) < 6) { const k = clamp((rt - a.t) / (b.t - a.t), 0, 1); this.x = lerp(a.x, b.x, k); this.z = lerp(a.z, b.z, k); this.yaw = a.yaw + angDiff(a.yaw, b.yaw) * k; }
+      else { this.x = a.x; this.z = a.z; this.yaw = a.yaw; }
+      if (this.state === 'rising' || this.state === 'windup') this.st = a.st + Math.max(0, rt - a.t);
+      while (buf.length > 3 && buf[1].t < rt - 0.4) buf.shift();
+    }
+    this.flash -= dt;
+    if (this.state === 'rising') this.pose(this.st / this.C.riseTime);
+    else if (this.state === 'windup' && this.cur) {
+      const A = this.cur.def, p = clamp(this.st / A.windup, 0, 1);
+      if (!this.telegraph) this.telegraph = this.tele.create(A);
+      this.telegraph.set(this.x, this.z, this.yaw, p); this.actor.setTint(0.35 * p, 0.04 * p, 0.02 * p);
+    } else if (this.state === 'dead') this.deadT += dt;
+    this.visuals(dt);
   }
 
   visuals(dt) {
@@ -181,7 +259,7 @@ export class FoeManager {
     const R = rng(5);
     for (const e of level.data.encounters) {
       e.spawns.forEach((s, i) => {
-        this.list.push(new Foe(gfx, level, tele, { id: e.id + '_' + i, kind: e.kind === 'boss' ? 'boss' : 'trash', pocket: e.kind === 'pocket' ? e.id : (e.kind === 'boss' ? 'boss' : null), x: s.x, z: s.z, yaw: R() * 6.28, name: e.kind === 'boss' ? CFG.boss.name : 'Stirred pilgrim' }));
+        this.list.push(new Foe(gfx, level, tele, { idx: this.list.length, id: e.id + '_' + i, kind: e.kind === 'boss' ? 'boss' : 'trash', pocket: e.kind === 'pocket' ? e.id : (e.kind === 'boss' ? 'boss' : null), x: s.x, z: s.z, yaw: R() * 6.28, name: e.kind === 'boss' ? CFG.boss.name : 'Stirred pilgrim' }));
       });
     }
     this.boss = this.list.find((f) => f.kind === 'boss');
@@ -192,10 +270,10 @@ export class FoeManager {
     const L = this.list, pl = ctx.player;
     for (let i = 0; i < L.length; i++) {
       const a = L[i]; if (!a.targetable && a.state !== 'rising') continue;
-      for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (!b.targetable && b.state !== 'rising') continue; push(a, b, 0.5, this.level); }
+      for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (!b.targetable && b.state !== 'rising') continue; if (a.authority && b.authority) push(a, b, 0.5, this.level); }
       if (pl.alive && a.targetable) {
         const dx = pl.x - a.x, dz = pl.z - a.z, d = Math.hypot(dx, dz), m = a.radius + pl.actor.radius * 0.85;
-        if (d < m && d > 0.001) { const o = (m - d), wp = a.kind === 'boss' ? 0.8 : 0.3; this.level.moveCircle(pl, dx / d * o * wp, dz / d * o * wp, pl.actor.radius); this.level.moveCircle(a, -dx / d * o * (1 - wp), -dz / d * o * (1 - wp), a.radius, true); }
+        if (d < m && d > 0.001) { const o = (m - d), wp = a.authority ? (a.kind === 'boss' ? 0.8 : 0.3) : 1; this.level.moveCircle(pl, dx / d * o * wp, dz / d * o * wp, pl.actor.radius); if (a.authority) this.level.moveCircle(a, -dx / d * o * (1 - wp), -dz / d * o * (1 - wp), a.radius, true); }
       }
     }
   }
@@ -204,8 +282,10 @@ export class FoeManager {
   trashLeft() { return this.list.filter((f) => f.kind === 'trash' && f.alive).length; }
   trashTotal() { return this.list.filter((f) => f.kind === 'trash').length; }
   engaged(x, z, r) { return this.list.some((f) => (f.state === 'chase' || f.state === 'windup' || f.state === 'recover' || f.state === 'strike') && Math.hypot(f.x - x, f.z - z) < r); }
-  dropAggro() { for (const f of this.list) if (f.state === 'windup') { f.dropTelegraph(); f.state = 'idle'; f.cur = null; f.actor.setTint(0, 0, 0); } }
-  resetLiving() { for (const f of this.list) if (f.state !== 'dead') f.reset(); }
+  dropAggro() { for (const f of this.list) if (f.authority && f.state === 'windup' && (!f.tgt || !this.localPlayer || f.tgt === this.localPlayer)) { f.dropTelegraph(); f.state = 'idle'; f.cur = null; f.actor.setTint(0, 0, 0); } }
+  resetLiving() { if (netHooks.reset && netHooks.reset()) return; this.resetLivingNow(); }
+  resetLivingNow() { for (const f of this.list) if (f.authority && f.state !== 'dead') f.reset(); }
+  setAuthority(on) { for (const f of this.list) f.setAuthority(on); }
   nearestAlive(x, z) { let b = null, bd = 1e9; for (const f of this.list) if (f.alive) { const d = Math.hypot(f.x - x, f.z - z); if (d < bd) { bd = d; b = f; } } return b; }
 }
 

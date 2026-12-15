@@ -17,6 +17,7 @@ import { Targeting } from 'sh/targeting';
 import { DeathFlow } from 'sh/deathflow';
 import { Collapse } from 'sh/collapse';
 import { loadBurdenModel } from 'sh/burden';
+import { Multiplayer } from 'sh/mp';
 
 async function boot() {
   if (DBG.safe) document.documentElement.classList.add('sim');
@@ -30,17 +31,22 @@ async function boot() {
   const tele = new Telegraphs(gfx, level);
   const player = new Player(gfx, level, tele, { god: DBG.god });
   // Burden (animated player model). Loads in parallel with the rest of boot; any failure keeps the placeholder capsule.
+  let burdenModel = null;
   const burdenInfo = { state: DBG.qs.has('nomodel') ? 'skipped' : 'loading', texMode: '', err: '' };
   const burdenP = DBG.qs.has('nomodel') ? Promise.resolve() : loadBurdenModel(gfx, { forceJpg: DBG.qs.has('jpg'), base: DBG.qs.get('burdenbase') || undefined })
-    .then((b) => { player.attachBurden(b); Object.assign(burdenInfo, { state: 'ok', texMode: b.texMode, ms: b.loadMs, scale: b.scale, naturalH: b.naturalH, parts: b.parts }); })
+    .then((b) => { burdenModel = b; player.attachBurden(b); Object.assign(burdenInfo, { state: 'ok', texMode: b.texMode, ms: b.loadMs, scale: b.scale, naturalH: b.naturalH, parts: b.parts }); })
     .catch((e) => { burdenInfo.state = 'failed'; burdenInfo.err = String(e && e.message || e); console.warn('[burden] load failed, keeping the capsule:', e); });
   const foes = new FoeManager(gfx, level, tele);
   const quest = new Quest(gfx, level, player, foes, ui, camera);
   const death = new DeathFlow({ player, ui, foes, quest, camera });
   const collapse = new Collapse(gfx, level, world, player, camera, ui);
   const targeting = new Targeting(gfx, level); targeting.foes = foes;
+  foes.localPlayer = player;
   const ctx = { player, foes, camera, level, tele, targeting, input };
-  window.__game = { burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
+  // online multiplayer (Photon). ?mp=0 or any failure keeps the exact single-player game.
+  const mp = (CFG.net.enabled && DBG.qs.get('mp') !== '0') ? new Multiplayer({ gfx, level, camera, ui, player, foes, tele, quest, death, ctx, qs: DBG.qs, getBurden: () => burdenModel }) : null;
+  if (!mp) { const cs = document.getElementById('netstat'); if (cs) cs.style.display = 'none'; }
+  window.__game = { mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
 
   // enemy bars
   const bars = new Map(); for (const f of foes.list) bars.set(f, ui.makeFoeBar(f.kind === 'boss'));
@@ -98,6 +104,7 @@ async function boot() {
     const dlg = ui.dialogueOpen;
     input.setEnabled(!dlg && !player.locked);
     const mv = input.poll(); const events = input.drain();
+    if (mp) mp.pre(dt);
     if (!dlg) {
       if (player.hitStop > 0) { player.hitStop -= dt; dt *= 0.08; }
       time += dt;
@@ -111,12 +118,13 @@ async function boot() {
       foes.update(dt, ctx);
       targeting.update(dt, player, foes, input);
       tele.update(dt); collapse.update(dt); quest.update(dt, time); death.update(dt);
-    } else { quest.update(0, time); }
+    } else { quest.update(0, time); if (mp && mp.active) { foes.update(dt, ctx); tele.update(dt); } }
 
     // camera + view-dependent UI
     const py = level.terrainY(player.x, player.z);
     camera.update(dt, player.x, py, player.z);
     gfx.updateTorch(time, player.x, py, player.z, player.yaw);   // night torch glow around the player (CFG.torch)
+    if (mp) mp.post(dt, time);
     gfx.backdropU.uGrow.value = 1 + 0.3 * clamp((3 - player.z) / 110, 0, 1);
     ui.setHp(player.hp, player.maxHp);
     for (const id of ['c1', 'c2', 'c3', 'ult']) input.setCooldown(id, (player.skillCd[id] || 0) / CFG.skills[id].cooldown, '');
@@ -133,5 +141,6 @@ async function boot() {
   }
   await Promise.race([burdenP, new Promise((r) => setTimeout(r, 15000))]);   // first frame shows Burden when he loads in time; otherwise he pops in later
   requestAnimationFrame(frame);
+  if (mp) mp.start();
 }
 boot().catch(fatal);

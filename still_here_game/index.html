@@ -115,6 +115,13 @@ body.dlg #cluster,body.dlg #hint{opacity:.15;pointer-events:none}
 #endcard h1{margin:0 0 8px;font-size:15px;font-weight:600;letter-spacing:.34em;text-transform:uppercase;color:var(--bone)}
 #endcard p{margin:0 0 28px;font-size:13px;color:var(--dim);letter-spacing:.06em}
 #endcard button{padding:12px 26px;border-radius:24px;border:1px solid var(--amber);background:rgba(201,154,74,.14);color:var(--bone);font-size:14px;letter-spacing:.08em}
+/* multiplayer: connection chip (top centre, unobtrusive) + remote nameplates */
+#netstat{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 3px);z-index:8;pointer-events:none;font:9px/1 ui-monospace,Menlo,monospace;letter-spacing:.06em;color:rgba(232,223,200,.42);text-shadow:0 1px 2px #000;white-space:nowrap}
+#netstat:before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;margin-right:5px;vertical-align:1px;background:#8d857a}
+#netstat.online:before{background:#6fcf8a}#netstat.connecting:before{background:#c99a4a}#netstat.offline:before{background:#a8483a}
+.lbl.pl{color:#d6e4ff}
+.lbl .pb{display:block;width:34px;height:3px;margin:3px auto 0;border-radius:2px;background:rgba(5,5,8,.8);box-shadow:0 0 0 1px rgba(0,0,0,.9);overflow:hidden}
+.lbl .pb i{display:block;height:100%;width:100%;background:linear-gradient(#7fd59a,#2f7a4a)}
 #fps{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sab) + 3px);z-index:40;font:9px/1 ui-monospace,Menlo,monospace;color:rgba(160,255,190,.45);pointer-events:none;display:none;white-space:nowrap}
 #rotate{position:fixed;inset:0;z-index:60;background:#07080b;display:none;align-items:center;justify-content:center;text-align:center;font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);padding:30px}
 @media (orientation:landscape) and (max-height:520px){#rotate{display:flex}}
@@ -126,11 +133,11 @@ body.dlg #cluster,body.dlg #hint{opacity:.15;pointer-events:none}
 html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;height:36px;margin-left:-62px;border-radius:20px;background:#000;z-index:80;pointer-events:none}
 </style>
 <script type="importmap">{"imports":{
-"three":"./vendor/three/three.module.min.js?v=5",
-"sh/config":"./src/config.js?v=5","sh/util":"./src/util.js?v=5","sh/events":"./src/events.js?v=5","sh/level":"./src/level.js?v=5",
-"sh/gfx":"./src/gfx.js?v=5","sh/camera":"./src/camera.js?v=5","sh/world":"./src/world.js?v=5","sh/actor":"./src/actor.js?v=5",
-"sh/combat":"./src/combat.js?v=5","sh/player":"./src/player.js?v=5","sh/enemies":"./src/enemies.js?v=5","sh/input":"./src/input.js?v=5",
-"sh/targeting":"./src/targeting.js?v=5","sh/ui":"./src/ui.js?v=5","sh/quest":"./src/quest.js?v=5","sh/deathflow":"./src/deathflow.js?v=5","sh/collapse":"./src/collapse.js?v=5","sh/debug":"./src/debug.js?v=5","sh/burden":"./src/burden.js?v=5","sh/burden_loader":"./src/burden_loader.js?v=5","three/addons/":"./vendor/three/addons/"}}</script>
+"three":"./vendor/three/three.module.min.js?v=10",
+"sh/config":"./src/config.js?v=10","sh/util":"./src/util.js?v=10","sh/events":"./src/events.js?v=10","sh/level":"./src/level.js?v=10",
+"sh/gfx":"./src/gfx.js?v=10","sh/camera":"./src/camera.js?v=10","sh/world":"./src/world.js?v=10","sh/actor":"./src/actor.js?v=10",
+"sh/combat":"./src/combat.js?v=10","sh/player":"./src/player.js?v=10","sh/enemies":"./src/enemies.js?v=10","sh/input":"./src/input.js?v=10",
+"sh/targeting":"./src/targeting.js?v=10","sh/ui":"./src/ui.js?v=10","sh/quest":"./src/quest.js?v=10","sh/deathflow":"./src/deathflow.js?v=10","sh/collapse":"./src/collapse.js?v=10","sh/debug":"./src/debug.js?v=10","sh/burden":"./src/burden.js?v=10","sh/burden_loader":"./src/burden_loader.js?v=10","sh/net":"./src/net.js?v=10","sh/mp":"./src/mp.js?v=10","sh/remote":"./src/remote.js?v=10","three/addons/":"./vendor/three/addons/"}}</script>
 </head><body>
 <div id="stage"></div>
 <div id="zoneS" class="zone"></div>
@@ -152,10 +159,11 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
 <div id="reprieve" class="screen"><div class="ln"></div><div class="ln"></div><div class="ln"></div>
   <div class="tap">tap to continue</div></div>
 <div id="endcard" class="screen"><h1>Hub</h1><p>coming soon</p><button id="restart">Restart</button></div>
+<div id="netstat" class="connecting">connecting…</div>
 <div id="fps"></div>
 <div id="rotate">Rotate your phone to portrait</div>
 <div id="load"><div>Loading</div><div class="b"><i></i></div></div>
 <div id="err"></div>
 <div id="sim-island"></div>
-<script type="module" src="./src/main.js?v=5"></script>
+<script type="module" src="./src/main.js?v=10"></script>
 </body></html>

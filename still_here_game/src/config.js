@@ -104,5 +104,20 @@ export const CFG = {
   // props between the camera and the player/enemies turn see-through (screen-door fade)
   fade: { playerRadius: 0.22, foeRadius: 0.15, bossRadius: 0.3, minAlpha: 0.12, depthSlack: 0.25, maxFoes: 3 },
 
+  // MULTIPLAYER (Photon Realtime, public cloud). The App ID is a public client identifier. Relay-only: the master client simulates enemies.
+  net: {
+    enabled: true,
+    appId: '7910436e-dc8a-404c-9e66-7dd836477b8d',
+    appVersion: 'still-here-mp1',       // clients only meet when this matches (bump when the wire format changes)
+    region: 'usw',                      // fixed region so everyone lands in the same place (usw = US West / San Jose); override with ?region=
+    nameServer: 'wss://ns.photonengine.io:443',   // 443 so it passes strict networks; Photon then hands out :443 master/game addresses
+    room: 'prologue', maxPlayers: 4,
+    sendHz: 12.5,                       // local player state
+    foeHz: 10,                          // enemy snapshots (master only)
+    interpDelay: 0.12,                  // render remote things this far in the past (s)
+    maxExtrap: 0.2,                     // remote players may be extrapolated by at most this much (s)
+    build: 10
+  },
+
   quest: { npcTalkRadius: 1.2, tapRadiusPx: 56, tapRangeM: 5, satchelRadius: 1.5 }
 };
