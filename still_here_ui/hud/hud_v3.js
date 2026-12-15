@@ -182,13 +182,13 @@ const ICONS={
 };
 // 4 small buttons arc around the big ultimate (angles in degrees, 180=left, 270=up)
 const SK=[
-  {id:'c1',  ang:180,cd:5, icon:ICONS.c1, cls:''},
-  {id:'c2',  ang:210,cd:7, icon:ICONS.c2, cls:''},
-  {id:'wpn', ang:240,cd:1.4,icon:ICONS.wpn,cls:'wpn'},
-  {id:'c3',  ang:270,cd:10,icon:ICONS.c3, cls:''}
+  {id:'c1',  ang:165,cd:5, icon:ICONS.c1, cls:''},
+  {id:'c2',  ang:205,cd:7, icon:ICONS.c2, cls:''},
+  {id:'wpn', ang:245,cd:1.4,icon:ICONS.wpn,cls:'wpn'},
+  {id:'c3',  ang:285,cd:10,icon:ICONS.c3, cls:''}
 ];
 const ULT={id:'ult',cd:22,icon:ICONS.ult};
-const skWrap=$('skills'), R_ARC=104; const btns=[];
+const skWrap=$('skills'), R_ARC=76; const btns=[];
 function mkBtn(def,small){
   const b=document.createElement('button'); b.className='sk '+(small?'small '+def.cls:'ult ready'); b.setAttribute('aria-label',def.id);
   b.innerHTML=def.icon+'<div class="cd"></div><div class="num"></div>';
