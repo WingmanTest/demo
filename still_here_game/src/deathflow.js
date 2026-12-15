@@ -1,5 +1,5 @@
 // Player death flow: 0 HP -> Last Stand (downed, crawl, timer) -> death -> fade -> respawn fully restored at the last checkpoint.
-// Scripted variant (pile collapse): Last Stand (short) -> death -> fade -> Reprieve placeholder -> hub end card.
+// Scripted variant (pile collapse): NO Last Stand. The pile lands, the Death clip plays, then fade -> Reprieve placeholder -> hub end card.
 import { CFG } from 'sh/config';
 import { bus } from 'sh/events';
 import { wait } from 'sh/util';
@@ -15,6 +15,11 @@ export class DeathFlow {
   }
 
   onZero(scripted) {
+    if (scripted) {   // the collapse kills outright (also overrides a routine Last Stand that happens to be running)
+      if (this.state === 'dying') return;
+      this.state = 'lastStand'; this.scripted = true; const p = this.player; p.hp = 0; p.locked = false; p.setDowned(false); this.foes.dropAggro(); this.ui.lastStand(false);
+      this.die(); return;
+    }
     if (this.state === 'alive') { /* fall through */ } else if (scripted && this.state === 'lastStand' && !this.scripted) { /* collapse overrides a routine Last Stand */ } else return;
     this.state = 'lastStand'; this.scripted = scripted;
     this.total = this.t = scripted ? CFG.player.scriptedLastStand : CFG.player.lastStand.time;
@@ -35,6 +40,7 @@ export class DeathFlow {
     this.state = 'dying'; const p = this.player, ui = this.ui, R = CFG.respawn;
     p.locked = true; p.state = 'dead'; ui.lastStand(false); this.deaths++;
     if (this.scripted) {
+      await wait(CFG.player.scriptedDeathHold);   // let the Death clip play out before the fade
       await ui.fade(1, 1.6);
       await ui.reprieve(REPRIEVE_LINES);
       ui.endCard(() => location.reload());

@@ -1,4 +1,4 @@
-// Query-string debug flags: ?fps=1  ?god=1  ?at=pocket_a|pocket_b|pocket_c|arena  ?safe=1 (fake notch insets)  ?dpr=N  ?shot=1
+// Query-string debug flags: ?nomodel=1 (capsule only) ?jpg=1 (force JPG textures) ?burdenbase=URL (test load failure)  ?fps=1  ?god=1  ?at=pocket_a|pocket_b|pocket_c|arena  ?safe=1 (fake notch insets)  ?dpr=N  ?shot=1
 const qs = new URLSearchParams(location.search);
 export const DBG = {
   qs,

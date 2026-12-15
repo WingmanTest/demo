@@ -5,6 +5,7 @@ import { bus } from 'sh/events';
 import { clamp, lerp, damp, dampAngle, smooth, yawOf, angDiff } from 'sh/util';
 import { makeActor } from 'sh/actor';
 import { inSector, dmgNumber } from 'sh/combat';
+import { pickClip } from 'sh/burden';
 
 export class Player {
   constructor(gfx, level, tele, opts) {
@@ -20,9 +21,16 @@ export class Player {
     this.x = -2.6; this.z = 3.9; this.yaw = Math.PI; this.kx = 0; this.kz = 0;
     this.maxHp = P.hp; this.hp = P.hp; this.state = 'normal'; this.locked = false;
     this.dodgeEl = 99; this.dodgeCd = 0; this.ddx = 0; this.ddz = -1; this.invuln = 0; this.flash = 0;
-    this.atk = { active: false, t: 0, idx: -1, hitDone: true, buffer: 0, comboT: 0, stats: null };
+    this.atk = { n: 0, active: false, t: 0, idx: -1, hitDone: true, buffer: 0, comboT: 0, stats: null };
     this.sinceHurt = 99; this.skillCd = {}; this.speedFrac = 0; this.stride = 0; this.lie = 0; this.time = 0; this.hitStop = 0;
     this.moveDirX = 0; this.moveDirZ = -1;
+    // Burden animation state (rig is null until the model loads; the capsule is the fallback)
+    this.rig = null; this.animN = { dodge: 0, hit: 0 }; this.gspeed = 0; this.hitReact = 0; this.locoMode = 'idle'; this.animKey = ''; this._ax = this.x; this._az = this.z; this.animLog = [];
+  }
+
+  attachBurden(b) {
+    this.rig = b; this.actor.attachModel(b.root, b.mats); this.weapon.visible = false;
+    b.animator.onHit = (name) => { this.lastAnimHit = { name, t: this.time, atkT: this.atk.t, n: this.atk.n }; };
   }
 
   get dodging() { return this.dodgeEl < P_DODGE().time; }
@@ -30,7 +38,7 @@ export class Player {
   get downed() { return this.state === 'downed'; }
   get alive() { return this.state === 'normal'; }
 
-  teleport(x, z, yaw) { this.x = x; this.z = z; if (yaw !== undefined) this.yaw = yaw; this.kx = this.kz = 0; }
+  teleport(x, z, yaw) { this.x = x; this.z = z; this._ax = x; this._az = z; if (yaw !== undefined) this.yaw = yaw; this.kx = this.kz = 0; }
   fullRestore() {
     this.hp = this.maxHp; this.state = 'normal'; this.invuln = 0.8; this.atk.active = false; this.atk.comboT = 0; this.dodgeEl = 99; this.dodgeCd = 0; this.flash = 0; this.sinceHurt = 99;
   }
@@ -48,7 +56,7 @@ export class Player {
     const D = this.cfg.dodge;
     let l = Math.hypot(dx, dz);
     if (l < 0.01) { dx = this.moveDirX; dz = this.moveDirZ; l = Math.hypot(dx, dz); if (l < 0.01) { dx = Math.sin(this.yaw); dz = Math.cos(this.yaw); l = 1; } }
-    this.ddx = dx / l; this.ddz = dz / l; this.dodgeEl = 0; this.dodgeCd = D.cooldown; this.atk.active = false; this.atk.buffer = 0;
+    this.ddx = dx / l; this.ddz = dz / l; this.dodgeEl = 0; this.dodgeCd = D.cooldown; this.atk.active = false; this.atk.buffer = 0; this.animN.dodge++;
     this.yaw = yawOf(this.ddx, this.ddz); bus.emit('dodge', { x: this.x, z: this.z });
     return true;
   }
@@ -56,7 +64,7 @@ export class Player {
   startAttack(ctx) {
     const A = this.cfg.attack, a = this.atk, T = CFG.targeting;
     a.idx = a.comboT > 0 ? (a.idx + 1) % A.combo.length : 0;
-    const s = A.combo[a.idx]; a.stats = s; a.t = 0; a.hitDone = false; a.active = true; a.buffer = 0;
+    const s = A.combo[a.idx]; a.stats = s; a.t = 0; a.hitDone = false; a.active = true; a.buffer = 0; a.n++;
     // AUTO-TARGET: snap to the best enemy (instant turn + gap-close lunge); no enemy -> face the stick / keep facing
     const snap = ctx && ctx.targeting ? ctx.targeting.snapForAction(this, s.range, T.gapClose, ctx.input) : { target: null };
     a.snapTarget = snap.target;
@@ -82,7 +90,7 @@ export class Player {
   takeHit(dmg, fromX, fromZ, knock) {
     if (!this.alive) return false;
     if (this.iframes || this.invuln > 0) return false;
-    this.invuln = this.cfg.hitInvuln; this.flash = 0.18; this.sinceHurt = 0;
+    this.invuln = this.cfg.hitInvuln; this.flash = 0.18; this.sinceHurt = 0; this.hitReact = 0.36; this.animN.hit++;
     if (!this.god) this.hp = Math.max(0, this.hp - dmg);
     this.impulse(knock !== undefined ? Math.min(knock, 2.2) * 0.6 : this.cfg.hitKnock, this.x - fromX, this.z - fromZ);
     dmgNumber(this.x, this.cfg.height + 0.2, this.z, this.god ? 'god' : String(Math.round(dmg)), 'player');
@@ -153,8 +161,23 @@ export class Player {
     if (hits) { this.hitStop = P_HITSTOP(); bus.emit('playerLanded', { hits }); }
   }
 
+  // Burden: pick the clip for the current state; locomotion timeScale = actual ground speed / authored speed
+  animateRig(dt) {
+    const inst = dt > 1e-5 ? Math.hypot(this.x - this._ax, this.z - this._az) / dt : 0;
+    // dodge / swing lunges / knockback are not locomotion: ignore them so the legs don't flash Walk/Run when the clip ends
+    const free = !this.dodging && !this.atk.active && this.hitReact <= 0;
+    this.gspeed = free ? damp(this.gspeed, inst > 25 ? 0 : inst, 18, dt) : 0; this._ax = this.x; this._az = this.z;
+    this.hitReact = Math.max(0, this.hitReact - dt);
+    const c = pickClip(this), an = this.rig.animator;
+    if (c.key !== this.animKey) { this.animKey = c.key; an.play(c.name, { fade: c.fade, speed: c.speed || 1, restart: true }); if (this.animLog.length < 400) this.animLog.push([+this.time.toFixed(3), c.name]); }
+    else if (c.speed) an.setSpeed(c.speed);
+    an.update(dt);
+  }
+
   animate(dt, speed) {
     const P = this.cfg, A = this.actor, a = this.atk;
+    if (this.rig) { this.animateRig(dt); this.weapon.visible = false; }
+    else {
     const lyT = this.state === 'downed' ? 1 : 0; this.lie = damp(this.lie, lyT, 10, dt); A.setLying(this.lie);
     this.stride += dt * (2 + speed * 2.6);
     let bob = speed > 0.1 ? Math.sin(this.stride * 3.2) * 0.045 * Math.min(1, speed / 2) : 0, lean = this.speedFrac * 0.16;
@@ -167,6 +190,7 @@ export class Player {
       if (t < h) wa = lerp(this.weaponRest, -2.5, smooth(t / h)); else if (t < h + 0.12) wa = lerp(-2.5, 0.7, smooth((t - h) / 0.12)); else wa = lerp(0.7, this.weaponRest, smooth((t - h - 0.12) / Math.max(0.05, T - h - 0.12)));
     }
     this.weapon.rotation.x = wa; this.weapon.visible = this.state !== 'downed';
+    }
     const f = this.flash > 0 ? 0.7 * this.flash / 0.18 : 0;
     const blink = (this.invuln > 0 && this.state === 'normal' && Math.floor(this.time * 20) % 2 === 0) ? 0.12 : 0;
     A.setFlash(Math.max(f, blink));

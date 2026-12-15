@@ -1,0 +1,44 @@
+# Burden animation set v1 (anim/burden_anim_v1_ktx2.glb · jpg fallback)
+
+Same v4 mesh (8,848 tris, 53 joints, 8 morphs, hammer skinned to hand_r) + 11 clips on the existing rig. 50 fps, every clip keys all 53 bones by bone name (constant tracks = 2 keys) so any race built on the same joint names retargets and crossfades cleanly. Locomotion is **in place**; the game applies root motion. Speeds/timings follow game/src/config.js exactly (walk 2.1, run 4.2, dodge 0.3 s / 11 m/s, combo 0.42/0.42/0.60 hit 0.14/0.14/0.22, crawl 0.9) — no disagreements with the brief.
+
+| Clip | Dur (s) | Frames | Loop | Authored root / displacement | Hit time |
+|---|---|---|---|---|---|
+| Idle_ShoulderHammer | 2.40 | 120 | loop | none (v4 carry, breathing) | – |
+| Walk | 0.72 | 36 | loop | **2.1 m/s** (stride 1.512 m, stance 60 %, step 0.756 m, 2.78 steps/s) | – |
+| Run | 0.56 | 28 | loop | **4.2 m/s** (stride 2.352 m, stance 34 %, 3.57 steps/s, flight phase) | – |
+| Dodge_Roll | 0.30 | 15 | once | in place; game moves **3.3 m** (11 m/s) | – |
+| Attack_1 | 0.42 | 21 | once | in place; game lunge 0.7 m | 0.14 s (f7) |
+| Attack_2 | 0.42 | 21 | once | in place; game lunge 0.7 m | 0.14 s (f7) |
+| Attack_3 | 0.60 | 30 | once | in place; game lunge 1.0 m | 0.22 s (f11) |
+| Hit_React | 0.36 | 18 | once | none (small recoil) | – |
+| LastStand_Idle | 2.00 | 100 | loop | none (kneeling, hand on knee) | – |
+| LastStand_Crawl | 1.20 | 60 | loop | **0.9 m/s** | – |
+| Death | 1.60 | 80 | once | none, ends supine, hammer dropped | – |
+
+## Using it
+- `timeScale = actualGroundSpeed / authoredSpeed` for Walk/Run/LastStand_Crawl keeps the planted foot fixed (e.g. player at 1.05 m/s -> Walk timeScale 0.5). Loader: `makeAnimator`, `loadBurdenAnim`, `ANIM_AUTHORED_SPEED`, `ANIM_HIT_TIME` in burden_loader.js (existing API untouched).
+- Clip times are 0-based; loops include a closing key equal to the first, so duration = period.
+- Attack hit frames are the moment of full extension/contact (A1/A2 head furthest forward on frame 7, A3 hammer head lowest on frame 11 — verified on the evaluated Hammer mesh). Windup before it, follow-through after.
+- Attack_1 starts from the shoulder carry; A1 ends and A2 starts on the same guard pose; A2 ends on the guard; A3 starts on the guard and returns the hammer to the shoulder carry.
+- Do not blend Walk/Run with Idle using additive weights; use crossfade 0.1-0.2 s.
+
+## Foot / hand contact drift (world space, root moving at the authored speed; measured from the solved bones, in cm)
+| Clip | Planted point | Drift |
+|---|---|---|
+| Walk | foot (ankle) + ball, flat-foot window (12-70 % of stance, 13 frames) | **0.00 cm** |
+| Walk | ball during heel raise (70-100 %) | 0.29 cm (ankle pivots about the ball, 3.4 cm by design) |
+| Walk | full stance incl. heel-strike roll | ball 1.2 cm horizontal, ankle 3.5 cm |
+| Run | foot + ball, flat-foot window (15-55 %, 4 frames) | **0.00 cm** |
+| Run | ball during heel raise (55-100 %) | 0.45 cm (ankle pivots 6.5 cm by design) |
+| Run | full stance | ball 0.8 cm horizontal, ankle 6.9 cm |
+| LastStand_Crawl | left hand (wrist) 38 frames, both feet 35 frames each | **0.00 cm** |
+
+## Honest weak spots
+- Attacks/dodge are in place: when the game applies the 0.7/0.7/1.0 m lunge and 3.3 m roll, feet slide in the world (no footwork authored for a moving root).
+- Hammer is rigid to hand_r: it dips below the ground during Dodge_Roll (up to ~0.75 m) and briefly in Death (to ~0.4 m) while the body is mid-fall; in LastStand_Idle/Crawl it stands up above the body because the right arm keeps the shoulder carry.
+- Crawl is a one-handed prone drag (left hand + both feet push, right arm holds the hammer); no knee contact. Not a hands-and-knees crawl.
+- Attack_2 left hand misses the haft by ~8 cm on frame 1 (wrist flip), left-hand reach is 1-9 cm off on a few frames; Attack_3 stance feet lengthen up to 3.9 cm at the slam, Death legs up to 7.8 cm while falling.
+- Fingers do not animate (the v4 grip curl; left hand copies the mirrored right curl while two-handed). Cloth flaps are skinned, not simulated.
+- Walk pelvis bob ~9 cm and run strides are large because stride length is dictated by 2.1/4.2 m/s on a 0.95 m leg.
+- Skills/ultimate not included, per brief.

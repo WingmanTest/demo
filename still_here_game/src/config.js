@@ -1,6 +1,6 @@
 // Still Here skeleton: every placeholder number lives here (Quartermaster will balance later).
 export const CFG = {
-  version: '0.1.0-skeleton',
+  version: '0.3.0-burden',
 
   // LOCKED camera + world (see canon_overrides.md). Do not tune casually.
   camera: { pitch: 50, fov: 47, dist: 13.5, k: 0.0205, ds: 3, cy: -0.38, fogNear: 14.5, fogFar: 41 },
@@ -14,6 +14,9 @@ export const CFG = {
 
   player: {
     hp: 120, radius: 0.4, height: 1.92,
+    modelHeight: 1.75,      // Burden is scaled to this (m)
+    look: { gain: 2.2, lift: 0.04 },   // Burden brightness vs the flat-lit world (albedo is dark; keeps him readable at night)
+    anim: { idleExit: 0.25, idleEnter: 0.12, runEnter: 3.4, runExit: 2.9 },   // actual ground speed (m/s) thresholds for idle/walk/run clips
     walkSpeed: 2.1, runSpeed: 4.2,
     walkStick: 0.62,        // stick magnitude up to which you walk (analog), above it you blend to run
     runStick: 0.82,
@@ -32,7 +35,7 @@ export const CFG = {
       ]
     },
     lastStand: { time: 20, crawlSpeed: 0.9 },   // canon: 20 s
-    scriptedLastStand: 4.5,                     // the collapse death: short scripted Last Stand
+    scriptedDeathHold: 1.5,                     // the collapse death skips Last Stand: seconds the Death clip plays before the fade
     hitStop: 0.045
   },
 

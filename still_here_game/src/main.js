@@ -16,6 +16,7 @@ import { Quest } from 'sh/quest';
 import { Targeting } from 'sh/targeting';
 import { DeathFlow } from 'sh/deathflow';
 import { Collapse } from 'sh/collapse';
+import { loadBurdenModel } from 'sh/burden';
 
 async function boot() {
   if (DBG.safe) document.documentElement.classList.add('sim');
@@ -28,13 +29,18 @@ async function boot() {
   const input = new Input();
   const tele = new Telegraphs(gfx, level);
   const player = new Player(gfx, level, tele, { god: DBG.god });
+  // Burden (animated player model). Loads in parallel with the rest of boot; any failure keeps the placeholder capsule.
+  const burdenInfo = { state: DBG.qs.has('nomodel') ? 'skipped' : 'loading', texMode: '', err: '' };
+  const burdenP = DBG.qs.has('nomodel') ? Promise.resolve() : loadBurdenModel(gfx, { forceJpg: DBG.qs.has('jpg'), base: DBG.qs.get('burdenbase') || undefined })
+    .then((b) => { player.attachBurden(b); Object.assign(burdenInfo, { state: 'ok', texMode: b.texMode, ms: b.loadMs, scale: b.scale, naturalH: b.naturalH, parts: b.parts }); })
+    .catch((e) => { burdenInfo.state = 'failed'; burdenInfo.err = String(e && e.message || e); console.warn('[burden] load failed, keeping the capsule:', e); });
   const foes = new FoeManager(gfx, level, tele);
   const quest = new Quest(gfx, level, player, foes, ui, camera);
   const death = new DeathFlow({ player, ui, foes, quest, camera });
   const collapse = new Collapse(gfx, level, world, player, camera, ui);
   const targeting = new Targeting(gfx, level); targeting.foes = foes;
   const ctx = { player, foes, camera, level, tele, targeting, input };
-  window.__game = { targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
+  window.__game = { burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
 
   // enemy bars
   const bars = new Map(); for (const f of foes.list) bars.set(f, ui.makeFoeBar(f.kind === 'boss'));
@@ -125,6 +131,7 @@ async function boot() {
     if (!started) { started = true; const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 600); }
     gfx.renderer.render(gfx.scene, gfx.camera);
   }
+  await Promise.race([burdenP, new Promise((r) => setTimeout(r, 15000))]);   // first frame shows Burden when he loads in time; otherwise he pops in later
   requestAnimationFrame(frame);
 }
 boot().catch(fatal);

@@ -1,0 +1,287 @@
+{
+  "clips": {
+    "Idle_ShoulderHammer": {
+      "duration": 2.4,
+      "frames": 120,
+      "fps": 50,
+      "loop": true,
+      "root_velocity_mps_gltf_xyz": [
+        0,
+        0,
+        0
+      ]
+    },
+    "Walk": {
+      "duration": 0.72,
+      "frames": 36,
+      "fps": 50,
+      "loop": true,
+      "authored_speed_mps": 2.1,
+      "root_velocity_mps_gltf_xyz": [
+        0,
+        0,
+        2.1
+      ],
+      "stride_m": 1.512,
+      "stance_fraction": 0.6,
+      "stance_travel_m": 0.907
+    },
+    "Run": {
+      "duration": 0.56,
+      "frames": 28,
+      "fps": 50,
+      "loop": true,
+      "authored_speed_mps": 4.2,
+      "root_velocity_mps_gltf_xyz": [
+        0,
+        0,
+        4.2
+      ],
+      "stride_m": 2.352,
+      "stance_fraction": 0.34,
+      "stance_travel_m": 0.8
+    },
+    "Dodge_Roll": {
+      "duration": 0.3,
+      "frames": 15,
+      "fps": 50,
+      "loop": false,
+      "root_velocity_mps_gltf_xyz": [
+        0,
+        0,
+        11.0
+      ],
+      "root_displacement_m": 3.3,
+      "root_time_s": 0.3
+    },
+    "Attack_1": {
+      "duration": 0.42,
+      "frames": 21,
+      "fps": 50,
+      "loop": false,
+      "hit_time": 0.14,
+      "hit_frame": 7,
+      "game_lunge_m": 0.7
+    },
+    "Attack_2": {
+      "duration": 0.42,
+      "frames": 21,
+      "fps": 50,
+      "loop": false,
+      "hit_time": 0.14,
+      "hit_frame": 7,
+      "game_lunge_m": 0.7
+    },
+    "Attack_3": {
+      "duration": 0.6,
+      "frames": 30,
+      "fps": 50,
+      "loop": false,
+      "hit_time": 0.22,
+      "hit_frame": 11,
+      "game_lunge_m": 1.0
+    },
+    "Hit_React": {
+      "duration": 0.36,
+      "frames": 18,
+      "fps": 50,
+      "loop": false,
+      "root_velocity_mps_gltf_xyz": [
+        0,
+        0,
+        0
+      ]
+    },
+    "LastStand_Idle": {
+      "duration": 2.0,
+      "frames": 100,
+      "fps": 50,
+      "loop": true,
+      "root_velocity_mps_gltf_xyz": [
+        0,
+        0,
+        0
+      ]
+    },
+    "LastStand_Crawl": {
+      "duration": 1.2,
+      "frames": 60,
+      "fps": 50,
+      "loop": true,
+      "authored_speed_mps": 0.9,
+      "root_velocity_mps_gltf_xyz": [
+        0,
+        0,
+        0.9
+      ],
+      "stance_fraction": 0.62
+    },
+    "Death": {
+      "duration": 1.6,
+      "frames": 80,
+      "fps": 50,
+      "loop": false,
+      "root_velocity_mps_gltf_xyz": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "foot_drift_cm": {
+    "Walk": {
+      "foot_l": {
+        "flat_foot (12%-70% of stance)": {
+          "max3d_cm": 0.0,
+          "max_horizontal_cm": 0.0,
+          "frames": 13
+        },
+        "toe-off pivot (70%-100%)": {
+          "max3d_cm": 5.49,
+          "max_horizontal_cm": 3.38,
+          "frames": 6
+        },
+        "full stance": {
+          "max3d_cm": 5.79,
+          "max_horizontal_cm": 3.52,
+          "frames": 22
+        }
+      },
+      "ball_l": {
+        "flat_foot (12%-70% of stance)": {
+          "max3d_cm": 0.0,
+          "max_horizontal_cm": 0.0,
+          "frames": 13
+        },
+        "toe-off pivot (70%-100%)": {
+          "max3d_cm": 0.29,
+          "max_horizontal_cm": 0.29,
+          "frames": 6
+        },
+        "full stance": {
+          "max3d_cm": 3.27,
+          "max_horizontal_cm": 1.2,
+          "frames": 22
+        }
+      },
+      "foot_r": {
+        "flat_foot (12%-70% of stance)": {
+          "max3d_cm": 0.0,
+          "max_horizontal_cm": 0.0,
+          "frames": 13
+        },
+        "toe-off pivot (70%-100%)": {
+          "max3d_cm": 5.49,
+          "max_horizontal_cm": 3.38,
+          "frames": 6
+        },
+        "full stance": {
+          "max3d_cm": 5.79,
+          "max_horizontal_cm": 3.52,
+          "frames": 22
+        }
+      },
+      "ball_r": {
+        "flat_foot (12%-70% of stance)": {
+          "max3d_cm": 0.0,
+          "max_horizontal_cm": 0.0,
+          "frames": 13
+        },
+        "toe-off pivot (70%-100%)": {
+          "max3d_cm": 0.29,
+          "max_horizontal_cm": 0.29,
+          "frames": 6
+        },
+        "full stance": {
+          "max3d_cm": 3.27,
+          "max_horizontal_cm": 1.2,
+          "frames": 22
+        }
+      }
+    },
+    "Run": {
+      "foot_l": {
+        "flat_foot (15%-55% of stance)": {
+          "max3d_cm": 0.0,
+          "max_horizontal_cm": 0.0,
+          "frames": 4
+        },
+        "toe-off pivot (55%-100%)": {
+          "max3d_cm": 8.9,
+          "max_horizontal_cm": 6.45,
+          "frames": 4
+        },
+        "full stance": {
+          "max3d_cm": 9.72,
+          "max_horizontal_cm": 6.86,
+          "frames": 10
+        }
+      },
+      "ball_l": {
+        "flat_foot (15%-55% of stance)": {
+          "max3d_cm": 0.0,
+          "max_horizontal_cm": 0.0,
+          "frames": 4
+        },
+        "toe-off pivot (55%-100%)": {
+          "max3d_cm": 0.45,
+          "max_horizontal_cm": 0.45,
+          "frames": 4
+        },
+        "full stance": {
+          "max3d_cm": 1.7,
+          "max_horizontal_cm": 0.82,
+          "frames": 10
+        }
+      },
+      "foot_r": {
+        "flat_foot (15%-55% of stance)": {
+          "max3d_cm": 0.0,
+          "max_horizontal_cm": 0.0,
+          "frames": 4
+        },
+        "toe-off pivot (55%-100%)": {
+          "max3d_cm": 8.9,
+          "max_horizontal_cm": 6.45,
+          "frames": 4
+        },
+        "full stance": {
+          "max3d_cm": 9.72,
+          "max_horizontal_cm": 6.86,
+          "frames": 10
+        }
+      },
+      "ball_r": {
+        "flat_foot (15%-55% of stance)": {
+          "max3d_cm": 0.0,
+          "max_horizontal_cm": 0.0,
+          "frames": 4
+        },
+        "toe-off pivot (55%-100%)": {
+          "max3d_cm": 0.45,
+          "max_horizontal_cm": 0.45,
+          "frames": 4
+        },
+        "full stance": {
+          "max3d_cm": 1.7,
+          "max_horizontal_cm": 0.82,
+          "frames": 10
+        }
+      }
+    },
+    "LastStand_Crawl": {
+      "hand_l": {
+        "max3d_cm": 0.0,
+        "frames": 38
+      },
+      "foot_l": {
+        "max3d_cm": 0.0,
+        "frames": 35
+      },
+      "foot_r": {
+        "max3d_cm": 0.0,
+        "frames": 35
+      }
+    }
+  }
+}

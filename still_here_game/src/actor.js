@@ -20,13 +20,16 @@ export function makeActor(gfx, o) {
   shadow.scale.set(o.shadow || r * 1.5, 1, o.shadow || r * 1.5); shadow.position.y = 0.09; shadow.frustumCulled = false; root.add(shadow);
   root.frustumCulled = false;
   gfx.scene.add(root);
-  return {
-    root, lie, roll, body, nose, mat, shadow, radius: r, height: h,
-    setFlash(v) { mat.emissive.setRGB(v, v * 0.9, v * 0.8); },
-    setTint(rr, g, b) { mat.emissive.setRGB(rr, g, b); },
+  const A = {
+    root, lie, roll, body, nose, mat, shadow, radius: r, height: h, model: null, modelMats: null,
+    setFlash(v) { mat.emissive.setRGB(v, v * 0.9, v * 0.8); if (A.modelMats) for (const m of A.modelMats) { const k = m.userData.base || 0; m.emissive.setRGB(Math.max(v, k), Math.max(v * 0.9, k), Math.max(v * 0.8, k)); } },
+    setTint(rr, g, b) { mat.emissive.setRGB(rr, g, b); if (A.modelMats) for (const m of A.modelMats) { const k = m.userData.base || 0; m.emissive.setRGB(Math.max(rr, k), Math.max(g, k), Math.max(b, k)); } },
+    // swap the capsule for a real model (feet at the actor root, facing +Z). The capsule stays as the hidden fallback.
+    attachModel(obj, mats) { A.model = obj; A.modelMats = mats || null; root.add(obj); body.visible = false; nose.visible = false; },
     setLying(t) { lie.rotation.x = -Math.PI / 2 * t; lie.position.y = r * t; },   // 0 upright .. 1 flat on the ground
     place(x, y, z, yaw) { root.position.set(x, y, z); root.rotation.y = yaw; }
   };
+  return A;
 }
 
 const sectorCache = new Map();
