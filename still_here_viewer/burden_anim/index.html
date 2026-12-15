@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0b0c10">
+<title>Still Here · Burden animation check</title>
+<style>
+:root{--bg:#07080b;--ink:#d9cfc0;--dim:#8d857a;--amber:#c99a4a;--panel:rgba(12,13,18,.82)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);position:fixed;inset:0;width:100%;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;color:var(--ink)}
+#stage{position:fixed;inset:0;background:radial-gradient(120% 70% at 50% 40%,#242a33 0%,#14171d 50%,#07080b 100%)}
+canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 16px 0;pointer-events:none}
+#title{font-size:10px;letter-spacing:.26em;color:var(--dim);text-transform:uppercase}
+#title b{display:block;font-size:16px;letter-spacing:.12em;color:var(--ink);font-weight:600}
+#read{margin-top:6px;font-size:12px;line-height:1.5;color:var(--ink);font-variant-numeric:tabular-nums;background:var(--panel);border:1px solid rgba(201,154,74,.25);border-radius:10px;padding:7px 10px;display:inline-block;min-width:230px}
+#read i{font-style:normal;color:var(--amber)}
+#dock{position:fixed;left:0;right:0;bottom:0;padding:8px 10px calc(env(safe-area-inset-bottom) + 10px);background:linear-gradient(to top,rgba(7,8,11,.95) 70%,rgba(7,8,11,0))}
+#chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+button{appearance:none;-webkit-appearance:none;border:1px solid rgba(201,154,74,.35);background:var(--panel);color:var(--ink);border-radius:10px;padding:8px 10px;font-size:12px;letter-spacing:.04em}
+button.on{border-color:var(--amber);color:var(--amber)}
+button:active{background:rgba(201,154,74,.25)}
+#ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#ctl .sp{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dim);flex:1;min-width:150px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:transparent;touch-action:pan-x}
+input[type=range]::-webkit-slider-runnable-track{height:3px;background:#3a3f48;border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--amber);margin-top:-8.5px;border:2px solid #14110b}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#07080b;color:var(--dim);font-size:12px;letter-spacing:.2em;text-transform:uppercase;transition:opacity .5s}
+#err{display:none;position:fixed;left:16px;right:16px;top:30%;padding:16px;background:#2a1010;border:1px solid #7a2a2a;border-radius:12px;font-size:13px}
+.noui #dock,.noui #hud{display:none}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head><body>
+<div id="stage"></div>
+<div id="hud"><div id="title">Still Here<b>BURDEN · animation check</b></div><div id="read">loading…</div></div>
+<div id="dock"><div id="chips"></div>
+ <div id="ctl"><button id="b_play" class="on">Pause</button><button id="b_cam">Side</button><button id="b_root">Root: off</button><button id="b_grid" class="on">Grid scroll</button>
+ <div class="sp"><span id="spl">1.00×</span><input type="range" id="s_speed" min="0.1" max="2" step="0.05" value="1"></div></div></div>
+<div id="load">Loading</div><div id="err"></div>
+<script type="module" src="./anim_viewer_v1.js?v=1"></script>
+</body></html>
