@@ -1,0 +1,11 @@
+# Environment kit sources and licenses
+
+All pieces are CC0 1.0 (public domain). Credit is appreciated but not required. They were merged, decimated where heavy, and their palette atlases were darkened/desaturated (see tools in /workspace/env_art/tools: build_kit.mjs, kit_manifest.json, recolor.json) into assets/env/kit.glb.
+
+| Pack | Author | Source | License | Pieces used |
+| --- | --- | --- | --- | --- |
+| KayKit Halloween Bits 1.0 | Kay Lousberg (KayKit) | https://github.com/KayKit-Game-Assets/KayKit-Halloween-Bits-1.0 | CC0 1.0 | graves, fences, crypt, arch, lanterns, posts, dead and pine trees, bones, skulls, ribcages |
+| KayKit Dungeon Remastered 1.0 | Kay Lousberg (KayKit) | https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0 | CC0 1.0 | wall pieces, rubble, columns, pillars, barrels, boxes, banners, broken sword and shield |
+| KayKit Medieval Hexagon Pack 1.0 | Kay Lousberg (KayKit) | https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0 | CC0 1.0 | houses, destroyed building, tent, wheelbarrow, crates, rocks, walls |
+
+Tried but not used: Kenney kits (kenney.nl refused scripted downloads: 403 / forbidden) and Quaternius packs (Google Drive returned "quota exceeded"). Poly Haven ground textures were downloaded as candidates but are not shipped.

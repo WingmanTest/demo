@@ -7,6 +7,7 @@ import { loadLevel } from 'sh/level';
 import { createGfx } from 'sh/gfx';
 import { CameraRig } from 'sh/camera';
 import { buildWorld } from 'sh/world';
+import { loadEnv } from 'sh/env';
 import { Telegraphs } from 'sh/combat';
 import { Player } from 'sh/player';
 import { FoeManager } from 'sh/enemies';
@@ -25,7 +26,10 @@ async function boot() {
   const level = await loadLevel('./levels/prologue.json?v=' + V);
   const gfx = createGfx(document.getElementById('stage'), DBG.qs);
   const camera = new CameraRig(gfx);
-  const world = buildWorld(gfx, level);
+  // free CC0 environment kit (levels/prologue_env.json). ?env=0 or any failure keeps the greybox world.
+  let env = null;
+  if (DBG.qs.get('env') !== '0') { try { env = await loadEnv(gfx, level, V, DBG.qs); } catch (e) { console.warn('[env] kit failed, greybox world:', e); env = null; } }
+  const world = buildWorld(gfx, level, env ? env.hide : null);
   const ui = new UI(); ui.setProjector((x, y, z, out) => camera.worldToScreen(x, level.terrainY(x, z) + y, z, out));
   const input = new Input();
   const tele = new Telegraphs(gfx, level);
@@ -46,7 +50,7 @@ async function boot() {
   // online multiplayer (Photon). ?mp=0 or any failure keeps the exact single-player game.
   const mp = (CFG.net.enabled && DBG.qs.get('mp') !== '0') ? new Multiplayer({ gfx, level, camera, ui, player, foes, tele, quest, death, ctx, qs: DBG.qs, getBurden: () => burdenModel }) : null;
   if (!mp) { const cs = document.getElementById('netstat'); if (cs) cs.style.display = 'none'; }
-  window.__game = { mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
+  window.__game = { env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
 
   // enemy bars
   const bars = new Map(); for (const f of foes.list) bars.set(f, ui.makeFoeBar(f.kind === 'boss'));
@@ -129,6 +133,7 @@ async function boot() {
     ui.setHp(player.hp, player.maxHp);
     for (const id of ['c1', 'c2', 'c3', 'ult']) input.setCooldown(id, (player.skillCd[id] || 0) / CFG.skills[id].cooldown, '');
     updateFadeHoles();
+    if (env) env.update(player.x, player.z);
     for (const f of foes.list) {
       const b = bars.get(f);
       if (f.targetable || f.state === 'rising') { camera.worldToScreen(f.x, level.terrainY(f.x, f.z) + f.height + 0.45, f.z, sc); b.fill.style.width = (100 * f.hp / f.maxHp) + '%'; ui.place(b.el, sc.x, sc.y, sc.vis && f.state !== 'rising'); }

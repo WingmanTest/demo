@@ -116,7 +116,7 @@ export const CFG = {
     foeHz: 10,                          // enemy snapshots (master only)
     interpDelay: 0.12,                  // render remote things this far in the past (s)
     maxExtrap: 0.2,                     // remote players may be extrapolated by at most this much (s)
-    build: 10
+    build: 11
   },
 
   quest: { npcTalkRadius: 1.2, tapRadiusPx: 56, tapRangeM: 5, satchelRadius: 1.5 }

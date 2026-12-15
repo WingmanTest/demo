@@ -22,7 +22,8 @@ function groundTexture() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; return t;
 }
 
-export function buildWorld(gfx, level) {
+export function buildWorld(gfx, level, hide) {
+  const hb = hide ? hide.blocks : new Set(), hs = hide ? hide.scatters : new Set();
   const scene = gfx.scene, L = level.data, W = {};
   const dummy = new THREE.Object3D();
 
@@ -90,6 +91,7 @@ export function buildWorld(gfx, level) {
   // ---- collect instances ----
   const boxes = [], rocks = [], cones = [], mounds = [];
   for (const b of L.blocks) {
+    if (hb.has(b.id)) continue;   // replaced by the environment kit (src/env.js)
     const ty = level.terrainY(b.x, b.z), rot = b.rot || 0;
     if (BOX_KINDS.has(b.kind)) {
       boxes.push({ x: b.x, y: ty - 0.6, z: b.z, sx: b.sx, sy: b.sy + 0.6, sz: b.sz, rot, col: BOX_COL[b.kind] });
@@ -100,6 +102,7 @@ export function buildWorld(gfx, level) {
   }
   const R = rng(99);
   for (const s of L.scatters) {
+    if (hs.has(s.id)) continue;   // replaced by the environment kit
     const rg = s.region; if (!rg) continue; const r = rng(s.seed || 1);
     const count = s.count || 0;
     for (let i = 0; i < count; i++) {
