@@ -63,10 +63,7 @@ const CF = 0.12;   // default crossfade (s)
 export function pickClip(p) {
   const a = p.atk, v = p.gspeed;
   if (p.state === 'dead') return { key: 'death', name: 'Death', fade: 0.15 };
-  if (p.state === 'downed') {
-    if (v < 0.08) return { key: 'lsIdle', name: 'LastStand_Idle', fade: 0.15 };
-    return { key: 'lsCrawl', name: 'LastStand_Crawl', fade: 0.15, speed: Math.max(0.25, Math.min(1.6, v / ANIM_AUTHORED_SPEED.LastStand_Crawl)) };
-  }
+  if (p.state === 'downed') return { key: 'lsIdle', name: 'LastStand_Idle', fade: 0.15 };   // stays down, the whole time
   if (p.dodging) return { key: 'dodge' + p.animN.dodge, name: 'Dodge_Roll', fade: 0.1 };
   if (a.active && a.stats) return { key: 'atk' + a.n, name: 'Attack_' + (a.idx + 1), fade: 0.1 };
   if (p.hitReact > 0) return { key: 'hit' + p.animN.hit, name: 'Hit_React', fade: 0.1 };

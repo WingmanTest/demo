@@ -103,19 +103,6 @@
         0
       ]
     },
-    "LastStand_Crawl": {
-      "duration": 1.2,
-      "frames": 60,
-      "fps": 50,
-      "loop": true,
-      "authored_speed_mps": 0.9,
-      "root_velocity_mps_gltf_xyz": [
-        0,
-        0,
-        0.9
-      ],
-      "stance_fraction": 0.62
-    },
     "Death": {
       "duration": 1.6,
       "frames": 80,
@@ -224,13 +211,13 @@
           "frames": 4
         },
         "toe-off pivot (55%-100%)": {
-          "max3d_cm": 0.45,
-          "max_horizontal_cm": 0.45,
+          "max3d_cm": 0.56,
+          "max_horizontal_cm": 0.56,
           "frames": 4
         },
         "full stance": {
-          "max3d_cm": 1.7,
-          "max_horizontal_cm": 0.82,
+          "max3d_cm": 1.74,
+          "max_horizontal_cm": 0.9,
           "frames": 10
         }
       },
@@ -258,29 +245,15 @@
           "frames": 4
         },
         "toe-off pivot (55%-100%)": {
-          "max3d_cm": 0.45,
-          "max_horizontal_cm": 0.45,
+          "max3d_cm": 0.56,
+          "max_horizontal_cm": 0.56,
           "frames": 4
         },
         "full stance": {
-          "max3d_cm": 1.7,
-          "max_horizontal_cm": 0.82,
+          "max3d_cm": 1.74,
+          "max_horizontal_cm": 0.9,
           "frames": 10
         }
-      }
-    },
-    "LastStand_Crawl": {
-      "hand_l": {
-        "max3d_cm": 0.0,
-        "frames": 38
-      },
-      "foot_l": {
-        "max3d_cm": 0.0,
-        "frames": 35
-      },
-      "foot_r": {
-        "max3d_cm": 0.0,
-        "frames": 35
       }
     }
   }

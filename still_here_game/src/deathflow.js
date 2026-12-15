@@ -1,4 +1,4 @@
-// Player death flow: 0 HP -> Last Stand (downed, crawl, timer) -> death -> fade -> respawn fully restored at the last checkpoint.
+// Player death flow: 0 HP -> Last Stand (downed, stays on the ground, timer) -> death -> fade -> respawn fully restored at the last checkpoint.
 // Scripted variant (pile collapse): NO Last Stand. The pile lands, the Death clip plays, then fade -> Reprieve placeholder -> hub end card.
 import { CFG } from 'sh/config';
 import { bus } from 'sh/events';

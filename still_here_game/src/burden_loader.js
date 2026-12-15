@@ -47,14 +47,14 @@ export async function loadBurden({renderer, base='./', transcoderPath='./vendor/
 }
 
 // ===================== Optional animation API (v1 anim set, added Dec 15 2026) =====================
-// Existing exports above are unchanged. The anim GLB (anim/burden_anim_v1_{ktx2,jpg}.glb) is the SAME v4 mesh + 11 clips keyed by bone name.
+// Existing exports above are unchanged. The anim GLB (anim/burden_anim_v4_{ktx2,jpg}.glb; v1-v3 kept, pass version:1|2|3; v4 = Death is a baked ragdoll) is the SAME v4 mesh + 11 clips keyed by bone name.
 //   const b = await loadBurdenAnim({renderer, base:'./anim/', transcoderPath:'./vendor/three/addons/libs/basis_v4/'});
 //   scene.add(b.root);  b.animator.play('Idle_ShoulderHammer');  ... b.animator.update(dt);
 //   b.animator.play('Walk',{fade:0.15, speed: actualSpeed/ANIM_AUTHORED_SPEED.Walk});   // timeScale = actual / authored (foot-lock)
-// Locomotion clips are IN PLACE: the game moves the root. Walk/Run/LastStand_Crawl are authored for exactly 2.1 / 4.2 / 0.9 m/s,
+// Locomotion clips are IN PLACE: the game moves the root. Walk/Run are authored for exactly 2.1 / 4.2 m/s,
 // so set speed = (current ground speed) / ANIM_AUTHORED_SPEED[name] and the planted foot stays planted in the world.
 // Dodge_Roll (3.3 m in 0.30 s) and Attack_1..3 (lunge 0.7/0.7/1.0 m) are in place too; their root motion is applied by the game.
-export const ANIM_AUTHORED_SPEED = {Walk:2.1, Run:4.2, LastStand_Crawl:0.9};
+export const ANIM_AUTHORED_SPEED = {Walk:2.1, Run:4.2};
 export const ANIM_HIT_TIME = {Attack_1:0.14, Attack_2:0.14, Attack_3:0.22};
 export const ANIM_ONE_SHOT = ['Dodge_Roll','Attack_1','Attack_2','Attack_3','Hit_React','Death'];
 export function makeAnimator(root, animations){
@@ -85,15 +85,15 @@ export function makeAnimator(root, animations){
   const upd = api.update; api.update = (dt) => { upd(dt); if (cur && api.onHit && ANIM_HIT_TIME[curName] !== undefined) { const t = cur.time; if (lastT < ANIM_HIT_TIME[curName] && t >= ANIM_HIT_TIME[curName]) api.onHit(curName); lastT = t; } else if (cur) lastT = cur.time; };
   return api;
 }
-export async function loadBurdenAnim({renderer, base='./anim/', transcoderPath='./vendor/three/addons/libs/basis_v4/', forceJpg=false}={}){
+export async function loadBurdenAnim({renderer, base='./anim/', transcoderPath='./vendor/three/addons/libs/basis_v4/', forceJpg=false, version=4}={}){
   const loader = new GLTFLoader();
   const ktx2 = new KTX2Loader().setTranscoderPath(transcoderPath).detectSupport(renderer); loader.setKTX2Loader(ktx2);
   const ext = renderer.extensions;
   const hasC = !!(ext.has('WEBGL_compressed_texture_astc') || ext.has('WEBGL_compressed_texture_etc') || ext.has('WEBGL_compressed_texture_s3tc'));
   const load = u => new Promise((res, rej) => loader.load(u, res, undefined, rej));
   let gltf = null, texMode = 'jpg';
-  if (!forceJpg && hasC) { try { gltf = await load(base + 'burden_anim_v2_ktx2.glb'); texMode = 'ktx2'; } catch (e) { console.warn('ktx2 failed, falling back', e); } }
-  if (!gltf) gltf = await load(base + 'burden_anim_v2_jpg.glb');
+  if (!forceJpg && hasC) { try { gltf = await load(base + 'burden_anim_v'+version+'_ktx2.glb'); texMode = 'ktx2'; } catch (e) { console.warn('ktx2 failed, falling back', e); } }
+  if (!gltf) gltf = await load(base + 'burden_anim_v'+version+'_jpg.glb');
   const root = gltf.scene; root.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.frustumCulled = false; });
   ktx2.dispose();
   return {root, animations: gltf.animations, animator: makeAnimator(root, gltf.animations), texMode};

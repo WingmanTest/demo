@@ -1,6 +1,6 @@
 // Still Here skeleton: every placeholder number lives here (Quartermaster will balance later).
 export const CFG = {
-  version: '0.3.0-burden',
+  version: '0.5.0-burden',
 
   // LOCKED camera + world (see canon_overrides.md). Do not tune casually.
   camera: { pitch: 50, fov: 47, dist: 13.5, k: 0.0205, ds: 3, cy: -0.38, fogNear: 14.5, fogFar: 41 },
@@ -34,7 +34,7 @@ export const CFG = {
         { dmg: 16, range: 2.8, arcDeg: 150, time: 0.6,  hitAt: 0.22, knock: 1.6, lunge: 1.0 }
       ]
     },
-    lastStand: { time: 20, crawlSpeed: 0.9 },   // canon: 20 s
+    lastStand: { time: 20 },   // canon: 20 s; you stay down on the ground, no movement
     scriptedDeathHold: 1.5,                     // the collapse death skips Last Stand: seconds the Death clip plays before the fade
     hitStop: 0.045
   },

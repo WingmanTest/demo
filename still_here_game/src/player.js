@@ -1,4 +1,4 @@
-// The player: analog movement, melee combo, swipe/button dodge roll with i-frames, Last Stand crawl.
+// The player: analog movement, melee combo, gesture dodge roll with i-frames, Last Stand (stay down, no movement).
 import * as THREE from 'three';
 import { CFG } from 'sh/config';
 import { bus } from 'sh/events';
@@ -42,7 +42,7 @@ export class Player {
   fullRestore() {
     this.hp = this.maxHp; this.state = 'normal'; this.invuln = 0.8; this.atk.active = false; this.atk.comboT = 0; this.dodgeEl = 99; this.dodgeCd = 0; this.flash = 0; this.sinceHurt = 99;
   }
-  setDowned(on) { this.state = on ? 'downed' : 'normal'; if (on) { this.atk.active = false; this.dodgeEl = 99; } }
+  setDowned(on) { this.state = on ? 'downed' : 'normal'; if (on) { this.atk.active = false; this.dodgeEl = 99; this.kx = this.kz = 0; } }
   impulse(dist, dx, dz) { const l = Math.hypot(dx, dz) || 1; this.kx += dx / l * dist * 10; this.kz += dz / l * dist * 10; }
 
   pressAttack(ctx) {
@@ -111,11 +111,10 @@ export class Player {
 
     // ---- intent ----
     let mx = 0, mz = 0, m = 0;
-    if (!this.locked && input) { mx = input.move.x; mz = input.move.y; m = input.move.mag; }
+    if (!this.locked && this.state !== 'downed' && input) { mx = input.move.x; mz = input.move.y; m = input.move.mag; }
     if (m > 0.01) { this.moveDirX = mx / m; this.moveDirZ = mz / m; }
     let speed = 0;
-    if (this.state === 'downed') speed = P.lastStand.crawlSpeed * clamp(m / 0.5, 0, 1);
-    else if (m > 0.01) {
+    if (m > 0.01) {   // (downed: m is forced to 0 above, so no movement at all)
       if (m <= P.walkStick) speed = P.walkSpeed * Math.max(0.4, m / P.walkStick);
       else speed = lerp(P.walkSpeed, P.runSpeed, smooth((m - P.walkStick) / (P.runStick - P.walkStick)));
     }
@@ -132,7 +131,7 @@ export class Player {
     if (this.dodging) {
       const p = this.dodgeEl / D.time, s = D.speed * (1 - 0.45 * p * p);
       vx = this.ddx * s; vz = this.ddz * s;
-    } else if (!this.locked || this.state === 'downed') {
+    } else if (!this.locked) {
       let mul = a.active ? A.moveMul : 1;
       vx = mx / (m || 1) * speed * mul; vz = mz / (m || 1) * speed * mul;
       if (m <= 0.01) { vx = 0; vz = 0; }
