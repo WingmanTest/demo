@@ -35,7 +35,7 @@ export const CFG = {
       ]
     },
     lastStand: { time: 20 },   // canon: 20 s; you stay down on the ground, no movement
-    scriptedDeathHold: 1.5,                     // the collapse death skips Last Stand: seconds the Death clip plays before the fade
+    scriptedDeathHold: 2.2,                     // the collapse death skips Last Stand: seconds the Death clip plays before the fade
     hitStop: 0.045
   },
 

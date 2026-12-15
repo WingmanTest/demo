@@ -47,15 +47,17 @@ export async function loadBurden({renderer, base='./', transcoderPath='./vendor/
 }
 
 // ===================== Optional animation API (v1 anim set, added Dec 15 2026) =====================
-// Existing exports above are unchanged. The anim GLB (anim/burden_anim_v4_{ktx2,jpg}.glb; v1-v3 kept, pass version:1|2|3; v4 = Death is a baked ragdoll) is the SAME v4 mesh + 11 clips keyed by bone name.
+// Existing exports above are unchanged. The anim GLB (anim/burden_anim_v6_{ktx2,jpg}.glb; v1-v5 kept, pass version:1..5; v6 = Mixamo mocap retargeted onto the same rig, LastStand_Idle is the v5 placeholder). v6 clips are retimed so ANIM_AUTHORED_SPEED is the game speed (timeScale 1.0) and ANIM_HIT_TIME equals the game hitAt is the SAME v4 mesh + 11 clips keyed by bone name.
+// v7 (default): anim/burden_anim_v7_{ktx2,jpg}.glb = v6 + new masked Walk (Mixamo Walking, right arm in the v4 shoulder carry), LastStand_Idle = Mixamo Kneeling Idle (4.26 s loop, kneeling, hammer on the floor), Death releases the hammer. The skeleton has 54 joints in v7: the 53 body bones plus 'hammer' (child of hand_r; the Hammer mesh is skinned to it; only Death animates it). version:6 still loads the old file.
 //   const b = await loadBurdenAnim({renderer, base:'./anim/', transcoderPath:'./vendor/three/addons/libs/basis_v4/'});
 //   scene.add(b.root);  b.animator.play('Idle_ShoulderHammer');  ... b.animator.update(dt);
 //   b.animator.play('Walk',{fade:0.15, speed: actualSpeed/ANIM_AUTHORED_SPEED.Walk});   // timeScale = actual / authored (foot-lock)
 // Locomotion clips are IN PLACE: the game moves the root. Walk/Run are authored for exactly 2.1 / 4.2 m/s,
 // so set speed = (current ground speed) / ANIM_AUTHORED_SPEED[name] and the planted foot stays planted in the world.
 // Dodge_Roll (3.3 m in 0.30 s) and Attack_1..3 (lunge 0.7/0.7/1.0 m) are in place too; their root motion is applied by the game.
-export const ANIM_AUTHORED_SPEED = {Walk:2.1, Run:4.2};
-export const ANIM_HIT_TIME = {Attack_1:0.14, Attack_2:0.14, Attack_3:0.22};
+export const ANIM_AUTHORED_SPEED = {Walk:2.1, Run:4.2};   // v6: Mixamo Walk/Run retimed (x2.08 / x1.08) so the stance foot moves at exactly these speeds
+export const ANIM_HIT_TIME = {Attack_1:0.14, Attack_2:0.14, Attack_3:0.22};   // v6: the peak hand speed of the mocap swing is warped onto these times
+export const ANIM_DURATION = {Idle_ShoulderHammer:2.0, Walk:0.58, Run:0.56, Dodge_Roll:0.30, Attack_1:0.42, Attack_2:0.42, Attack_3:0.60, Hit_React:0.40, LastStand_Idle:4.26, Death:2.4};
 export const ANIM_ONE_SHOT = ['Dodge_Roll','Attack_1','Attack_2','Attack_3','Hit_React','Death'];
 export function makeAnimator(root, animations){
   const mixer = new THREE.AnimationMixer(root); const clips = {}; for (const a of animations) clips[a.name] = a;
@@ -85,7 +87,7 @@ export function makeAnimator(root, animations){
   const upd = api.update; api.update = (dt) => { upd(dt); if (cur && api.onHit && ANIM_HIT_TIME[curName] !== undefined) { const t = cur.time; if (lastT < ANIM_HIT_TIME[curName] && t >= ANIM_HIT_TIME[curName]) api.onHit(curName); lastT = t; } else if (cur) lastT = cur.time; };
   return api;
 }
-export async function loadBurdenAnim({renderer, base='./anim/', transcoderPath='./vendor/three/addons/libs/basis_v4/', forceJpg=false, version=5}={}){
+export async function loadBurdenAnim({renderer, base='./anim/', transcoderPath='./vendor/three/addons/libs/basis_v4/', forceJpg=false, version=7}={}){
   const loader = new GLTFLoader();
   const ktx2 = new KTX2Loader().setTranscoderPath(transcoderPath).detectSupport(renderer); loader.setKTX2Loader(ktx2);
   const ext = renderer.extensions;

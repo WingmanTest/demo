@@ -1,3 +1,172 @@
+# Burden animation set v7 (anim/burden_anim_v7_ktx2.glb · jpg fallback; v1-v6 files kept)
+
+**v7 (Dec 15 2026)** changes three clips on top of v6; every other clip is identical to v6 (checked on the GLB: all non-hammer channels equal to float noise, max 4.4e-6). Mesh, textures and tris (8,848) unchanged. **The skeleton now has 54 joints: the 53 body bones plus a "hammer" bone (child of hand_r, same rest frame)**; the Hammer mesh is skinned to it so Death can release it. Every other clip leaves it at rest, so the hammer rides hand_r exactly as in v6. Other races: ignore or add a matching bone at the hand; the clips are keyed by bone name.
+
+| Clip | Dur (s) | Loop | Source | Notes |
+|---|---|---|---|---|
+| Walk | 0.58 | loop | Walking.fbx (masked) | authored 2.1 m/s, stride 1.218 m, cadence 3.4 steps/s |
+| LastStand_Idle | 4.26 | loop | Kneeling Idle.fbx | kneeling on both knees, in place, hammer on the floor |
+| Death | 2.40 | once | Two Handed Sword Death.fbx | hammer released at frame 8 (0.16 s), drops and lies on the floor |
+
+## Walk: Walking.fbx vs Sad Walk.fbx, choice = Walking
+Both were retargeted with the same mask. **Sad Walk is not usable at 2.1 m/s**: its source stance speed is only 0.53 m/s, so reaching 2.1 m/s needs a x4.0 time scale (0.36 s loop = 5.6 steps/s), feet drift 14-17 cm in mid stance (Walking: 6-7), peak head acceleration 51 m/s2 (Walking 18), head yaw residual 8.5 deg, and the hunch (pelvis-to-head lean 37 deg) puts the head/face forward of the carried haft. Walking is a normal gait at x2.12 (0.58 s loop), calm head and steady torso. It reads as a brisk, slightly forward-leaning walk rather than a sad shuffle; for the tired-man feel the forward lean (12 deg added over the spine) and the heavy torso twist are used. A truly slow, tired walk would need a lower game walk speed (Sad Walk at its native 0.5 m/s) or a different clip.
+
+### Walk mask
+- From Walking.fbx: pelvis, spine_01-03, neck, head, both legs/feet/balls, and the LEFT arm (clavicle, upper arm, forearm, hand, fingers).
+- Left arm tamed: measured relative to the chest, the swing deviation from its mean pose is scaled by 0.72 (raw half-range 21 deg -> about 15 deg), so it swings freely but does not flail.
+- RIGHT arm (clavicle, upper arm, forearm, hand, fingers) = the v4 locked shoulder-carry pose, expressed relative to spine_03 so it rides the torso rotation. (v6 Run/Idle hold the hammer as a two-handed great sword, so neither gives a shoulder carry.) The haft lies across the shoulder, head behind, butt beside the chin: never upright in front of the face.
+- Neck/head: mocap dynamics (head stabilised, yaw residual 0.8 deg) around the v4 neck/head rest relation to the chest, so the face clears the haft exactly as in the locked carry.
+- Added on top of the mocap (not re-keyed): pelvis lateral offset x1.35, spine_01-03 rotation deviation x1.8 (chest counter-twist), 12 deg extra forward lean spread over the spine.
+- Root motion stripped (pelvis XY mean removed, sway kept); timing: time-scaled so the stance foot moves at 2.1 m/s.
+
+### Walk metrics v6 -> v7
+| Metric | v6 | v7 |
+|---|---|---|
+| Pelvis sway lateral, peak-to-peak (cm) | 9.4 | 9.2 |
+| Pelvis yaw, peak-to-peak (deg) | 17.5 | 15.6 |
+| Pelvis roll, peak-to-peak (deg) | 4.6 | 8.7 |
+| Chest (spine_03) yaw, peak-to-peak (deg) | 3.2 | 11.5 |
+| Head yaw, peak-to-peak (deg) | 1.9 | 1.3 |
+| Left shoulder swing, peak-to-peak (deg) | 9.1 | 30.0 |
+| Left shoulder swing range (deg, chest frame) | [8.2, 17.3] | [-13.6, 16.4] |
+| Left hand lateral range (cm) | 4.3 | 7.7 |
+| Left elbow flexion range (deg) | [54.1, 65.5] | [16.1, 33.8] |
+| Pelvis bob (cm) | 5.15 | 5.05 |
+| Head peak vertical accel (m/s2) | 19.1 | 17.7 |
+| Mid-stance foot drift ankle, worst foot (cm) | 5.67 | 6.67 |
+
+Read: pelvis sway is as big as v6 (9.2 vs 9.4 cm), yaw similar, chest twist is 3.6x v6 (11.5 vs 3.2 deg) and visible, the left arm swings +/-15 deg (v6: nearly pinned to the haft). The chest twist is modest next to the run; Sad Walk would have given 21 deg but fails the speed. Foot drift is 6-7 cm in mid stance because a 1.0 m/s source gait is stretched x2.1 to the game speed (v6 Great Sword Walk: same method). Honest weak spot.
+
+### Walk: hammer clipping (same test as v6)
+Deepest hammer vertex inside the test meshes: Gorget 5.3 cm, Pauldron_R 0.9 cm (identical to the locked v5 shoulder-carry baseline: Gorget 5.3 cm). The "Sleeve_R 19.8 cm" reading is a test artefact of the open sleeve mesh and is the same for the v5 clip; the render shows the haft resting on the shoulder and beside the neck. Lowest hammer point 148 cm (well above the floor).
+
+## LastStand_Idle: Kneeling Idle.fbx
+- Source 129 frames @30 (4.3 s). A search for the best start/end pair found frames 0 and 128 already match (pose cost 0.0004); the last 20% of the loop is additionally blended toward frame 0, so the loop seam is 0.000 deg / 0 cm.
+- Root and horizontal pelvis drift removed (pelvis XY range [0.0, 0.1] cm over the loop). Pelvis height [52.6, 52.7] cm. Kneeling on both knees (knee joints on the floor line, 0.2 cm floor offset).
+- Hammer: grounded in front of the right hand (cheapest option): the right hand is re-aimed per frame so the haft points forward/out and the head rests flat on the floor; hammer lowest point 0.4 cm, i.e. on the floor, not through it.
+- Flags: body lowest vertex -3.2 cm (the baseline model sits about -3 cm because boots/cloth are slightly under z=0; knees/greaves add ~0 more); hammer butt/haft passes 9.6 cm into the Body mesh (right thigh) in the worst frame, 99% of frames over 2 cm; the right hand wraps the haft only loosely (fingers are the mocap pose).
+
+## Death: hammer release (done)
+- A "hammer" bone (child of hand_r) carries the Hammer mesh. Keys on it cancel the hand motion from frame 8 (0.16 s, when the pelvis has dropped 3 cm) and replace it with a baked fall: the hammer is a two-particle rod (heavy head, light butt) with gravity, floor contact, restitution 0.18 and friction; it keeps 35% of the hand velocity (1.4 m/s at release).
+- Result: the hammer falls to the floor and lies there from about frame 49 (0.98 s); lowest hammer point stays at floor level ([-0.0, 62.52] cm range after release) instead of sinking 65 cm; it ends about 1.4 m to the character's right (hammer centre [-133.6, -42.5] cm, pelvis [-0.3, -55.0] cm).
+- Weak spots: no hammer-vs-body collision (it can pass through the falling body: deepest 19.8 cm in 13% of frames); no spin carry-over around the haft axis; the rest of the Death clip is unchanged from v6 (body still about 12 cm below the floor line when lying, as in v6).
+- For other races: the hammer bone is only keyed in Death.
+
+
+---
+# Previous document (v6) follows; Walk, LastStand_Idle and Death entries below are superseded by the v7 sections above
+
+# Burden animation set v6 (anim/burden_anim_v6_ktx2.glb · jpg fallback; v1-v5 files kept)
+
+**v6 (Dec 15 2026): all clips except LastStand_Idle are Mixamo mocap** (X Bot, 30 fps, Without Skin) retargeted onto the 53-bone Burden rig, keyed by bone name, resampled to 50 fps. Same v4 mesh (8,848 tris, 53 joints, 8 morphs, hammer skinned to hand_r) and textures as v5. The previous keyed clips (v5) are in burden_anim_v5_*.glb; the full v5 document is in CLIPS_v5.md.
+
+## Clips
+| Clip | Dur (s) | Frames @50 | Loop | Source (Mixamo) / trim | Authored speed | Hit time | Game timeScale |
+|---|---|---|---|---|---|---|---|
+| Idle_ShoulderHammer | 2.00 | 100 | loop | Great Sword Idle.fbx / full cycle (60 frames @30) | in place | - | 1.0 |
+| Walk | 0.66 | 33 | loop | Great Sword Walk.fbx / full cycle (41 frames @30), in place | **2.1 m/s** | - | 1.0 (Walk/Run: actual_speed / 2.1) |
+| Run | 0.56 | 28 | loop | Great Sword Run.fbx / full cycle (18 frames @30), in place | **4.2 m/s** | - | 1.0 (Walk/Run: actual_speed / 4.2) |
+| Dodge_Roll | 0.30 | 15 | once | Sprinting Forward Roll.fbx / frames 8-32 (dive-to-roll, 0.8 s) squeezed to 0.30 s | in place | - | 1.0 |
+| Attack_1 | 0.42 | 21 | once | Great Sword Slash - Low Slash.fbx / frames 16-31 (swing-down + follow-through) | in place | **0.14 s** (f7) | 1.0 |
+| Attack_2 | 0.42 | 21 | once | Great Sword Slash - Power Slash.fbx / frames 17-31 | in place | **0.14 s** (f7) | 1.0 |
+| Attack_3 | 0.60 | 30 | once | Great Sword Jump Attack.fbx / frames 24-42 (jump apex, slam, recover; run-up cut) | in place | **0.22 s** (f11) | 1.0 |
+| Hit_React | 0.40 | 20 | once | Great Sword Impact.fbx / frames 0-24 (flinch, 0.8 s) squeezed to 0.40 s | in place | - | 1.0 |
+| LastStand_Idle | 2.00 | 100 | loop | (v5 keyed clip kept as placeholder; Injured Idle.fbx is standing) / n/a (v5) | in place | - | 1.0 |
+| Death | 2.40 | 120 | once | Two Handed Sword Death.fbx / full clip (73 frames @30), pelvis travel kept | in place | - | 1.0 |
+
+Hit times equal the game config hitAt (0.14 / 0.14 / 0.22 s): the source clip is retimed in two pieces (wind-up before the hit, follow-through after) so the peak hand speed lands on hitAt. Walk and Run were retimed so the stance-foot speed equals 2.1 / 4.2 m/s (measured on the source after the X Bot -> Burden height ratio 0.984: Walk 1.01 m/s -> x2.08, Run 3.88 m/s -> x1.08); durations are therefore 0.66 s and 0.56 s and the game timeScale at the authored speed is 1.0.
+
+## Retarget method (scripts/mx_sample.py, mx_retarget.py)
+- Source rig sampled in world space; for each of the 52 non-root bones the world-space rotation delta from the Mixamo T-pose is applied to Burden's rest bone after a per-bone shortest-arc swing that aligns Burden's rest bone direction to the T-pose direction (arms 49-65 deg, fingers 60-97 deg), plus a 24 deg hand roll fix. So Burden's rest pose vs the T-pose does not leak into the animation.
+- Pelvis position = Burden pelvis rest + (Hips - T-pose Hips) x 0.984; a per-frame floor fix (clamped +-7 cm, 5-frame box) keeps the lowest sole proxy at the same height as the source (not applied to Dodge_Roll, Attack_3, Death).
+- Root bone and the Rig node are constant in every clip (verified on the GLB: Root translation has 2 keys at 0.0008 m (rest offset), the Rig node has no animation channel). Travel is removed: Walk/Run/Idle pelvis xy has its mean removed (sway kept); Dodge_Roll, Attacks and Hit_React pin pelvis xy at the rest position (the game moves the root: 3.3 m roll, 0.7/0.7/1.0 m lunge); Death keeps the pelvis falling back 0.87 m (it is the body falling; the root still does not move).
+- Hammer grip: the hammer is rigid on hand_r. Per frame, hand_r (and its fingers) get an extra rotation, iterated so the haft line passes through the left hand's grip point; hammer head beyond the RIGHT hand, left hand on the butt (this matches how the Mixamo fist wraps the hilt: 34 deg correction vs 146 deg the other way round). Mean correction 34 / 37 / 9 deg (Idle / Walk / Run); the left hand sits 0.0-0.5 cm off the haft line in Idle/Walk/Run/Attack_1/2 (max 1.5 cm). The correction is blended out when the hands are more than 32-42 cm apart (Dodge_Roll, Death: the hammer follows the right hand only).
+
+## Walk v5 -> v6 (user complaint: stiff back, no sway, flailing arm)
+| Metric | v5 (keyed) | v6 (Mixamo) |
+|---|---|---|
+| Pelvis lateral sway peak (cm) | 4.0 | 4.72 |
+| Pelvis yaw peak (deg) | 7.0 | 9.13 |
+| Pelvis roll peak (deg) | 3.0 | 2.61 |
+| Chest yaw peak-to-peak (deg) | 12.9 | 3.2 |
+| Chest roll peak (deg) | 1.59 | 3.92 |
+| Head yaw residual (deg) | 0.33 | 1.21 |
+| Head roll residual (deg) | 0.53 | 1.88 |
+| Forward lean pelvis->head (deg) | 7.4 | 14.2 |
+| Left shoulder swing (deg) | [-17.0, 17.0] | [8.2, 17.3] |
+| Left elbow flex (deg) | [5.4, 21.2] | [54.1, 65.5] |
+| Left elbow max rate (deg/frame) | 1.45 | 1.98 |
+| Left hand lateral range, chest frame (cm) | 0.0 | 4.3 |
+| Pelvis bob (cm) | 3.46 | 5.15 |
+| Head peak vertical accel (m/s2) any / at contact | 123.2 / 123.2 | 19.1 / 10.5 |
+| Head peak jerk (m/s3) | 9624.0 | 843.0 |
+| Mid-stance foot drift ankle / ball (cm, worst foot) | 0.0 / 0.1 | 5.7 / 7.7 |
+
+Read: the Great Sword Walk has real hip sway (4.7 cm, yaw 9 deg) and a quiet two-handed arm (the left hand is tied to the haft: no flailing, hand lateral range 4.3 cm), but the great-sword hold locks the torso: chest yaw is only 3.2 deg peak-to-peak (v5 had 12.9), so the back is stiffer than the v5 walk. Not re-authored.
+
+## Run v5 -> v6 (user complaints: lean, loose back, soft landings, no shake)
+| Metric | v5 (keyed) | v6 (Mixamo) |
+|---|---|---|
+| Pelvis lateral sway peak (cm) | 3.0 | 2.48 |
+| Pelvis yaw peak (deg) | 9.0 | 14.25 |
+| Pelvis roll peak (deg) | 3.99 | 7.03 |
+| Chest yaw peak (deg) | 15.77 | 24.67 |
+| Chest yaw peak-to-peak (deg) | 31.5 | 46.8 |
+| Clavicle yaw peak (deg) | 22.62 | 25.26 |
+| Head yaw residual (deg) | 0.94 | 5.29 |
+| Head roll residual (deg) | 2.81 | 2.17 |
+| Forward lean pelvis->head (deg) | 14.6 | 29.5 |
+| Forward lean pelvis->chest (deg) | 1.4 | 28.2 |
+| Left elbow max rate (deg/frame) | 6.15 | 6.11 |
+| Pelvis vertical range / bob (cm) | 3.48 | 7.43 |
+| Pelvis peak vertical accel (m/s2) any / at contact | 8.6 / 8.6 | 27.9 / 27.9 |
+| Pelvis peak vertical jerk (m/s3) any / at contact | 192.0 / 192.0 | 1670.0 / 1670.0 |
+| Head vertical range / bob (cm) | 3.69 | 6.1 |
+| Head peak vertical accel (m/s2) any / at contact | 9.2 / 9.2 | 24.8 / 24.8 |
+| Head peak vertical jerk (m/s3) any / at contact | 207.0 / 207.0 | 1748.0 / 1748.0 |
+| Mid-stance foot drift ankle / ball (cm, worst foot) | 1.7 / 0.6 | 5.5 / 7.7 |
+
+Read: lean is about double (30 deg), the torso twists hard (chest yaw 47 deg peak-to-peak, v5 31) with a loose back, and there is no touchdown spike (head accel at contact 25 m/s2; the v4 spike was 228). But the Mixamo run bobs 7.4 cm (v5: 3.5), so head acceleration/jerk are higher than the v5 keyed run (24.8 m/s2, jerk 1748 vs 9.2 / 207), and the head is not stabilised (yaw residual 5.3 deg). Feet drift 4-8 cm in mid stance (v5 ~0-2). Not re-authored.
+
+## Hammer: grip and body / floor clipping
+Approximate: hammer vertices more than 13 cm from either hand are tested against Body/Head/Cuirass/Pauldron/Gorget/Sleeve/Trousers/Belt, every 3rd frame; cloth flaps and mantle are not tested.
+
+| Clip | deepest hammer vertex inside the body (cm) | mean (cm) | frames >2 cm | v5 deepest / mean | hammer lowest point (cm, <0 = through floor) | body lowest vertex (cm) |
+|---|---|---|---|---|---|---|
+| Idle_ShoulderHammer | 9.2 | 8.8 | 97% | 2.3 / 2.3 | 80.1 | -3.0 |
+| Walk | 4.4 | 2.8 | 75% | 4.1 / 2.6 | 78.5 | -3.0 |
+| Run | 10.7 | 2.5 | 30% | 4.1 / 2.1 | 112.3 | -3.0 |
+| Dodge_Roll | 19.4 | 14.8 | 100% | - | -14.4 | -8.6 |
+| Attack_1 | 19.4 | 5.5 | 50% | - | -22.1 | -3.2 |
+| Attack_2 | 15.3 | 5.2 | 38% | - | 58.7 | -3.1 |
+| Attack_3 | 19.0 | 6.1 | 64% | - | -12.7 | -8.1 |
+| Hit_React | 5.2 | 1.2 | 14% | - | 37.7 | -3.0 |
+| Death | 19.7 | 11.0 | 66% | - | -65.5 | -12.2 |
+
+(The v5 carry already measures 2.3-4.1 cm because the haft rests on the pauldron/gorget; the baseline body lowest vertex is about -3 cm because boots/cloth sit slightly under z=0.)
+
+## Per-clip retarget notes
+- **Idle_ShoulderHammer**: Great Sword Idle, 2.0 s loop. The hammer is held as a two-handed great sword (head forward-up), no longer on the shoulder; hands 22 cm apart, left hand on the butt. The haft butt passes about 9 cm into the lower body/belt line (worst vertex).
+- **Walk / Run**: see tables. Seamless loops (the last source frame equals the first).
+- **Dodge_Roll**: frames 8-32 of the roll squeezed 2.7x to 0.30 s: fast, starts already low (hips 0.68 m), hammer follows the right hand only and dips up to 14 cm through the floor; the body goes about 5 cm below the usual floor line mid-tumble (no floor fix on this clip).
+- **Attack_1 / Attack_2**: Low Slash and Power Slash trimmed to swing + follow-through, retimed to 0.42 s with the hit (peak hand speed) at 0.14 s. They start mid wind-up (hammer already raised), so the usual 0.05-0.1 s crossfade from Idle is needed. Attack_1 drives the hammer 22 cm through the floor at the low point.
+- **Attack_3**: the Jump Attack trim worked: frames 24-42 (apex, slam at f31 = 0.22 s, recovery); the run-up is cut, so it starts airborne (pelvis +22 cm, feet 36 cm up) and lands on the slam; the hammer dips 13 cm through the floor at the slam and the body is about 5 cm low at the landing. The fallback (Downward Slash) was not needed.
+- **Hit_React**: Great Sword Impact frames 0-24 squeezed 2x to 0.40 s (the game stagger is 0.35 s); it ends bent over, so cross-fade back to Idle.
+- **LastStand_Idle**: Mixamo Injured Idle is a STANDING limp (hips z 0.97 m for the whole clip), so it was NOT used: the v5 keyed kneeling clip is kept bit-identical as a placeholder (verified on the GLB). A real downed mocap clip is needed (e.g. a sitting or kneeling idle).
+- **Death**: Two Handed Sword Death, 2.4 s one-shot (the v4/v5 ragdoll was 1.6 s). Knees buckle, falls back, ends sitting-then-lying. The hammer drops with the right hand and goes up to 65 cm through the floor; the body goes up to about 9 cm below the floor line when lying (no floor fix: ground contact is the back, not the feet).
+
+## Known tradeoffs
+- Mixamo timing vs game timing: attacks, roll and hit are retimed 1.0-2.7x (limbs move faster than the source); Walk is 2.1x faster than the source.
+- Feet slide 4-8 cm in mid stance on Walk/Run (FK retarget, no foot IK; v5 was planted).
+- Run bob 7.4 cm and head jerk are higher than v5 (see table); the Walk torso is stiffer than v5.
+- The hammer is rigid on hand_r: it passes through the ground in Roll/Attack_1/Attack_3/Death and through the body in Idle/Run (see table).
+- Finger curls come from the mocap (the right fist wraps the haft well; the left hand is whatever the mocap does, not a grip solve).
+- Idle/Hit/Attack/Walk no longer carry the hammer over the shoulder; the elevated portrait camera now sees the hammer pointing forward in Walk/Idle.
+
+---
+
+# Earlier versions (v1-v5, superseded; copy kept in CLIPS_v5.md)
+
 # Burden animation set v5 (anim/burden_anim_v5_ktx2.glb · jpg fallback; v1-v4 files kept)
 
 **v5 (Dec 15 2026): only Run changed**: soft heel-to-forefoot landings, a sine-like 3.5 cm pelvis bob with no contact spike (head vertical acceleration at contact 228 -> 9.2 m/s2), chest counter-yaw 10 -> 15.8 deg plus clavicle girdle rotation spread over spine_01-03 with a lag. Same 0.56 s loop, 4.2 m/s, 2.352 m stride, v3 lean (7 / 14 deg). The other 9 clips are bit-identical to v4 (verified on the exported GLB accessors).
