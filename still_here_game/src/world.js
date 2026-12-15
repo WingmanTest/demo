@@ -45,23 +45,33 @@ export function buildWorld(gfx, level, hide) {
     m.frustumCulled = false; scene.add(m); W.ground = m;
   }
 
+  // ---- walkway: CC0 Poly Haven cobblestone (darkened), alpha-feathered edges so it melts into the ground; 1 extra draw call ----
+  {
+    const path = level.path, hw = level.pathWidth / 2, TILE = 2.6;   // 1 texture tile = 2.6 m -> stones ~35-45 cm
+    const P = [], U = [], Cc = [], I = [];
+    const ROWS = [[-1.18, 0], [-0.8, 1], [0.8, 1], [1.18, 0]];   // [across-path offset in half-widths, alpha]
+    for (let i = 0; i < path.length; i++) {
+      const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)];
+      let tx = b[0] - a[0], tz = b[1] - a[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+      for (const [o, al] of ROWS) {
+        const x = path[i][0] - tz * hw * o, z = path[i][1] + tx * hw * o;
+        P.push(x, level.terrainY(x, z) + 0.03, z); U.push(x / TILE, z / TILE); Cc.push(1, 1, 1, al);
+      }
+      if (i) for (let k = 0; k < 3; k++) { const p0 = (i - 1) * 4 + k, p1 = i * 4 + k; I.push(p0, p1, p0 + 1, p0 + 1, p1, p1 + 1); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 4));
+    g.setIndex(I); g.computeVertexNormals();
+    const tex = new THREE.TextureLoader().load('./assets/env/path_cobble.jpg?v=12'); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const m = new THREE.Mesh(g, gfx.lambert(0xffffff, { map: tex, vertexColors: true, transparent: true, depthWrite: false, flatShading: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    m.frustumCulled = false; m.renderOrder = 1; scene.add(m); W.path = m;
+  }
+
   // ---- draped surfaces: path, pockets, arena floor, pools (vertex-coloured, one draw call) ----
   {
     const P = [], C = [], I = [];
     const col = new THREE.Color();
     const addVert = (x, z, lift, hex) => { col.set(hex); P.push(x, level.terrainY(x, z) + lift, z); C.push(col.r, col.g, col.b); return P.length / 3 - 1; };
-    // path strip
-    const path = level.path, hw = level.pathWidth / 2;
-    let prev = null;
-    for (let i = 0; i < path.length; i++) {
-      const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)];
-      let tx = b[0] - a[0], tz = b[1] - a[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
-      const nxv = -tz, nzv = tx;
-      const l = addVert(path[i][0] + nxv * hw, path[i][1] + nzv * hw, 0.03, 0x686250);
-      const r = addVert(path[i][0] - nxv * hw, path[i][1] - nzv * hw, 0.03, 0x686250);
-      if (prev) { I.push(prev[0], prev[1], l, l, prev[1], r); }
-      prev = [l, r];
-    }
     const ellipse = (cx, cz, rx, rz, rot, lift, hex, hexEdge) => {
       const segs = 28, rings = 3, base = P.length / 3;
       addVert(cx, cz, lift, hex);

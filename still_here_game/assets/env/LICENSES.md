@@ -9,3 +9,9 @@ All pieces are CC0 1.0 (public domain). Credit is appreciated but not required. 
 | KayKit Medieval Hexagon Pack 1.0 | Kay Lousberg (KayKit) | https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0 | CC0 1.0 | houses, destroyed building, tent, wheelbarrow, crates, rocks, walls |
 
 Tried but not used: Kenney kits (kenney.nl refused scripted downloads: 403 / forbidden) and Quaternius packs (Google Drive returned "quota exceeded"). Poly Haven ground textures were downloaded as candidates but are not shipped.
+
+## Walkway texture
+
+| Asset | Author | Source | License | Use |
+| --- | --- | --- | --- | --- |
+| Cobblestone Floor 07 (diffuse 1k) | Poly Haven (Rob Tuytel / Poly Haven contributors) | https://polyhaven.com/a/cobblestone_floor_07 | CC0 1.0 | Prologue walkway; resized to 512px, desaturated and darkened (assets/env/path_cobble.jpg) |
