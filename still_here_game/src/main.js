@@ -1,0 +1,116 @@
+import * as THREE from 'three';
+import { CFG } from 'sh/config';
+import { DBG, fatal } from 'sh/debug';
+import { bus } from 'sh/events';
+import { clamp } from 'sh/util';
+import { loadLevel } from 'sh/level';
+import { createGfx } from 'sh/gfx';
+import { CameraRig } from 'sh/camera';
+import { buildWorld } from 'sh/world';
+import { Telegraphs } from 'sh/combat';
+import { Player } from 'sh/player';
+import { FoeManager } from 'sh/enemies';
+import { Input } from 'sh/input';
+import { UI } from 'sh/ui';
+import { Quest } from 'sh/quest';
+import { DeathFlow } from 'sh/deathflow';
+import { Collapse } from 'sh/collapse';
+
+async function boot() {
+  if (DBG.safe) document.documentElement.classList.add('sim');
+  const V = DBG.qs.get('v') || '1';
+  const level = await loadLevel('./levels/prologue.json?v=' + V);
+  const gfx = createGfx(document.getElementById('stage'), DBG.qs);
+  const camera = new CameraRig(gfx);
+  const world = buildWorld(gfx, level);
+  const ui = new UI(); ui.setProjector((x, y, z, out) => camera.worldToScreen(x, level.terrainY(x, z) + y, z, out));
+  const input = new Input();
+  const tele = new Telegraphs(gfx, level);
+  const player = new Player(gfx, level, tele, { god: DBG.god });
+  const foes = new FoeManager(gfx, level, tele);
+  const quest = new Quest(gfx, level, player, foes, ui, camera);
+  const death = new DeathFlow({ player, ui, foes, quest, camera });
+  const collapse = new Collapse(gfx, level, world, player, camera, ui);
+  const ctx = { player, foes, camera, level, tele };
+  window.__game = { CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
+
+  // enemy bars
+  const bars = new Map(); for (const f of foes.list) bars.set(f, ui.makeFoeBar(f.kind === 'boss'));
+
+  // boss death -> collapse -> scripted death
+  bus.on('foeDied', async (d) => {
+    if (d.foe.kind !== 'boss') return;
+    ui.toast('The corpse falls. The pile groans...'); camera.shake(0.25, 0.6);
+    await new Promise((r) => setTimeout(r, CFG.collapse.delayAfterBossDeath * 1000));
+    if (death.state !== 'alive' && death.state !== 'lastStand') return;
+    player.locked = true; ui.hideHint();
+    collapse.start(() => { player.locked = false; death.startScripted(); });
+  });
+  bus.on('playerLanded', () => camera.shake(0.035, 0.08));
+  bus.on('playerHit', () => camera.shake(0.09, 0.15));
+  bus.on('foeWoke', (d) => { if (d.foe.kind === 'boss') camera.shake(0.18, 0.9); });
+  let lockedToastT = 0;
+
+  // debug start positions (?at=)
+  if (DBG.at) {
+    const spots = { pocket_a: [0.4, -33, 'pocket_a'], pocket_b: [1.6, -55, 'pocket_b'], pocket_c: [0.8, -78, 'pocket_c'], arena: [0, -95, 'arena'] };
+    const s = spots[DBG.at];
+    if (s) { quest.accepted = true; level.gate.open = true; quest.reachedHouse = true; player.teleport(s[0], s[1], Math.PI); quest.setCheckpoint(s[0], s[1], Math.PI, true); camera.y = level.terrainY(s[0], s[1]); quest.refresh(); }
+    if (DBG.at === 'arena' || DBG.at === 'pocket_c') { for (const f of foes.list) if (f.pocket === 'pocket_a' || f.pocket === 'pocket_b') f.hp = 0, f.state = 'dead', f.deadT = 9; }
+    if (DBG.at === 'arena') { for (const f of foes.list) if (f.pocket === 'pocket_c') f.hp = 0, f.state = 'dead', f.deadT = 9; }
+  }
+
+  // ---- sizing ----
+  const resize = () => { const w = innerWidth, h = innerHeight; gfx.setSize(w, h); camera.resize(w, h); };
+  addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200)); resize();
+  camera.update(0, player.x, level.terrainY(player.x, player.z), player.z);
+
+  // ---- frame loop ----
+  let last = performance.now(), fAcc = 0, fN = 0, fpsShown = 60, lowWin = 0, time = 0, started = false;
+  const sc = { x: 0, y: 0, vis: false };
+  function frame(now) {
+    requestAnimationFrame(frame);
+    let dt = Math.min(0.05, (now - last) / 1000); last = now; if (dt <= 0) return;
+    fAcc += dt; fN++;
+    if (fAcc >= 1) {
+      fpsShown = fN / fAcc; fAcc = 0; fN = 0;
+      if (fpsShown < 48 && now > 4000) { lowWin++; if (lowWin >= 2 && gfx.dpr > CFG.world.minDpr) { gfx.dpr = Math.max(CFG.world.minDpr, gfx.dpr - 0.25); gfx.setSize(innerWidth, innerHeight); lowWin = 0; } } else lowWin = 0;
+      if (DBG.fps) ui.setFps(Math.round(fpsShown) + ' fps · ' + gfx.renderer.info.render.calls + ' dc · ' + gfx.dpr.toFixed(2) + 'x');
+    }
+    const dlg = ui.dialogueOpen;
+    input.setEnabled(!dlg && !player.locked);
+    const mv = input.poll(); const events = input.drain();
+    if (!dlg) {
+      if (player.hitStop > 0) { player.hitStop -= dt; dt *= 0.08; }
+      time += dt;
+      for (const e of events) {
+        if (e.type === 'attack') { player.pressAttack(ctx); }
+        else if (e.type === 'dodge') { if (player.pressDodge(e.dx, e.dz)) ui.hideHint(); }
+        else if (e.type === 'tap') { quest.onTap(e.x, e.y); }
+        else if (e.type === 'locked' && time - lockedToastT > 2) { lockedToastT = time; ui.toast('Skill slots come later (placeholder)'); }
+      }
+      player.update(dt, input, ctx);
+      foes.update(dt, ctx);
+      tele.update(dt); collapse.update(dt); quest.update(dt, time); death.update(dt);
+    } else { quest.update(0, time); }
+
+    // camera + view-dependent UI
+    const py = level.terrainY(player.x, player.z);
+    camera.update(dt, player.x, py, player.z);
+    gfx.lamp.position.set(player.x, py + 3.2, player.z + 1.5);
+    gfx.backdropU.uGrow.value = 1 + 0.3 * clamp((3 - player.z) / 110, 0, 1);
+    ui.setHp(player.hp, player.maxHp);
+    input.setCooldown('dodge', player.dodgeCd / CFG.player.dodge.cooldown, '');
+    for (const f of foes.list) {
+      const b = bars.get(f);
+      if (f.targetable || f.state === 'rising') { camera.worldToScreen(f.x, level.terrainY(f.x, f.z) + f.height + 0.45, f.z, sc); b.fill.style.width = (100 * f.hp / f.maxHp) + '%'; ui.place(b.el, sc.x, sc.y, sc.vis && f.state !== 'rising'); }
+      else b.el.style.display = 'none';
+    }
+    const boss = foes.boss, bossOn = boss.targetable && death.state === 'alive';
+    ui.bossBar(bossOn || (boss.state === 'rising'), CFG.boss.name, boss.hp / boss.maxHp);
+    if (!started) { started = true; const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 600); }
+    gfx.renderer.render(gfx.scene, gfx.camera);
+  }
+  requestAnimationFrame(frame);
+}
+boot().catch(fatal);

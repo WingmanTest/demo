@@ -1,0 +1,173 @@
+// The player: analog movement, melee combo, swipe/button dodge roll with i-frames, Last Stand crawl.
+import * as THREE from 'three';
+import { CFG } from 'sh/config';
+import { bus } from 'sh/events';
+import { clamp, lerp, damp, dampAngle, smooth, yawOf, angDiff } from 'sh/util';
+import { makeActor } from 'sh/actor';
+import { inSector, dmgNumber } from 'sh/combat';
+
+export class Player {
+  constructor(gfx, level, tele, opts) {
+    this.cfg = CFG.player; this.level = level; this.tele = tele; this.god = !!(opts && opts.god);
+    const P = this.cfg;
+    this.actor = makeActor(gfx, { radius: P.radius, height: P.height, color: 0xb9b2a0, noseColor: 0xc99a4a, noseEmissive: 0x241a08, shadow: 0.75 });
+    // placeholder hammer: handle + head on a shoulder pivot (swings during attacks)
+    this.weapon = new THREE.Group(); this.actor.roll.add(this.weapon); this.weapon.position.set(0.5, P.height * 0.2, 0); // shoulder height (the roll pivot is mid-body)
+    const wm = gfx.lambert(0x6a5a44), hm = gfx.lambert(0x8d8d92);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 1.0), wm); handle.position.z = 0.5; handle.frustumCulled = false;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.36), hm); head.position.z = 1.0; head.frustumCulled = false;
+    this.weapon.add(handle, head); this.weaponRest = -1.15; this.weapon.rotation.x = this.weaponRest;
+    this.x = -2.6; this.z = 3.9; this.yaw = Math.PI; this.kx = 0; this.kz = 0;
+    this.maxHp = P.hp; this.hp = P.hp; this.state = 'normal'; this.locked = false;
+    this.dodgeEl = 99; this.dodgeCd = 0; this.ddx = 0; this.ddz = -1; this.invuln = 0; this.flash = 0;
+    this.atk = { active: false, t: 0, idx: -1, hitDone: true, buffer: 0, comboT: 0, stats: null };
+    this.sinceHurt = 99; this.speedFrac = 0; this.stride = 0; this.lie = 0; this.time = 0; this.hitStop = 0;
+    this.moveDirX = 0; this.moveDirZ = -1;
+  }
+
+  get dodging() { return this.dodgeEl < P_DODGE().time; }
+  get iframes() { return this.dodgeEl < P_DODGE().iframes; }
+  get downed() { return this.state === 'downed'; }
+  get alive() { return this.state === 'normal'; }
+
+  teleport(x, z, yaw) { this.x = x; this.z = z; if (yaw !== undefined) this.yaw = yaw; this.kx = this.kz = 0; }
+  fullRestore() {
+    this.hp = this.maxHp; this.state = 'normal'; this.invuln = 0.8; this.atk.active = false; this.atk.comboT = 0; this.dodgeEl = 99; this.dodgeCd = 0; this.flash = 0; this.sinceHurt = 99;
+  }
+  setDowned(on) { this.state = on ? 'downed' : 'normal'; if (on) { this.atk.active = false; this.dodgeEl = 99; } }
+  impulse(dist, dx, dz) { const l = Math.hypot(dx, dz) || 1; this.kx += dx / l * dist * 10; this.kz += dz / l * dist * 10; }
+
+  pressAttack(ctx) {
+    if (!this.alive || this.locked) return;
+    if (this.dodging) { this.atk.buffer = this.cfg.attack.buffer; return; }
+    if (this.atk.active) { this.atk.buffer = this.cfg.attack.buffer; return; }
+    this.startAttack(ctx);
+  }
+  pressDodge(dx, dz) {
+    if (!this.alive || this.locked || this.dodgeCd > 0 || this.dodging) return false;
+    const D = this.cfg.dodge;
+    let l = Math.hypot(dx, dz);
+    if (l < 0.01) { dx = this.moveDirX; dz = this.moveDirZ; l = Math.hypot(dx, dz); if (l < 0.01) { dx = Math.sin(this.yaw); dz = Math.cos(this.yaw); l = 1; } }
+    this.ddx = dx / l; this.ddz = dz / l; this.dodgeEl = 0; this.dodgeCd = D.cooldown; this.atk.active = false; this.atk.buffer = 0;
+    this.yaw = yawOf(this.ddx, this.ddz); bus.emit('dodge', { x: this.x, z: this.z });
+    return true;
+  }
+
+  startAttack(ctx) {
+    const A = this.cfg.attack, a = this.atk;
+    a.idx = a.comboT > 0 ? (a.idx + 1) % A.combo.length : 0;
+    const s = A.combo[a.idx]; a.stats = s; a.t = 0; a.hitDone = false; a.active = true; a.buffer = 0;
+    // aim assist: snap to the nearest awake enemy in front (movement dir if moving, else facing)
+    const fx = this.speedFrac > 0.1 ? Math.atan2(this.moveDirX, this.moveDirZ) : this.yaw;
+    let best = null, bd = 1e9;
+    if (ctx && ctx.foes) for (const f of ctx.foes.list) {
+      if (!f.targetable) continue;
+      const dx = f.x - this.x, dz = f.z - this.z, d = Math.hypot(dx, dz) - f.radius;
+      if (d > A.assistRange) continue;
+      if (Math.abs(angDiff(fx, Math.atan2(dx, dz))) > A.assistArcDeg * Math.PI / 360) continue;
+      if (d < bd) { bd = d; best = f; }
+    }
+    this.yaw = best ? yawOf(best.x - this.x, best.z - this.z) : (this.speedFrac > 0.1 ? fx : this.yaw);
+    this.impulse(s.lunge, Math.sin(this.yaw), Math.cos(this.yaw));
+    bus.emit('swing', { idx: a.idx });
+  }
+
+  // returns true if hit
+  takeHit(dmg, fromX, fromZ, knock) {
+    if (!this.alive) return false;
+    if (this.iframes || this.invuln > 0) return false;
+    this.invuln = this.cfg.hitInvuln; this.flash = 0.18; this.sinceHurt = 0;
+    if (!this.god) this.hp = Math.max(0, this.hp - dmg);
+    this.impulse(knock !== undefined ? Math.min(knock, 2.2) * 0.6 : this.cfg.hitKnock, this.x - fromX, this.z - fromZ);
+    dmgNumber(this.x, this.cfg.height + 0.2, this.z, this.god ? 'god' : String(Math.round(dmg)), 'player');
+    bus.emit('playerHit', { dmg });
+    if (this.hp <= 0) bus.emit('playerZeroHp');
+    return true;
+  }
+
+  forceKill() { this.hp = 0; this.invuln = 0; if (this.state === 'normal') bus.emit('playerZeroHp'); }
+
+  update(dt, input, ctx) {
+    const P = this.cfg, A = P.attack, D = P.dodge;
+    this.time += dt; this.dodgeCd -= dt; this.invuln -= dt; this.flash -= dt; this.sinceHurt += dt;
+    if (this.dodgeEl < D.time) this.dodgeEl += dt; else this.dodgeEl = Math.max(this.dodgeEl, D.time);
+    const a = this.atk;
+    if (!a.active && a.comboT > 0) a.comboT -= dt;
+    a.buffer -= dt;
+
+    // ---- intent ----
+    let mx = 0, mz = 0, m = 0;
+    if (!this.locked && input) { mx = input.move.x; mz = input.move.y; m = input.move.mag; }
+    if (m > 0.01) { this.moveDirX = mx / m; this.moveDirZ = mz / m; }
+    let speed = 0;
+    if (this.state === 'downed') speed = P.lastStand.crawlSpeed * clamp(m / 0.5, 0, 1);
+    else if (m > 0.01) {
+      if (m <= P.walkStick) speed = P.walkSpeed * Math.max(0.4, m / P.walkStick);
+      else speed = lerp(P.walkSpeed, P.runSpeed, smooth((m - P.walkStick) / (P.runStick - P.walkStick)));
+    }
+
+    // ---- attack timeline ----
+    if (a.active) {
+      a.t += dt;
+      if (!a.hitDone && a.t >= a.stats.hitAt) { a.hitDone = true; this.resolveSwing(ctx); }
+      if (a.t >= a.stats.time) { a.active = false; a.comboT = A.comboReset; if (a.buffer > 0 && this.alive && !this.locked) this.startAttack(ctx); }
+    } else if (a.buffer > 0 && this.alive && !this.dodging && !this.locked) this.startAttack(ctx);
+
+    // ---- velocity ----
+    let vx = 0, vz = 0;
+    if (this.dodging) {
+      const p = this.dodgeEl / D.time, s = D.speed * (1 - 0.45 * p * p);
+      vx = this.ddx * s; vz = this.ddz * s;
+    } else if (!this.locked || this.state === 'downed') {
+      let mul = a.active ? A.moveMul : 1;
+      vx = mx / (m || 1) * speed * mul; vz = mz / (m || 1) * speed * mul;
+      if (m <= 0.01) { vx = 0; vz = 0; }
+    }
+    this.speedFrac = clamp(Math.hypot(vx, vz) / P.runSpeed, 0, 1);
+    const kd = Math.exp(-10 * dt); this.kx *= kd; this.kz *= kd;
+    this.level.moveCircle(this, (vx + this.kx) * dt, (vz + this.kz) * dt, P.radius);
+
+    // facing
+    if (!this.dodging && !a.active && Math.hypot(vx, vz) > 0.15 && this.state !== 'dead') this.yaw = dampAngle(this.yaw, Math.atan2(vx, vz), P.turnRate, dt);
+    if (a.active && Math.hypot(vx, vz) > 0.3) { /* keep the aimed facing during a swing */ }
+
+    // out-of-combat regen (alive only)
+    if (this.state === 'normal' && this.sinceHurt > P.regen.delay && this.hp < this.maxHp && !(ctx && ctx.foes && ctx.foes.engaged(this.x, this.z, 11))) this.hp = Math.min(this.maxHp, this.hp + P.regen.perSec * dt);
+
+    this.animate(dt, speed);
+  }
+
+  resolveSwing(ctx) {
+    const s = this.atk.stats; let hits = 0;
+    this.tele.flashArc(this.x, this.z, this.yaw, s.range, s.arcDeg);
+    if (ctx && ctx.foes) for (const f of ctx.foes.list) {
+      if (!f.targetable) continue;
+      if (inSector(this.x, this.z, this.yaw, s.range, s.arcDeg, f.x, f.z, f.radius)) { f.takeHit(s.dmg, this.x, this.z, s.knock); hits++; }
+    }
+    if (hits) { this.hitStop = P_HITSTOP(); bus.emit('playerLanded', { hits }); }
+  }
+
+  animate(dt, speed) {
+    const P = this.cfg, A = this.actor, a = this.atk;
+    const lyT = this.state === 'downed' ? 1 : 0; this.lie = damp(this.lie, lyT, 10, dt); A.setLying(this.lie);
+    this.stride += dt * (2 + speed * 2.6);
+    let bob = speed > 0.1 ? Math.sin(this.stride * 3.2) * 0.045 * Math.min(1, speed / 2) : 0, lean = this.speedFrac * 0.16;
+    A.roll.position.y = P.height / 2 + bob; A.roll.rotation.x = lean; A.roll.scale.set(1, 1, 1);
+    if (this.dodging) { const p = this.dodgeEl / P.dodge.time; A.roll.rotation.x = Math.PI * 2 * smooth(p); A.roll.scale.set(1.05, 0.72, 1.05); A.roll.position.y = P.height * 0.36; }
+    // weapon swing: raise -> smash -> recover
+    let wa = this.weaponRest;
+    if (a.active && a.stats) {
+      const t = a.t, h = a.stats.hitAt, T = a.stats.time;
+      if (t < h) wa = lerp(this.weaponRest, -2.5, smooth(t / h)); else if (t < h + 0.12) wa = lerp(-2.5, 0.7, smooth((t - h) / 0.12)); else wa = lerp(0.7, this.weaponRest, smooth((t - h - 0.12) / Math.max(0.05, T - h - 0.12)));
+    }
+    this.weapon.rotation.x = wa; this.weapon.visible = this.state !== 'downed';
+    const f = this.flash > 0 ? 0.7 * this.flash / 0.18 : 0;
+    const blink = (this.invuln > 0 && this.state === 'normal' && Math.floor(this.time * 20) % 2 === 0) ? 0.12 : 0;
+    A.setFlash(Math.max(f, blink));
+    const y = this.level.terrainY(this.x, this.z);
+    A.place(this.x, y, this.z, this.yaw);
+  }
+}
+
+function P_DODGE() { return CFG.player.dodge; }
+function P_HITSTOP() { return CFG.player.hitStop; }

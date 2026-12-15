@@ -1,0 +1,62 @@
+// Still Here skeleton: every placeholder number lives here (Quartermaster will balance later).
+export const CFG = {
+  version: '0.1.0-skeleton',
+
+  // LOCKED camera + world (see canon_overrides.md). Do not tune casually.
+  camera: { pitch: 50, fov: 47, dist: 13.5, k: 0.0205, ds: 3, cy: -0.38, fogNear: 14.5, fogFar: 41 },
+
+  world: {
+    corridor: 8.5,          // playable half-width around the path centre line (m)
+    questGateZ: -10,        // invisible gate until the quest is accepted
+    arenaRx: 10.2, arenaRz: 8.2, arenaCz: -106,
+    maxDpr: 2, minDpr: 1.25
+  },
+
+  player: {
+    hp: 120, radius: 0.4, height: 1.92,
+    walkSpeed: 2.1, runSpeed: 4.2,
+    walkStick: 0.62,        // stick magnitude up to which you walk (analog), above it you blend to run
+    runStick: 0.82,
+    turnRate: 14,
+    hitInvuln: 0.45,        // brief safety after taking a hit (s)
+    hitKnock: 0.9,
+    regen: { delay: 4, perSec: 6 },
+    dodge: { time: 0.3, iframes: 0.24, speed: 11, cooldown: 0.9, swipePx: 46, swipeMs: 380 },
+    attack: {
+      assistRange: 4.2, assistArcDeg: 90, moveMul: 0.35, buffer: 0.3, comboReset: 0.7,
+      combo: [
+        { dmg: 10, range: 2.5, arcDeg: 120, time: 0.42, hitAt: 0.14, knock: 0.7, lunge: 0.7 },
+        { dmg: 10, range: 2.5, arcDeg: 130, time: 0.42, hitAt: 0.14, knock: 0.7, lunge: 0.7 },
+        { dmg: 16, range: 2.8, arcDeg: 150, time: 0.6,  hitAt: 0.22, knock: 1.6, lunge: 1.0 }
+      ]
+    },
+    lastStand: { time: 20, crawlSpeed: 0.9 },   // canon: 20 s
+    scriptedLastStand: 4.5,                     // the collapse death: short scripted Last Stand
+    hitStop: 0.045
+  },
+
+  enemy: {
+    hp: 30, radius: 0.45, height: 1.75, speed: 2.3, turnRate: 6,
+    wakeRadius: 7, riseTime: 0.9, wakeStagger: 0.25,
+    interruptible: true, staggerTime: 0.35, knockMul: 1,
+    attackRange: 1.9, attackStartRange: 1.7, cooldown: 1.2,
+    attack: { shape: 'sector', radius: 1.9, arcDeg: 100, windup: 0.65, damage: 8, knock: 1.6, recover: 0.8, lunge: 0.7 },
+    giveUpDist: 30
+  },
+
+  boss: {
+    name: 'The Crowned Corpse',
+    hp: 220, radius: 1.0, height: 2.6, speed: 2.0, turnRate: 3.2,
+    riseTime: 1.9, interruptible: false, knockMul: 0.15, cooldown: 1.1, attackGap: 0.35,
+    attacks: {
+      slam:   { shape: 'circle', radius: 3.4, windup: 1.0, damage: 18, knock: 3.2, recover: 0.9, minDist: 0, maxDist: 3.4 },
+      cleave: { shape: 'sector', radius: 4.4, arcDeg: 110, windup: 0.8, damage: 14, knock: 2.4, recover: 0.8, minDist: 0, maxDist: 4.0 },
+      charge: { shape: 'rect', width: 2.2, length: 8, windup: 1.15, damage: 16, knock: 3.0, recover: 1.5, minDist: 5, maxDist: 10, dashTime: 0.38 }
+    }
+  },
+
+  collapse: { delayAfterBossDeath: 1.4, rumble: 1.6, fall: 2.6, blocks: 70, shake: 0.55 },
+  respawn: { fadeOut: 0.7, holdText: 1.4, fadeIn: 0.8 },
+
+  quest: { npcTalkRadius: 1.2, tapRadiusPx: 56, tapRangeM: 5, satchelRadius: 1.5 }
+};

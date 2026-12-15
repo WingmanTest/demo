@@ -1,0 +1,962 @@
+{
+  "format": "still_here_level",
+  "formatVersion": 1,
+  "id": "prologue",
+  "name": "Prologue: quest-giver homestead to the pile (0-7.5 min)",
+  "coords": "right-handed, Y-up, -Z = north/forward (screen up), +X = east (screen right); metres",
+  "burdenHeightM": 1.92,
+  "movement": {
+    "runMps": 4.2,
+    "ladenWalkMps": 1.7,
+    "note": "runMps from HUD mockup CFG.speed; ladenWalkMps assumed"
+  },
+  "terrain": {
+    "type": "slope",
+    "axis": "z",
+    "keys": [
+      [
+        10,
+        7.0
+      ],
+      [
+        -4,
+        6.1
+      ],
+      [
+        -30,
+        4.0
+      ],
+      [
+        -56,
+        2.4
+      ],
+      [
+        -80,
+        1.2
+      ],
+      [
+        -100,
+        0.3
+      ],
+      [
+        -112,
+        0.0
+      ],
+      [
+        -134,
+        -0.5
+      ],
+      [
+        -150,
+        -0.6
+      ]
+    ],
+    "sideRise": {
+      "startAbsX": 9,
+      "risePerM": 0.16,
+      "maxRise": 3.5
+    },
+    "color": "#232a1d"
+  },
+  "path": {
+    "width": 3.6,
+    "points": [
+      [
+        0,
+        6
+      ],
+      [
+        -0.5,
+        -6
+      ],
+      [
+        -1.8,
+        -18
+      ],
+      [
+        -2.2,
+        -30
+      ],
+      [
+        -0.8,
+        -42
+      ],
+      [
+        1.2,
+        -54
+      ],
+      [
+        2.4,
+        -66
+      ],
+      [
+        1.6,
+        -78
+      ],
+      [
+        0.4,
+        -90
+      ],
+      [
+        0,
+        -98
+      ]
+    ],
+    "pockets": [
+      {
+        "id": "pocket_a",
+        "z0": -36,
+        "z1": -47,
+        "width": 9.0
+      },
+      {
+        "id": "pocket_b",
+        "z0": -58,
+        "z1": -71,
+        "width": 10.0
+      },
+      {
+        "id": "pocket_c",
+        "z0": -80,
+        "z1": -90,
+        "width": 9.0
+      }
+    ]
+  },
+  "surfaces": [
+    {
+      "id": "arena_floor",
+      "kind": "arena",
+      "shape": "ellipse",
+      "x": 0,
+      "z": -106,
+      "rx": 10,
+      "rz": 8,
+      "color": "#2b2f2a"
+    },
+    {
+      "id": "pool_a",
+      "kind": "pool",
+      "shape": "ellipse",
+      "x": 4.8,
+      "z": -24,
+      "rx": 2.6,
+      "rz": 1.9,
+      "rot": 0.3
+    },
+    {
+      "id": "pool_b",
+      "kind": "pool",
+      "shape": "ellipse",
+      "x": -6.2,
+      "z": -47,
+      "rx": 3,
+      "rz": 2.1,
+      "rot": -0.2
+    },
+    {
+      "id": "pool_c",
+      "kind": "pool",
+      "shape": "ellipse",
+      "x": 6.4,
+      "z": -72,
+      "rx": 2.8,
+      "rz": 2,
+      "rot": 0.1
+    },
+    {
+      "id": "pool_d",
+      "kind": "pool",
+      "shape": "ellipse",
+      "x": -6.0,
+      "z": -76,
+      "rx": 2.2,
+      "rz": 1.6,
+      "rot": 0.4
+    },
+    {
+      "id": "pool_c_verge",
+      "kind": "pool",
+      "shape": "ellipse",
+      "x": 4.3,
+      "z": -89.0,
+      "rx": 2.0,
+      "rz": 1.5,
+      "rot": 0.2
+    }
+  ],
+  "blocks": [
+    {
+      "id": "cairn_west",
+      "kind": "cairn",
+      "x": -8.5,
+      "z": -33.5,
+      "sx": 2.2,
+      "sy": 3.4,
+      "sz": 2.2,
+      "rot": 0.3
+    },
+    {
+      "id": "guide_post",
+      "kind": "post_lantern",
+      "x": -5.2,
+      "z": -52.5,
+      "sx": 0.3,
+      "sy": 2.4,
+      "sz": 0.3,
+      "rot": 0
+    },
+    {
+      "id": "spur_rock_w",
+      "kind": "crag",
+      "x": -30,
+      "z": -62,
+      "sx": 12,
+      "sy": 13,
+      "sz": 16,
+      "rot": 0.2
+    },
+    {
+      "id": "spur_rock_e",
+      "kind": "crag",
+      "x": 32,
+      "z": -88,
+      "sx": 11,
+      "sy": 11,
+      "sz": 14,
+      "rot": -0.3
+    },
+    {
+      "id": "satchel",
+      "kind": "satchel",
+      "x": 2.6,
+      "z": -92.5,
+      "sx": 0.45,
+      "sy": 0.3,
+      "sz": 0.35,
+      "rot": 0.5,
+      "note": "dog owner's family's satchel (canon SATCHEL MERGED 12:32 AM): found before/around the boss, returned to the family at the hub"
+    },
+    {
+      "id": "waiting_pile",
+      "kind": "bonepile",
+      "x": 0,
+      "z": -136,
+      "sx": 70,
+      "sy": 30,
+      "sz": 34,
+      "rot": 0
+    },
+    {
+      "id": "waiting_pile_w",
+      "kind": "bonepile",
+      "x": -27,
+      "z": -124,
+      "sx": 30,
+      "sy": 20,
+      "sz": 24,
+      "rot": 0.3
+    },
+    {
+      "id": "waiting_pile_e",
+      "kind": "bonepile",
+      "x": 28,
+      "z": -125,
+      "sx": 30,
+      "sy": 19,
+      "sz": 24,
+      "rot": -0.3
+    },
+    {
+      "id": "pile_toe_w",
+      "kind": "bonepile",
+      "x": -14.5,
+      "z": -111,
+      "sx": 9,
+      "sy": 6,
+      "sz": 16,
+      "rot": 0.15
+    },
+    {
+      "id": "pile_toe_e",
+      "kind": "bonepile",
+      "x": 14.5,
+      "z": -111,
+      "sx": 9,
+      "sy": 5.5,
+      "sz": 16,
+      "rot": -0.15
+    },
+    {
+      "id": "pass_wall_w",
+      "kind": "crag",
+      "x": -42,
+      "z": -128,
+      "sx": 16,
+      "sy": 26,
+      "sz": 30,
+      "rot": 0.1
+    },
+    {
+      "id": "pass_wall_e",
+      "kind": "crag",
+      "x": 43,
+      "z": -130,
+      "sx": 16,
+      "sy": 24,
+      "sz": 30,
+      "rot": -0.1
+    },
+    {
+      "id": "edge_marker_w",
+      "kind": "cairn",
+      "x": -5.5,
+      "z": 5.5,
+      "sx": 1.4,
+      "sy": 2.2,
+      "sz": 1.4,
+      "rot": 0.2
+    },
+    {
+      "id": "edge_marker_e",
+      "kind": "cairn",
+      "x": 5.5,
+      "z": 5.0,
+      "sx": 1.4,
+      "sy": 2.0,
+      "sz": 1.4,
+      "rot": -0.4
+    },
+    {
+      "id": "homestead_house",
+      "kind": "homestead",
+      "x": -7.8,
+      "z": 4.5,
+      "sx": 5.5,
+      "sy": 4.2,
+      "sz": 4.5,
+      "rot": 0.1,
+      "label": "Quest-giver homestead"
+    },
+    {
+      "id": "homestead_shed",
+      "kind": "shed",
+      "x": -11.5,
+      "z": -1.5,
+      "sx": 2.6,
+      "sy": 2.4,
+      "sz": 2.2,
+      "rot": -0.1
+    },
+    {
+      "id": "yard_fence_n",
+      "kind": "fence",
+      "x": -7.5,
+      "z": 8.2,
+      "sx": 11,
+      "sy": 1.0,
+      "sz": 0.15,
+      "rot": 0
+    },
+    {
+      "id": "yard_fence_w",
+      "kind": "fence",
+      "x": -13,
+      "z": 3.0,
+      "sx": 0.15,
+      "sy": 1.0,
+      "sz": 10.5,
+      "rot": 0
+    },
+    {
+      "id": "yard_fence_s",
+      "kind": "fence",
+      "x": -9.0,
+      "z": -2.8,
+      "sx": 8,
+      "sy": 1.0,
+      "sz": 0.15,
+      "rot": 0
+    },
+    {
+      "id": "dog_basket",
+      "kind": "dog_basket",
+      "x": -4.6,
+      "z": 1.6,
+      "sx": 0.9,
+      "sy": 0.4,
+      "sz": 0.7,
+      "rot": 0.3
+    },
+    {
+      "id": "enemy_house",
+      "kind": "ruin_house",
+      "x": 8.6,
+      "z": -60.5,
+      "sx": 6.0,
+      "sy": 4.0,
+      "sz": 5.0,
+      "rot": -0.2,
+      "label": "House/area where enemies spawn (generic)"
+    },
+    {
+      "id": "enemy_house_wall",
+      "kind": "ruin_wall",
+      "x": 5.2,
+      "z": -66.5,
+      "sx": 4.0,
+      "sy": 1.6,
+      "sz": 0.5,
+      "rot": 0.3
+    }
+  ],
+  "scatters": [
+    {
+      "id": "pines_east",
+      "kind": "pine_black",
+      "seed": 11,
+      "count": 22,
+      "region": {
+        "x0": 11,
+        "x1": 40,
+        "z0": -118,
+        "z1": 4
+      },
+      "hMin": 6,
+      "hMax": 10,
+      "avoidPath": 13
+    },
+    {
+      "id": "pines_west",
+      "kind": "pine_black",
+      "seed": 12,
+      "count": 16,
+      "region": {
+        "x0": -40,
+        "x1": -12,
+        "z0": -118,
+        "z1": 0
+      },
+      "hMin": 6,
+      "hMax": 9.5,
+      "avoidPath": 13
+    },
+    {
+      "id": "pines_far",
+      "kind": "pine_black",
+      "seed": 13,
+      "count": 14,
+      "region": {
+        "x0": -46,
+        "x1": 46,
+        "z0": 6,
+        "z1": 22
+      },
+      "hMin": 7,
+      "hMax": 11,
+      "avoidPath": 9
+    },
+    {
+      "id": "verge_rocks",
+      "kind": "rock",
+      "seed": 21,
+      "count": 46,
+      "region": {
+        "x0": -16,
+        "x1": 16,
+        "z0": -112,
+        "z1": 4
+      },
+      "hMin": 0.25,
+      "hMax": 0.8,
+      "avoidPath": 2.6,
+      "avoidPools": true
+    },
+    {
+      "id": "reeds",
+      "kind": "reeds",
+      "seed": 31,
+      "count": 70,
+      "region": {
+        "x0": -14,
+        "x1": 14,
+        "z0": -112,
+        "z1": 2
+      },
+      "hMin": 0.7,
+      "hMax": 1.3,
+      "avoidPath": 2.4
+    },
+    {
+      "id": "fallen_verge",
+      "kind": "fallen",
+      "seed": 41,
+      "count": 22,
+      "region": {
+        "x0": -9,
+        "x1": 9,
+        "z0": -94,
+        "z1": -8
+      },
+      "hMin": 0.3,
+      "hMax": 0.45,
+      "avoidPath": 2.5,
+      "vergeBand": [
+        2.5,
+        6.5
+      ]
+    },
+    {
+      "id": "lichen_path",
+      "kind": "lichen",
+      "spacing": 1.7,
+      "offset": 0.55,
+      "size": 0.42
+    },
+    {
+      "id": "lichen_scatter",
+      "kind": "lichen_scatter",
+      "seed": 51,
+      "count": 90,
+      "region": {
+        "x0": -16,
+        "x1": 16,
+        "z0": -112,
+        "z1": 4
+      },
+      "size": 0.3
+    },
+    {
+      "id": "mist_ground",
+      "kind": "mist",
+      "seed": 61,
+      "count": 12,
+      "region": {
+        "x0": -14,
+        "x1": 14,
+        "z0": -112,
+        "z1": -10
+      },
+      "y": 0.35,
+      "rMin": 5,
+      "rMax": 8
+    }
+  ],
+  "encounters": [
+    {
+      "id": "pocket_a",
+      "kind": "pocket",
+      "name": "Pocket A: 2 easy dead (stirred pilgrims)",
+      "count": 2,
+      "minute": "2:00-2:40",
+      "spawns": [
+        {
+          "x": -1.5,
+          "z": -41.5
+        },
+        {
+          "x": 2.0,
+          "z": -43.5
+        }
+      ],
+      "heightM": 1.75,
+      "trigger": {
+        "x": 0.6,
+        "z": -35,
+        "r": 4.5
+      }
+    },
+    {
+      "id": "pocket_b",
+      "kind": "pocket",
+      "name": "Pocket B: 3 easy dead",
+      "count": 3,
+      "minute": "3:05-3:55",
+      "spawns": [
+        {
+          "x": -2.5,
+          "z": -63.5
+        },
+        {
+          "x": 1.5,
+          "z": -65.0
+        },
+        {
+          "x": 3.6,
+          "z": -62.0
+        }
+      ],
+      "heightM": 1.75,
+      "trigger": {
+        "x": 1.8,
+        "z": -57.5,
+        "r": 5
+      }
+    },
+    {
+      "id": "pocket_c",
+      "kind": "pocket",
+      "name": "Pocket C: 1 easy dead (swipe-dodge check)",
+      "count": 1,
+      "minute": "4:20-4:45",
+      "spawns": [
+        {
+          "x": 0.6,
+          "z": -85.0
+        }
+      ],
+      "heightM": 1.8,
+      "trigger": {
+        "x": 0.8,
+        "z": -79.5,
+        "r": 4.5
+      }
+    },
+    {
+      "id": "crowned_corpse",
+      "kind": "boss",
+      "name": "Crowned Corpse (intro boss, player always wins)",
+      "count": 1,
+      "minute": "5:00-6:30",
+      "spawns": [
+        {
+          "x": 0.0,
+          "z": -109.5
+        }
+      ],
+      "heightM": 2.6
+    }
+  ],
+  "spawns": [
+    {
+      "id": "prologue_start",
+      "x": 0,
+      "z": 3,
+      "facing": "-Z",
+      "note": "edge of the Waiting: the road lined with the fallen begins here; the pile is ~125 m ahead (-Z), downhill"
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_satchel",
+      "kind": "pickup",
+      "x": 2.6,
+      "z": -92.5,
+      "r": 1.5,
+      "minute": "4:45",
+      "note": "family's satchel pickup, just before the arena lip (before/around the boss); returned to the dead man's family at the hub after Reprieve 1"
+    },
+    {
+      "id": "t_voice",
+      "kind": "story",
+      "x": -1.5,
+      "z": -20,
+      "r": 4,
+      "minute": "0:45",
+      "note": "child's voice, from ahead in the pile"
+    },
+    {
+      "id": "t_pocket_a",
+      "kind": "encounter_start",
+      "x": 0.6,
+      "z": -35,
+      "r": 4.5,
+      "minute": "2:00"
+    },
+    {
+      "id": "t_pocket_b",
+      "kind": "encounter_start",
+      "x": 1.8,
+      "z": -57.5,
+      "r": 5,
+      "minute": "3:05"
+    },
+    {
+      "id": "t_pocket_c",
+      "kind": "encounter_start",
+      "x": 0.8,
+      "z": -79.5,
+      "r": 4.5,
+      "minute": "4:20"
+    },
+    {
+      "id": "t_arena_enter",
+      "kind": "encounter_start",
+      "x": 0,
+      "z": -97,
+      "r": 4,
+      "minute": "5:00",
+      "note": "boss rises from the pile toe"
+    },
+    {
+      "id": "t_collapse",
+      "kind": "transition",
+      "shape": "box",
+      "x0": -10,
+      "x1": 10,
+      "z0": -114,
+      "z1": -98,
+      "minute": "6:30-7:30",
+      "note": "armed on boss death; collapse kills the player (scripted) -> Last Stand -> Reprieve 1 -> wake at market arrival"
+    },
+    {
+      "id": "t_questgiver",
+      "kind": "quest",
+      "x": -3.8,
+      "z": 3.4,
+      "r": 2.5,
+      "minute": "0:00-0:40",
+      "note": "main-quest start: meet npc_questgiver_TBD in the homestead yard"
+    },
+    {
+      "id": "t_trail",
+      "kind": "story",
+      "x": -2.0,
+      "z": -22,
+      "r": 4,
+      "minute": "0:50",
+      "note": "trail markers / tracks lead toward the enemy house"
+    },
+    {
+      "id": "t_enemy_house",
+      "kind": "story",
+      "x": 2.0,
+      "z": -56,
+      "r": 5,
+      "minute": "2:50",
+      "note": "arrive at the house/area where the easy enemies spawn"
+    }
+  ],
+  "beats": [
+    {
+      "minute": "0:00",
+      "x": 0,
+      "z": 3,
+      "label": "Start: homestead yard, quest giver"
+    },
+    {
+      "minute": "0:40",
+      "x": -0.6,
+      "z": -8,
+      "label": "Take the trail downhill"
+    },
+    {
+      "minute": "1:15",
+      "x": -2.0,
+      "z": -27,
+      "label": "Trail, fallen on verges"
+    },
+    {
+      "minute": "2:00",
+      "x": -0.3,
+      "z": -42,
+      "label": "Pocket A (2), house in sight"
+    },
+    {
+      "minute": "3:05",
+      "x": 2.0,
+      "z": -64,
+      "label": "Pocket B (3) at the house"
+    },
+    {
+      "minute": "4:20",
+      "x": 1.2,
+      "z": -85,
+      "label": "Pocket C (1)"
+    },
+    {
+      "minute": "5:00",
+      "x": 0,
+      "z": -97,
+      "label": "Arena lip: boss rises"
+    },
+    {
+      "minute": "6:30",
+      "x": 0,
+      "z": -106,
+      "label": "Boss falls, pile collapses"
+    },
+    {
+      "minute": "7:30",
+      "x": 0,
+      "z": -111,
+      "label": "Reprieve -> hub"
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "waiting_pile",
+      "name": "The Waiting (pile)",
+      "x": 0,
+      "z": -136,
+      "heightM": 30
+    },
+    {
+      "id": "pass_wall_w",
+      "name": "West pass wall",
+      "x": -42,
+      "z": -128,
+      "heightM": 26
+    },
+    {
+      "id": "pass_wall_e",
+      "name": "East pass wall",
+      "x": 43,
+      "z": -130,
+      "heightM": 24
+    },
+    {
+      "id": "cairn_west",
+      "name": "Carrier cairn",
+      "x": -8.5,
+      "z": -33.5,
+      "heightM": 3.4
+    },
+    {
+      "id": "guide_post",
+      "name": "Lichen-lit guide post",
+      "x": -5.2,
+      "z": -52.5,
+      "heightM": 2.4
+    },
+    {
+      "id": "spur_rock_w",
+      "name": "West spur (crag)",
+      "x": -30,
+      "z": -62,
+      "heightM": 13
+    },
+    {
+      "id": "spur_rock_e",
+      "name": "East spur (crag)",
+      "x": 32,
+      "z": -88,
+      "heightM": 11
+    },
+    {
+      "id": "homestead_house",
+      "name": "Quest-giver homestead",
+      "x": -7.8,
+      "z": 4.5,
+      "heightM": 4.2
+    },
+    {
+      "id": "enemy_house",
+      "name": "Enemy house (generic ruin)",
+      "x": 8.6,
+      "z": -60.5,
+      "heightM": 4.0
+    }
+  ],
+  "cameraChecks": [
+    {
+      "id": "cam_start",
+      "x": 0,
+      "z": 3
+    },
+    {
+      "id": "cam_preview",
+      "x": 0.8,
+      "z": -74
+    },
+    {
+      "id": "cam_arena_lip",
+      "x": 0,
+      "z": -94
+    }
+  ],
+  "preview": {
+    "id": "preview_prologue",
+    "x": 1.2,
+    "z": -80,
+    "facing": "-Z",
+    "note": "round 2: approach at the south edge of Pocket C, looking -Z; the pile looms as a low mound out of the fog at the top, Pocket C enemy ahead, starlit pool on the right verge"
+  },
+  "bounds": {
+    "minX": -46,
+    "maxX": 46,
+    "minZ": -150,
+    "maxZ": 24
+  },
+  "arena": {
+    "center": [
+      0,
+      -106
+    ],
+    "widthM": 20,
+    "depthM": 16,
+    "shape": "ellipse, flattened by the pile toe on the north side",
+    "boundsNote": "south lip z=-98 (entry, 4 m choke widening to the floor); west/east bounded by pile toes at |x|~10; north edge z=-114 where the pile face rises",
+    "collapseTrigger": {
+      "shape": "box",
+      "x0": -10,
+      "x1": 10,
+      "z0": -114,
+      "z1": -98,
+      "note": "armed only after the boss dies; boss death -> pile face slumps south over the arena -> scripted death -> Last Stand -> Reprieve 1"
+    }
+  },
+  "opening": {
+    "status": "Prologue opening REVISED (canon Dec 15 12:32 AM)",
+    "questGiver": "npc_questgiver_TBD",
+    "note": "Generic spaces: homestead/yard at the start, trail to the house/area where the easy enemies spawn, then the arena under the pile. Satchel: canon SATCHEL MERGED (12:32 AM) - it belongs to the dog owner's family, found before/around the boss (placed at the Pocket C exit, z -92.5), returned to the family at the hub."
+  },
+  "npcs": [
+    {
+      "id": "npc_questgiver_TBD",
+      "name": "Quest giver (placeholder): something 'killed' their dog; asks for help",
+      "x": -3.8,
+      "z": 3.4,
+      "side": "human"
+    },
+    {
+      "id": "questgiver_dog",
+      "name": "The dog ('killed', still breathing/twitching)",
+      "x": -4.6,
+      "z": 1.6,
+      "side": "animal"
+    }
+  ],
+  "backdrop": {
+    "id": "backdrop_waiting_far",
+    "name": "Distant Waiting (faded background pile)",
+    "kind": "backdrop_silhouette",
+    "position": {
+      "x": 0,
+      "y": 0,
+      "z": -420
+    },
+    "scale": {
+      "widthM": 260,
+      "heightM": 90,
+      "depthM": 60,
+      "relativeToBurden": {
+        "width": 135.4,
+        "height": 46.9
+      }
+    },
+    "rotationY": 0,
+    "placement": "Outside the playable bounds (minZ -150), 284 m beyond the real pile centre (0, -136). Seen from the prologue route it sits behind the real pile in the same direction, so it reads as the same mass continuing into haze, not a second destination.",
+    "distanceFromRouteM": {
+      "start_(0,3)": 423,
+      "preview_(1.2,-80)": 340,
+      "arenaLip_(0,-97)": 323
+    },
+    "render": {
+      "fogExempt": true,
+      "bendExempt": true,
+      "opacity": 0.22,
+      "tint": "#2a3446",
+      "haze": "fade the base into the fog colour 0x253141 over the lowest 40% of its height; top edge soft",
+      "layer": "drawn behind all world geometry, in the sky band above the horizon line (about 14% from the top of the portrait frame)",
+      "collision": false,
+      "note": "Fog/opacity note: it is far past the 41 m fog end, so normal scene fog would erase it and the bend (k=0.0205) would sink it hundreds of metres. Draw it unfogged and unbent, as a low-opacity silhouette (0.22) tinted toward the fog colour, fading into haze at its base. Atmosphere only: no collider, no trigger, no label."
+    }
+  },
+  "cameraPullOut": {
+    "decision": "no",
+    "lockedDistanceM": 13.5,
+    "maxAllowedDistanceM": 13.77,
+    "reason": "Checked at pitch 50, FOV 47, k=0.0205, fog 14.5-41 m view depth from the camera. Going from 13.5 to 13.77 m moves the camera only 0.21 m back and 0.21 m up. The frame gets about 2% wider (4.6 to 4.7 m beside the character), and the Burden shrinks from about 90 to 88 px. Fog begins at about 4.6 m ahead of the player at 13.5 m and about 4.3 m at 13.77 m, and the fog fraction on the ground ahead rises by about 0.01. The pile top moves by about 2 px on screen, with no change in how much of it clears the fog. The prologue sightline limit is the bend plus fog at 50 m and more, which 2% does not change. So keep 13.5 m."
+  }
+}

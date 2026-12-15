@@ -1,0 +1,51 @@
+// Player death flow: 0 HP -> Last Stand (downed, crawl, timer) -> death -> fade -> respawn fully restored at the last checkpoint.
+// Scripted variant (pile collapse): Last Stand (short) -> death -> fade -> Reprieve placeholder -> hub end card.
+import { CFG } from 'sh/config';
+import { bus } from 'sh/events';
+import { wait } from 'sh/util';
+
+export const REPRIEVE_LINES = ['There you are...', "Not yet. I'm not ready to keep you...", 'Take an apple with you.'];
+
+export class DeathFlow {
+  constructor(o) {
+    Object.assign(this, o); // player, ui, foes, quest, camera
+    this.state = 'alive'; this.t = 0; this.total = 1; this.scripted = false; this.deaths = 0;
+    bus.on('playerZeroHp', () => this.onZero(false));
+    bus.on('playerHit', () => this.ui.hurt());
+  }
+
+  onZero(scripted) {
+    if (this.state === 'alive') { /* fall through */ } else if (scripted && this.state === 'lastStand' && !this.scripted) { /* collapse overrides a routine Last Stand */ } else return;
+    this.state = 'lastStand'; this.scripted = scripted;
+    this.total = this.t = scripted ? CFG.player.scriptedLastStand : CFG.player.lastStand.time;
+    const p = this.player; p.hp = 0; p.locked = false; p.setDowned(true); this.foes.dropAggro();
+    this.ui.toast(scripted ? '...' : 'Last Stand');
+  }
+
+  startScripted() { this.onZero(true); }
+
+  update(dt) {
+    if (this.state !== 'lastStand') return;
+    this.t -= dt; this.ui.lastStand(true, Math.max(0, this.t / this.total), Math.max(0, this.t), this.scripted);
+    if (this.t <= 0) this.die();
+  }
+
+  async die() {
+    if (this.state !== 'lastStand') return;
+    this.state = 'dying'; const p = this.player, ui = this.ui, R = CFG.respawn;
+    p.locked = true; p.state = 'dead'; ui.lastStand(false); this.deaths++;
+    if (this.scripted) {
+      await ui.fade(1, 1.6);
+      await ui.reprieve(REPRIEVE_LINES);
+      ui.endCard(() => location.reload());
+      return;
+    }
+    await ui.fade(1, R.fadeOut, 'Again, huh?');
+    await wait(R.holdText);
+    const cp = this.quest.checkpoint;
+    p.teleport(cp.x, cp.z, cp.yaw); p.fullRestore(); p.locked = false; this.foes.resetLiving();
+    this.camera.y = this.player.level.terrainY(cp.x, cp.z);
+    await ui.fade(0, R.fadeIn, '');
+    this.state = 'alive'; bus.emit('respawned', {});
+  }
+}
