@@ -1,5 +1,7 @@
-// Touch + keyboard input. Right: floating analog joystick (big bottom-right zone). Left: swipe-to-dodge zone.
-// Bottom-left: HUD v3 mirrored: 4 small slots (weapon = attack, 3 class placeholders) arc around the corner ultimate placeholder, plus a dodge button.
+// Touch + keyboard input (v2 layout).
+// Bottom-right cluster: a FIXED analog joystick inside the big circle, 4 small slots around it (weapon attack + 3 class slots, HUD v3 arc),
+// and a modest ultimate button just above. Nothing sits bottom-left.
+// Dodge is gesture-only: a quick flick anywhere outside the joystick/buttons, or a quick flick-and-release on the joystick.
 import { CFG } from 'sh/config';
 import { clamp } from 'sh/util';
 
@@ -9,101 +11,99 @@ const ICON = {
   c1: '<svg viewBox="0 0 24 24"><path d="M3.5 16a8.5 8.5 0 0 1 17 0M7 16a5 5 0 0 1 10 0M12 16v5"/></svg>',
   c2: '<svg viewBox="0 0 24 24"><path d="M12 3c3 4 5 6.5 5 10a5 5 0 0 1-10 0c0-3.5 2-6 5-10z"/></svg>',
   c3: '<svg viewBox="0 0 24 24"><path d="M4 20L20 4M9 4h11v11"/></svg>',
-  ult: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.6 6.4 6.9.5-5.3 4.5 1.7 6.7L12 16.9 6.1 20.6l1.7-6.7L2.5 9.4l6.9-.5z"/></svg>',
-  dodge: '<svg viewBox="0 0 24 24"><path d="M4 12h12M11 6l6 6-6 6M19 5v14"/></svg>'
+  ult: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.6 6.4 6.9.5-5.3 4.5 1.7 6.7L12 16.9 6.1 20.6l1.7-6.7L2.5 9.4l6.9-.5z"/></svg>'
 };
-const MIRROR = [{ id: 'c1', ang: 15 }, { id: 'c2', ang: -25 }, { id: 'wpn', ang: -65 }, { id: 'c3', ang: -105 }]; // v3 arc (165/205/245/285) mirrored to the left corner
+const ARC = [{ id: 'c1', ang: 165 }, { id: 'c2', ang: 205 }, { id: 'wpn', ang: 245 }, { id: 'c3', ang: 285 }]; // HUD v3 arc, now around the joystick
+const ARC_R = 86, SMALL = 48, ULT = 42, STICK_R = 40;
 
 export class Input {
   constructor() {
-    this.move = { x: 0, y: 0, mag: 0 }; this.events = []; this.enabled = true; this.keys = {};
-    this.btns = {}; this.stickId = null; this.swipe = null; this.R = 44; this.stickEl = $('stick'); this.knob = this.stickEl.querySelector('.knob');
-    this.sMove = { x: 0, y: 0, mag: 0 };
-    this.buildButtons(); this.bindZones(); this.bindKeys();
+    this.move = { x: 0, y: 0, mag: 0 }; this.sMove = { x: 0, y: 0, mag: 0 }; this.events = []; this.enabled = true; this.keys = {};
+    this.btns = {}; this.stickId = null; this.swipe = null; this.knob = $('jknob'); this.base = $('jbase');
+    this.buildCluster(); this.bindStick(); this.bindSwipe(); this.bindKeys();
     // no scroll / pinch / long-press callouts
     document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
     document.addEventListener('touchstart', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
     ['gesturestart', 'gesturechange', 'gestureend', 'contextmenu', 'selectstart', 'dragstart'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault()));
-    let lastEnd = 0; document.addEventListener('touchend', (e) => { const n = Date.now(); if (n - lastEnd < 320) e.preventDefault(); lastEnd = n; }, { passive: false });
   }
 
-  buildButtons() {
-    const wrap = $('skills'), R = 76;
-    const mk = (id, small, locked, label) => {
-      const b = document.createElement('button'); b.className = 'sk ' + (small ? 'small ' : 'ult ') + (id === 'wpn' ? 'wpn' : '') + (locked ? ' locked' : ''); b.setAttribute('aria-label', label || id);
-      b.innerHTML = ICON[id] + '<div class="cd"></div><div class="num"></div>'; this.btns[id] = { el: b, cd: b.querySelector('.cd'), num: b.querySelector('.num'), locked };
-      const press = (e) => { e.preventDefault(); e.stopPropagation(); b.classList.add('down'); this.events.push({ type: locked ? 'locked' : (id === 'wpn' ? 'attack' : id), id }); };
+  buildCluster() {
+    const wrap = $('cluster');
+    const mk = (id, cls, label) => {
+      const b = document.createElement('button'); b.className = 'sk ' + cls; b.setAttribute('aria-label', label);
+      b.innerHTML = ICON[id] + '<div class="cd"></div><div class="num"></div>'; this.btns[id] = { el: b, cd: b.querySelector('.cd'), num: b.querySelector('.num') };
+      const press = (e) => { e.preventDefault(); e.stopPropagation(); b.classList.add('down'); this.events.push(id === 'wpn' ? { type: 'attack' } : { type: 'skill', id }); };
       const rel = () => b.classList.remove('down');
       b.addEventListener('pointerdown', press); b.addEventListener('pointerup', rel); b.addEventListener('pointercancel', rel); b.addEventListener('pointerleave', rel);
       return b;
     };
-    wrap.appendChild(mk('ult', false, true, 'ultimate (placeholder)'));
-    for (const m of MIRROR) {
-      const b = mk(m.id, true, m.id !== 'wpn', m.id === 'wpn' ? 'attack' : 'skill slot (placeholder)'); const a = m.ang * Math.PI / 180;
-      b.style.left = (44 + R * Math.cos(a) - 24) + 'px'; b.style.top = (44 + R * Math.sin(a) - 24) + 'px'; wrap.appendChild(b);
+    for (const m of ARC) {
+      const b = mk(m.id, 'small ' + (m.id === 'wpn' ? 'wpn' : 'locked'), m.id === 'wpn' ? 'attack' : 'skill slot (placeholder)'); const a = m.ang * Math.PI / 180;
+      b.style.left = (ARC_R * Math.cos(a) - SMALL / 2) + 'px'; b.style.top = (ARC_R * Math.sin(a) - SMALL / 2) + 'px'; wrap.appendChild(b);
     }
-    // dodge button
-    const d = document.createElement('button'); d.className = 'sk dodge'; d.setAttribute('aria-label', 'dodge'); d.innerHTML = ICON.dodge + '<div class="cd"></div><div class="lb">DODGE</div>';
-    this.btns.dodge = { el: d, cd: d.querySelector('.cd'), num: null };
-    d.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); d.classList.add('down'); this.events.push({ type: 'dodge', dx: 0, dz: 0, button: true }); });
-    const rel = () => d.classList.remove('down'); d.addEventListener('pointerup', rel); d.addEventListener('pointercancel', rel); d.addEventListener('pointerleave', rel);
-    document.body.appendChild(d);
+    // modest ultimate: just above the arc, over the top-right slot, clear of the joystick
+    const u = mk('ult', 'ult locked', 'ultimate (placeholder)'); const a285 = 285 * Math.PI / 180;
+    u.style.left = (ARC_R * Math.cos(a285) - ULT / 2 + 4) + 'px'; u.style.top = (ARC_R * Math.sin(a285) - SMALL / 2 - ULT - 6) + 'px'; wrap.appendChild(u);
   }
 
   setCooldown(id, frac, text) { const b = this.btns[id]; if (!b) return; b.cd.style.setProperty('--p', (100 * clamp(frac, 0, 1)) + '%'); if (b.num) b.num.textContent = text || ''; }
 
-  bindZones() {
-    const zr = $('zoneR'), zl = $('zoneL'), SW = CFG.player.dodge;
-    // ---- joystick ----
-    let ox = 0, oy = 0, tap = null;
+  // ---- fixed joystick (the big circle) ----
+  bindStick() {
+    const hit = $('jhit'), D = CFG.player.dodge; let center = { x: 0, y: 0 }, st = null;
     const setStick = (px, py) => {
-      let dx = px - ox, dy = py - oy; const l = Math.hypot(dx, dy); if (l > this.R) { dx *= this.R / l; dy *= this.R / l; }
+      let dx = px - center.x, dy = py - center.y; const l = Math.hypot(dx, dy); if (l > STICK_R) { dx *= STICK_R / l; dy *= STICK_R / l; }
       this.knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
-      const m = Math.min(1, Math.hypot(dx, dy) / this.R), dead = m < 0.12 ? 0 : (m - 0.12) / 0.88, a = Math.atan2(dy, dx);
+      const m = Math.min(1, Math.hypot(dx, dy) / STICK_R), dead = m < 0.12 ? 0 : (m - 0.12) / 0.88, a = Math.atan2(dy, dx);
       this.sMove.x = Math.cos(a) * dead; this.sMove.y = Math.sin(a) * dead; this.sMove.mag = dead;
+      if (st && m > st.peak) { st.peak = m; st.pdx = dx; st.pdy = dy; }
     };
-    zr.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
-      if (this.stickId !== null || !this.enabled) return;
-      this.stickId = e.pointerId; zr.setPointerCapture(e.pointerId);
-      const w = innerWidth, h = innerHeight; ox = clamp(e.clientX, 66, w - 66); oy = clamp(e.clientY, 66, h - 66);
-      this.stickEl.style.left = ox + 'px'; this.stickEl.style.top = oy + 'px'; this.stickEl.classList.add('on'); $('ghost').classList.add('hide'); this.knob.style.transform = 'translate(0,0)';
-      setStick(e.clientX, e.clientY);
+    hit.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); if (this.stickId !== null || !this.enabled) return;
+      this.stickId = e.pointerId; try { hit.setPointerCapture(e.pointerId); } catch (_) { /* synthetic pointers in tests */ }
+      const r = this.base.getBoundingClientRect(); center = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      st = { t: performance.now(), peak: 0, pdx: 0, pdy: 0 }; this.base.classList.add('on'); setStick(e.clientX, e.clientY);
     });
-    zr.addEventListener('pointermove', (e) => { if (e.pointerId === this.stickId) { e.preventDefault(); setStick(e.clientX, e.clientY); if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 12) tap.moved = true; } });
-    const endStick = (e) => {
+    hit.addEventListener('pointermove', (e) => { if (e.pointerId === this.stickId) { e.preventDefault(); setStick(e.clientX, e.clientY); } });
+    const end = (e) => {
       if (e.pointerId !== this.stickId) return;
-      this.stickId = null; this.sMove.x = this.sMove.y = this.sMove.mag = 0; this.stickEl.classList.remove('on');
-      if (e.type === 'pointerup' && tap && !tap.moved && performance.now() - tap.t < 300) this.events.push({ type: 'tap', x: e.clientX, y: e.clientY });
-      tap = null;
+      // quick flick-and-release on the stick = roll that way (a held push is just movement, so walking never misfires)
+      if (e.type === 'pointerup' && st && performance.now() - st.t <= D.flickMs && st.peak >= D.flickMin) this.events.push({ type: 'dodge', dx: st.pdx, dz: st.pdy, flick: true });
+      st = null; this.stickId = null; this.sMove.x = this.sMove.y = this.sMove.mag = 0; this.knob.style.transform = 'translate(0,0)'; this.base.classList.remove('on');
     };
-    zr.addEventListener('pointerup', endStick); zr.addEventListener('pointercancel', endStick);
-    // ---- swipe to dodge (left zone) + taps ----
-    zl.addEventListener('pointerdown', (e) => { e.preventDefault(); this.swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), done: false }; zl.setPointerCapture(e.pointerId); });
-    zl.addEventListener('pointermove', (e) => {
+    hit.addEventListener('pointerup', end); hit.addEventListener('pointercancel', end);
+  }
+
+  // ---- swipe anywhere (outside joystick + buttons) = dodge in the flick direction; short taps are passed on (NPC / enemy lock) ----
+  bindSwipe() {
+    const z = $('zoneS'), SW = CFG.player.dodge;
+    z.addEventListener('pointerdown', (e) => { e.preventDefault(); this.swipe = this.swipe || { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), done: false }; if (this.swipe.id === e.pointerId) { try { z.setPointerCapture(e.pointerId); } catch (_) { /* synthetic pointers in tests */ } } });
+    z.addEventListener('pointermove', (e) => {
       const s = this.swipe; if (!s || e.pointerId !== s.id || s.done || !this.enabled) return;
       const dx = e.clientX - s.x, dy = e.clientY - s.y;
       if (Math.hypot(dx, dy) > SW.swipePx && performance.now() - s.t < SW.swipeMs) { s.done = true; this.events.push({ type: 'dodge', dx, dz: dy, swipe: true }); }
     });
-    const endSw = (e) => {
+    const end = (e) => {
       const s = this.swipe; if (!s || e.pointerId !== s.id) return;
       if (e.type === 'pointerup' && !s.done && Math.hypot(e.clientX - s.x, e.clientY - s.y) < 12 && performance.now() - s.t < 300) this.events.push({ type: 'tap', x: e.clientX, y: e.clientY });
       this.swipe = null;
     };
-    zl.addEventListener('pointerup', endSw); zl.addEventListener('pointercancel', endSw);
+    z.addEventListener('pointerup', end); z.addEventListener('pointercancel', end);
   }
 
   bindKeys() {
     addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase(); if (this.keys[k]) return; this.keys[k] = 1;
-      if (k === 'j' || k === ' ') this.events.push({ type: 'attack', id: 'wpn' });
-      if (k === 'k' || k === 'shift') this.events.push({ type: 'dodge', dx: 0, dz: 0, button: true });
+      if (k === 'j' || k === ' ') this.events.push({ type: 'attack' });
+      if (k === '1' || k === '2' || k === '3') this.events.push({ type: 'skill', id: 'c' + k });
+      if (k === '4') this.events.push({ type: 'skill', id: 'ult' });
+      if (k === 'k' || k === 'shift') this.events.push({ type: 'dodge', dx: 0, dz: 0, key: true });
     });
     addEventListener('keyup', (e) => { this.keys[e.key.toLowerCase()] = 0; });
   }
 
   poll() {
-    const K = this.keys; let kx = (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0), ky = (K.s || K.arrowdown ? 1 : 0) - (K.w || K.arrowup ? 1 : 0);
+    const K = this.keys; const kx = (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0), ky = (K.s || K.arrowdown ? 1 : 0) - (K.w || K.arrowup ? 1 : 0);
     if (!this.enabled) { this.move.x = this.move.y = this.move.mag = 0; return this.move; }
     if (kx || ky) { const l = Math.hypot(kx, ky); this.move.x = kx / l; this.move.y = ky / l; this.move.mag = 1; }
     else { this.move.x = this.sMove.x; this.move.y = this.sMove.y; this.move.mag = this.sMove.mag; }

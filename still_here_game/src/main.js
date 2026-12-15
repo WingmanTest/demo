@@ -13,6 +13,7 @@ import { FoeManager } from 'sh/enemies';
 import { Input } from 'sh/input';
 import { UI } from 'sh/ui';
 import { Quest } from 'sh/quest';
+import { Targeting } from 'sh/targeting';
 import { DeathFlow } from 'sh/deathflow';
 import { Collapse } from 'sh/collapse';
 
@@ -31,8 +32,9 @@ async function boot() {
   const quest = new Quest(gfx, level, player, foes, ui, camera);
   const death = new DeathFlow({ player, ui, foes, quest, camera });
   const collapse = new Collapse(gfx, level, world, player, camera, ui);
-  const ctx = { player, foes, camera, level, tele };
-  window.__game = { CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
+  const targeting = new Targeting(gfx, level); targeting.foes = foes;
+  const ctx = { player, foes, camera, level, tele, targeting, input };
+  window.__game = { targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
 
   // enemy bars
   const bars = new Map(); for (const f of foes.list) bars.set(f, ui.makeFoeBar(f.kind === 'boss'));
@@ -65,6 +67,16 @@ async function boot() {
   addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200)); resize();
   camera.update(0, player.x, level.terrainY(player.x, player.z), player.z);
 
+  // see-through fade holes: player first, then the nearest awake enemies (props in front of them turn see-through)
+  const FD = CFG.fade, ndc = { x: 0, y: 0, d: 0 };
+  function updateFadeHoles() {
+    const H = gfx.FU.uHoles.value; for (const h of H) h.set(0, 0, 0, 0);
+    if (DBG.qs.has('nofade')) return;
+    camera.worldToNdc(player.x, level.terrainY(player.x, player.z) + 1.0, player.z, ndc); H[0].set(ndc.x, ndc.y, FD.playerRadius, ndc.d);
+    const near = foes.list.filter((f) => f.awake && Math.hypot(f.x - player.x, f.z - player.z) < 16).sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z)).slice(0, FD.maxFoes);
+    near.forEach((f, i) => { camera.worldToNdc(f.x, level.terrainY(f.x, f.z) + f.height * 0.5, f.z, ndc); H[i + 1].set(ndc.x, ndc.y, f.kind === 'boss' ? FD.bossRadius : FD.foeRadius, ndc.d); });
+  }
+
   // ---- frame loop ----
   let last = performance.now(), fAcc = 0, fN = 0, fpsShown = 60, lowWin = 0, time = 0, started = false;
   const sc = { x: 0, y: 0, vis: false };
@@ -85,12 +97,13 @@ async function boot() {
       time += dt;
       for (const e of events) {
         if (e.type === 'attack') { player.pressAttack(ctx); }
+        else if (e.type === 'skill') { if (player.useSkill(e.id, ctx) && time - lockedToastT > 6) { lockedToastT = time; ui.toast('Skill slots are placeholders: they target and close in, kits come later'); } }
         else if (e.type === 'dodge') { if (player.pressDodge(e.dx, e.dz)) ui.hideHint(); }
-        else if (e.type === 'tap') { quest.onTap(e.x, e.y); }
-        else if (e.type === 'locked' && time - lockedToastT > 2) { lockedToastT = time; ui.toast('Skill slots come later (placeholder)'); }
+        else if (e.type === 'tap') { if (!quest.onTap(e.x, e.y)) targeting.tapLock(e.x, e.y, player, foes, camera); }
       }
       player.update(dt, input, ctx);
       foes.update(dt, ctx);
+      targeting.update(dt, player, foes, input);
       tele.update(dt); collapse.update(dt); quest.update(dt, time); death.update(dt);
     } else { quest.update(0, time); }
 
@@ -100,7 +113,8 @@ async function boot() {
     gfx.lamp.position.set(player.x, py + 3.2, player.z + 1.5);
     gfx.backdropU.uGrow.value = 1 + 0.3 * clamp((3 - player.z) / 110, 0, 1);
     ui.setHp(player.hp, player.maxHp);
-    input.setCooldown('dodge', player.dodgeCd / CFG.player.dodge.cooldown, '');
+    for (const id of ['c1', 'c2', 'c3', 'ult']) input.setCooldown(id, (player.skillCd[id] || 0) / CFG.skills[id].cooldown, '');
+    updateFadeHoles();
     for (const f of foes.list) {
       const b = bars.get(f);
       if (f.targetable || f.state === 'rising') { camera.worldToScreen(f.x, level.terrainY(f.x, f.z) + f.height + 0.45, f.z, sc); b.fill.style.width = (100 * f.hp / f.maxHp) + '%'; ui.place(b.el, sc.x, sc.y, sc.vis && f.state !== 'rising'); }

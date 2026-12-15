@@ -82,6 +82,14 @@ export class CameraRig {
     this.gfx.BU.uPlayer.value.set(x, z);
   }
 
+  // world point -> NDC + view depth (for the see-through fade holes); out = {x,y,d}
+  worldToNdc(x, y, z, out) {
+    this.v.set(x, y - this.gfx.bendDrop(x, z), z);
+    out.d = -this.v.clone().applyMatrix4(this.cam.matrixWorldInverse).z;
+    this.v.project(this.cam); out.x = this.v.x; out.y = this.v.y;
+    return out;
+  }
+
   // world point -> CSS pixels (accounts for the world bend); out = {x,y,vis}
   worldToScreen(x, y, z, out) {
     this.v.set(x, y - this.gfx.bendDrop(x, z), z).project(this.cam);

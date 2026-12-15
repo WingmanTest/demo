@@ -21,7 +21,8 @@ export const CFG = {
     hitInvuln: 0.45,        // brief safety after taking a hit (s)
     hitKnock: 0.9,
     regen: { delay: 4, perSec: 6 },
-    dodge: { time: 0.3, iframes: 0.24, speed: 11, cooldown: 0.9, swipePx: 46, swipeMs: 380 },
+    // dodge is gesture-only: a quick flick anywhere outside the joystick/buttons, or a quick flick-and-release on the joystick itself
+    dodge: { time: 0.3, iframes: 0.24, speed: 11, cooldown: 0.9, swipePx: 46, swipeMs: 380, flickMs: 220, flickMin: 0.85 },
     attack: {
       assistRange: 4.2, assistArcDeg: 90, moveMul: 0.35, buffer: 0.3, comboReset: 0.7,
       combo: [
@@ -57,6 +58,28 @@ export const CFG = {
 
   collapse: { delayAfterBossDeath: 1.4, rumble: 1.6, fall: 2.6, blocks: 70, shake: 0.55 },
   respawn: { fadeOut: 0.7, holdText: 1.4, fadeIn: 0.8 },
+
+  // AUTO-TARGETING (core): attacks and every skill slot snap to the best enemy through targeting.snapForAction()
+  targeting: {
+    range: 7,          // acquire range (edge to edge, m)
+    keepRange: 10,     // sticky target is dropped beyond this
+    lockRange: 12,     // tap-to-lock range
+    wDist: 1.0, wAngle: 0.8,   // score = wDist * dist/range + wAngle * angle/PI (lower is better)
+    switchMargin: 0.2, // an auto target only switches if another scores this much better
+    gapClose: 3.2,     // max extra distance covered by the snap lunge when slightly out of reach
+    closeTo: 0.7,      // gap-close ends at this fraction of the reach
+    hitLeniency: 0.7,  // extra reach on the snapped target so the lunge always connects
+    tapRadiusPx: 56
+  },
+  // skill slots use the same hook. kits come later: set run(player, ctx, target) on a slot and it is called after the snap.
+  skills: {
+    c1: { reach: 3.0, gapClose: 3.4, cooldown: 0.7, placeholder: true },
+    c2: { reach: 3.0, gapClose: 3.4, cooldown: 0.7, placeholder: true },
+    c3: { reach: 3.0, gapClose: 3.4, cooldown: 0.7, placeholder: true },
+    ult: { reach: 4.0, gapClose: 4.5, cooldown: 1.0, placeholder: true }
+  },
+  // props between the camera and the player/enemies turn see-through (screen-door fade)
+  fade: { playerRadius: 0.22, foeRadius: 0.15, bossRadius: 0.3, minAlpha: 0.12, depthSlack: 0.25, maxFoes: 3 },
 
   quest: { npcTalkRadius: 1.2, tapRadiusPx: 56, tapRangeM: 5, satchelRadius: 1.5 }
 };

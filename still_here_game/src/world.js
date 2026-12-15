@@ -118,12 +118,12 @@ export function buildWorld(gfx, level) {
     im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; scene.add(im); return im;
   }
   const boxGeo = new THREE.BoxGeometry(1, 1, 1); boxGeo.translate(0, 0.5, 0);
-  instanced(boxGeo, gfx.lambert(0xffffff), boxes, (d, b) => { d.position.set(b.x, b.y, b.z); d.rotation.set(0, b.rot, 0); d.scale.set(b.sx, b.sy, b.sz); });
-  instanced(new THREE.IcosahedronGeometry(0.5, 0), gfx.lambert(0xffffff), rocks, (d, b) => { d.position.set(b.x, b.y, b.z); d.rotation.set(0, b.rot, 0); d.scale.set(b.sx, b.sy, b.sz); });
+  instanced(boxGeo, gfx.lambertFade(0xffffff), boxes, (d, b) => { d.position.set(b.x, b.y, b.z); d.rotation.set(0, b.rot, 0); d.scale.set(b.sx, b.sy, b.sz); });
+  instanced(new THREE.IcosahedronGeometry(0.5, 0), gfx.lambertFade(0xffffff), rocks, (d, b) => { d.position.set(b.x, b.y, b.z); d.rotation.set(0, b.rot, 0); d.scale.set(b.sx, b.sy, b.sz); });
   const coneGeo = new THREE.ConeGeometry(1, 1, 6, 1); coneGeo.translate(0, 0.5, 0);
-  instanced(coneGeo, gfx.lambert(0xffffff), cones, (d, b) => { d.position.set(b.x, b.y, b.z); d.rotation.set(0, b.rot, 0); d.scale.set(b.r, b.h, b.r); });
+  instanced(coneGeo, gfx.lambertFade(0xffffff), cones, (d, b) => { d.position.set(b.x, b.y, b.z); d.rotation.set(0, b.rot, 0); d.scale.set(b.r, b.h, b.r); });
   const moundGeo = new THREE.SphereGeometry(0.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-  const mm = instanced(moundGeo, gfx.lambert(0xffffff), mounds, (d, b) => { d.position.set(b.x, b.y, b.z); d.rotation.set(0, b.rot, 0); d.scale.set(b.sx, b.sy * 2, b.sz); });
+  const mm = instanced(moundGeo, gfx.lambertFade(0xffffff), mounds, (d, b) => { d.position.set(b.x, b.y, b.z); d.rotation.set(0, b.rot, 0); d.scale.set(b.sx, b.sy * 2, b.sz); });
   W.mounds = mm; W.moundList = mounds;
   W.setMound = (id, dx, dz, sy) => {
     const i = mounds.findIndex((m) => m.id === id); if (i < 0) return; const b = mounds[i];

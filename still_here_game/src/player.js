@@ -21,7 +21,7 @@ export class Player {
     this.maxHp = P.hp; this.hp = P.hp; this.state = 'normal'; this.locked = false;
     this.dodgeEl = 99; this.dodgeCd = 0; this.ddx = 0; this.ddz = -1; this.invuln = 0; this.flash = 0;
     this.atk = { active: false, t: 0, idx: -1, hitDone: true, buffer: 0, comboT: 0, stats: null };
-    this.sinceHurt = 99; this.speedFrac = 0; this.stride = 0; this.lie = 0; this.time = 0; this.hitStop = 0;
+    this.sinceHurt = 99; this.skillCd = {}; this.speedFrac = 0; this.stride = 0; this.lie = 0; this.time = 0; this.hitStop = 0;
     this.moveDirX = 0; this.moveDirZ = -1;
   }
 
@@ -54,22 +54,28 @@ export class Player {
   }
 
   startAttack(ctx) {
-    const A = this.cfg.attack, a = this.atk;
+    const A = this.cfg.attack, a = this.atk, T = CFG.targeting;
     a.idx = a.comboT > 0 ? (a.idx + 1) % A.combo.length : 0;
     const s = A.combo[a.idx]; a.stats = s; a.t = 0; a.hitDone = false; a.active = true; a.buffer = 0;
-    // aim assist: snap to the nearest awake enemy in front (movement dir if moving, else facing)
-    const fx = this.speedFrac > 0.1 ? Math.atan2(this.moveDirX, this.moveDirZ) : this.yaw;
-    let best = null, bd = 1e9;
-    if (ctx && ctx.foes) for (const f of ctx.foes.list) {
-      if (!f.targetable) continue;
-      const dx = f.x - this.x, dz = f.z - this.z, d = Math.hypot(dx, dz) - f.radius;
-      if (d > A.assistRange) continue;
-      if (Math.abs(angDiff(fx, Math.atan2(dx, dz))) > A.assistArcDeg * Math.PI / 360) continue;
-      if (d < bd) { bd = d; best = f; }
-    }
-    this.yaw = best ? yawOf(best.x - this.x, best.z - this.z) : (this.speedFrac > 0.1 ? fx : this.yaw);
-    this.impulse(s.lunge, Math.sin(this.yaw), Math.cos(this.yaw));
+    // AUTO-TARGET: snap to the best enemy (instant turn + gap-close lunge); no enemy -> face the stick / keep facing
+    const snap = ctx && ctx.targeting ? ctx.targeting.snapForAction(this, s.range, T.gapClose, ctx.input) : { target: null };
+    a.snapTarget = snap.target;
+    if (!snap.target) { if (this.speedFrac > 0.1) this.yaw = Math.atan2(this.moveDirX, this.moveDirZ); this.impulse(s.lunge, Math.sin(this.yaw), Math.cos(this.yaw)); }
+    else if (!snap.closed && !snap.inReach) this.impulse(s.lunge, Math.sin(this.yaw), Math.cos(this.yaw));
     bus.emit('swing', { idx: a.idx });
+  }
+
+  // skill slots (c1, c2, c3, ult): same targeting hook as the basic attack. Real kits plug in through CFG.skills[id].run
+  useSkill(id, ctx) {
+    const def = CFG.skills[id]; if (!def || !this.alive || this.locked || this.dodging) return false;
+    if ((this.skillCd[id] || 0) > 0) return false;
+    this.skillCd[id] = def.cooldown;
+    const snap = ctx && ctx.targeting ? ctx.targeting.snapForAction(this, def.reach, def.gapClose, ctx.input) : { target: null };
+    if (!snap.target && this.speedFrac > 0.1) this.yaw = Math.atan2(this.moveDirX, this.moveDirZ);
+    this.tele.flashArc(this.x, this.z, this.yaw, def.reach, 90);
+    bus.emit('skillUsed', { id, def, target: snap.target });
+    if (def.run) def.run(this, ctx, snap.target);
+    return true;
   }
 
   // returns true if hit
@@ -89,7 +95,7 @@ export class Player {
 
   update(dt, input, ctx) {
     const P = this.cfg, A = P.attack, D = P.dodge;
-    this.time += dt; this.dodgeCd -= dt; this.invuln -= dt; this.flash -= dt; this.sinceHurt += dt;
+    this.time += dt; for (const k in this.skillCd) this.skillCd[k] = Math.max(0, this.skillCd[k] - dt); this.dodgeCd -= dt; this.invuln -= dt; this.flash -= dt; this.sinceHurt += dt;
     if (this.dodgeEl < D.time) this.dodgeEl += dt; else this.dodgeEl = Math.max(this.dodgeEl, D.time);
     const a = this.atk;
     if (!a.active && a.comboT > 0) a.comboT -= dt;
@@ -142,7 +148,7 @@ export class Player {
     this.tele.flashArc(this.x, this.z, this.yaw, s.range, s.arcDeg);
     if (ctx && ctx.foes) for (const f of ctx.foes.list) {
       if (!f.targetable) continue;
-      if (inSector(this.x, this.z, this.yaw, s.range, s.arcDeg, f.x, f.z, f.radius)) { f.takeHit(s.dmg, this.x, this.z, s.knock); hits++; }
+      if (inSector(this.x, this.z, this.yaw, s.range + (this.atk.snapTarget === f ? CFG.targeting.hitLeniency : 0), s.arcDeg, f.x, f.z, f.radius)) { f.takeHit(s.dmg, this.x, this.z, s.knock); hits++; }
     }
     if (hits) { this.hitStop = P_HITSTOP(); bus.emit('playerLanded', { hits }); }
   }

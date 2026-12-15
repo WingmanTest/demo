@@ -26,18 +26,31 @@ export function createGfx(host, qs) {
   // ---- world bend (visual only): y -= k*(d-ds)^2 where d is the horizontal distance from the player ----
   const BU = { uPlayer: { value: new THREE.Vector2() }, uK: { value: C.k }, uDs: { value: C.ds } };
   gfx.BU = BU;
-  function bend(mat) {
+  // screen-door fade of props that sit between the camera and up to 4 tracked actors (player first)
+  const FU = { uHoles: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uRes: { value: new THREE.Vector2(780, 1688) }, uMin: { value: CFG.fade.minAlpha }, uSlack: { value: CFG.fade.depthSlack } };
+  gfx.FU = FU;
+  const FADE_GLSL = [
+    '{ vec2 nd = gl_FragCoord.xy / uRes * 2.0 - 1.0; float asp = uRes.x / uRes.y; float vis = 1.0;',
+    ' for (int i = 0; i < 4; i++) { vec4 h = uHoles[i]; if (h.z > 0.0 && vFadeZ < h.w - uSlack) { vec2 q = (nd - h.xy) * vec2(asp, 1.0); float f = smoothstep(h.z * 0.55, h.z, length(q)); vis = min(vis, mix(uMin, 1.0, f)); } }',
+    ' if (vis < 1.0) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (n > vis) discard; } }'
+  ].join('\n');
+  function bend(mat, fade) {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uPlayer = BU.uPlayer; sh.uniforms.uK = BU.uK; sh.uniforms.uDs = BU.uDs;
-      sh.vertexShader = 'uniform vec2 uPlayer; uniform float uK; uniform float uDs;\n' + sh.vertexShader.replace('#include <project_vertex>',
+      if (fade) {
+        sh.uniforms.uHoles = FU.uHoles; sh.uniforms.uRes = FU.uRes; sh.uniforms.uMin = FU.uMin; sh.uniforms.uSlack = FU.uSlack;
+        sh.fragmentShader = 'uniform vec4 uHoles[4]; uniform vec2 uRes; uniform float uMin; uniform float uSlack; varying float vFadeZ;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FADE_GLSL);
+      }
+      sh.vertexShader = 'uniform vec2 uPlayer; uniform float uK; uniform float uDs;\n' + (fade ? 'varying float vFadeZ;\n' : '') + sh.vertexShader.replace('#include <project_vertex>',
         'vec4 bw=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nbw=instanceMatrix*bw;\n#endif\nbw=modelMatrix*bw;\n' +
-        'float bd=max(length(bw.xz-uPlayer)-uDs,0.0);\nbw.y-=uK*bd*bd;\nvec4 mvPosition=viewMatrix*bw;\ngl_Position=projectionMatrix*mvPosition;');
+        'float bd=max(length(bw.xz-uPlayer)-uDs,0.0);\nbw.y-=uK*bd*bd;\nvec4 mvPosition=viewMatrix*bw;\n' + (fade ? 'vFadeZ=-mvPosition.z;\n' : '') + 'gl_Position=projectionMatrix*mvPosition;');
     };
-    mat.customProgramCacheKey = () => 'bend';
+    mat.customProgramCacheKey = () => (fade ? 'bendfade' : 'bend');
     return mat;
   }
   gfx.bend = bend;
-  gfx.lambert = (color, o) => bend(new THREE.MeshLambertMaterial(Object.assign({ color, flatShading: true }, o || {})));
+  gfx.lambert = (color, o) => bend(new THREE.MeshLambertMaterial(Object.assign({ color, flatShading: true }, o || {})), false);
+  gfx.lambertFade = (color, o) => bend(new THREE.MeshLambertMaterial(Object.assign({ color, flatShading: true }, o || {})), true);
   gfx.basic = (color, o) => bend(new THREE.MeshBasicMaterial(Object.assign({ color }, o || {})));
   gfx.bendDrop = (x, z) => { const d = Math.max(Math.hypot(x - BU.uPlayer.value.x, z - BU.uPlayer.value.y) - C.ds, 0); return C.k * d * d; };
 
@@ -88,6 +101,6 @@ export function createGfx(host, qs) {
   bd.frustumCulled = false; bd.renderOrder = -9; scene.add(bd);
   gfx.backdrop = bd;
 
-  gfx.setSize = (w, h) => { renderer.setPixelRatio(gfx.dpr); renderer.setSize(w, h, false); renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%'; };
+  gfx.setSize = (w, h) => { renderer.setPixelRatio(gfx.dpr); renderer.setSize(w, h, false); renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%'; const b = renderer.getDrawingBufferSize(new THREE.Vector2()); FU.uRes.value.copy(b); };
   return gfx;
 }
