@@ -91,22 +91,25 @@ const morphMeshes=[];
 function loadGLB(url){return new Promise((res,rej)=>loader.load(url,res,undefined,rej));}
 async function boot(){
   let gltf=null;
-  if(wantKtx){ try{ gltf=await loadGLB('./models/burden_human_m.ktx2.glb'); texMode='ktx2'; }catch(e){ console.warn('ktx2 failed, falling back',e); } }
-  if(!gltf){ gltf=await loadGLB('./models/burden_human_m.glb'); texMode='jpg'; }
+  if(wantKtx){ try{ gltf=await loadGLB('./models/burden_human_m.ktx2.glb?v=2'); texMode='ktx2'; }catch(e){ console.warn('ktx2 failed, falling back',e); } }
+  if(!gltf){ gltf=await loadGLB('./models/burden_human_m.glb?v=2'); texMode='jpg'; }
   root=gltf.scene; scene.add(root);
-  const outlineMat=new THREE.MeshLambertMaterial({color:0x000000,side:THREE.BackSide});
   const outlineU={value:0.0062};
-  outlineMat.onBeforeCompile=sh=>{
-    sh.uniforms.uOutline=outlineU;
-    sh.vertexShader='uniform float uOutline;\n'+sh.vertexShader.replace('#include <project_vertex>','transformed += normalize(objectNormal)*uOutline;\n#include <project_vertex>');
-  };
+  const mkOutline=(u)=>{ const m=new THREE.MeshLambertMaterial({color:0x000000,side:THREE.BackSide});
+    m.onBeforeCompile=sh=>{ sh.uniforms.uOutline=u;
+      sh.vertexShader='uniform float uOutline;\n'+sh.vertexShader.replace('#include <project_vertex>','transformed += normalize(objectNormal)*uOutline;\n#include <project_vertex>'); };
+    return m; };
+  const outlineMat=mkOutline(outlineU);
+  // face + beard get a much thinner hull so the outline never smears eyes, nose and mouth
+  const outlineHead=mkOutline({value:0.0016}), outlineBeard=mkOutline({value:0.0028});
   root.traverse(o=>{
     if(o.isMesh||o.isSkinnedMesh){
       o.castShadow=true; o.receiveShadow=true; o.frustumCulled=false;
       const m=o.material; if(m){ m.envMapIntensity=1.0; if(m.map) m.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); if(m.name==='Burden_Eyes'){m.roughness=0.2;} }
       if(o.morphTargetInfluences&&o.morphTargetDictionary) morphMeshes.push(o);
       if(o.name!=='Eyes'){
-        const ol=o.isSkinnedMesh?new THREE.SkinnedMesh(o.geometry,outlineMat):new THREE.Mesh(o.geometry,outlineMat);
+        const om=o.name==='Head'?outlineHead:(o.name==='Beard'?outlineBeard:outlineMat);
+        const ol=o.isSkinnedMesh?new THREE.SkinnedMesh(o.geometry,om):new THREE.Mesh(o.geometry,om);
         ol.name=o.name+'_outline'; ol.frustumCulled=false; ol.userData.outline=true;
         if(o.isSkinnedMesh){ ol.bind(o.skeleton,o.bindMatrix); }
         if(o.morphTargetInfluences){ ol.morphTargetInfluences=o.morphTargetInfluences; ol.morphTargetDictionary=o.morphTargetDictionary; }
@@ -140,10 +143,11 @@ $('b_reset').onclick=()=>{ ['s_build','s_height','s_shoulders','s_jaw','s_brow',
 ['b_tune','b_outline','b_spin','b_reset','panel'].forEach(id=>{ $(id).addEventListener('pointerdown',e=>e.stopPropagation()); });
 
 // preview presets for QA (?view=front|q|back|head|hammer|side&ui=0)
-const VIEWS={front:[0,1.5,5.2,[0.05,1.0,0]],q:[0.75,1.45,5.2,[0.05,1.0,0]],back:[Math.PI,1.5,5.2,[0.05,1.0,0]],side:[Math.PI/2,1.5,5.2,[0.05,1.0,0]],feet:[0.6,1.5,2.4,[0,0.2,0]],head:[0.35,1.5,1.7,[0.0,1.68,0]],hammer:[0.7,1.4,2.8,[0.25,1.62,0.2]],torso:[0.5,1.5,2.7,[0.0,1.35,0]],home:null};
+const VIEWS={front:[0,1.5,5.2,[0.05,1.0,0]],q:[0.75,1.45,5.2,[0.05,1.0,0]],back:[Math.PI,1.5,5.2,[0.05,1.0,0]],side:[Math.PI/2,1.5,5.2,[0.05,1.0,0]],feet:[0.6,1.5,2.4,[0,0.2,0]],head:[0.35,1.5,1.7,[0.0,1.68,0]],face:[0.30,1.5,1.0,[0.0,1.76,0]],facef:[0.0,1.5,1.0,[0.0,1.76,0]],hammer:[0.7,1.4,2.8,[0.25,1.62,0.2]],torso:[0.5,1.5,2.7,[0.0,1.35,0]],home:null};
 function applyView(){
   const v=qs.get('view'); const pre=VIEWS[v];
-  if(pre){ controls.target.set(...pre[3]); setCam(pre[0],pre[1],pre[2]); controls.update(); }
+  if(pre&&/^face/.test(v)){ controls.minDistance=0.4; controls.target.set(...pre[3]); const [az,pol,d,t]=pre; camera.position.set(t[0]+d*Math.sin(pol)*Math.sin(az),t[1]+d*Math.cos(pol),t[2]+d*Math.sin(pol)*Math.cos(az)); camera.lookAt(controls.target); controls.update(); }
+  else if(pre){ controls.target.set(...pre[3]); setCam(pre[0],pre[1],pre[2]); controls.update(); }
   if(qs.get('ui')==='0'){ ['hud','hint','bar','panel'].forEach(id=>$(id).style.display='none'); }
   for(const k of ['build','height','shoulders','jaw','brow','gaunt']){ if(qs.has('m_'+k)){ $('s_'+k).value=qs.get('m_'+k); } } applySliders();
   if(qs.get('outline')==='0') outlineMeshes.forEach(({ol})=>ol.visible=false);
