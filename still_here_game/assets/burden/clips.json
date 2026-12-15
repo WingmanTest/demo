@@ -188,10 +188,15 @@
     },
     "Run": {
       "foot_l": {
-        "flat_foot (15%-55% of stance)": {
+        "heel roll (0%-35%): ankle moves, heel is the planted point": {
+          "max3d_cm": 2.15,
+          "max_horizontal_cm": 1.75,
+          "frames": 4
+        },
+        "flat_foot (35%-55% of stance)": {
           "max3d_cm": 0.0,
           "max_horizontal_cm": 0.0,
-          "frames": 4
+          "frames": 2
         },
         "toe-off pivot (55%-100%)": {
           "max3d_cm": 8.9,
@@ -199,16 +204,21 @@
           "frames": 4
         },
         "full stance": {
-          "max3d_cm": 9.72,
-          "max_horizontal_cm": 6.86,
+          "max3d_cm": 10.31,
+          "max_horizontal_cm": 8.66,
           "frames": 10
         }
       },
       "ball_l": {
-        "flat_foot (15%-55% of stance)": {
+        "heel roll (0%-35%): ankle moves, heel is the planted point": {
+          "max3d_cm": 4.25,
+          "max_horizontal_cm": 0.66,
+          "frames": 4
+        },
+        "flat_foot (35%-55% of stance)": {
           "max3d_cm": 0.0,
           "max_horizontal_cm": 0.0,
-          "frames": 4
+          "frames": 2
         },
         "toe-off pivot (55%-100%)": {
           "max3d_cm": 0.56,
@@ -216,16 +226,43 @@
           "frames": 4
         },
         "full stance": {
-          "max3d_cm": 1.74,
-          "max_horizontal_cm": 0.9,
+          "max3d_cm": 4.43,
+          "max_horizontal_cm": 0.97,
+          "frames": 10
+        }
+      },
+      "heel_l": {
+        "heel roll (0%-35%): ankle moves, heel is the planted point": {
+          "max3d_cm": 0.15,
+          "max_horizontal_cm": 0.15,
+          "frames": 4
+        },
+        "flat_foot (35%-55% of stance)": {
+          "max3d_cm": 0.0,
+          "max_horizontal_cm": 0.0,
+          "frames": 2
+        },
+        "toe-off pivot (55%-100%)": {
+          "max3d_cm": 11.98,
+          "max_horizontal_cm": 3.58,
+          "frames": 4
+        },
+        "full stance": {
+          "max3d_cm": 13.1,
+          "max_horizontal_cm": 3.58,
           "frames": 10
         }
       },
       "foot_r": {
-        "flat_foot (15%-55% of stance)": {
+        "heel roll (0%-35%): ankle moves, heel is the planted point": {
+          "max3d_cm": 2.15,
+          "max_horizontal_cm": 1.75,
+          "frames": 4
+        },
+        "flat_foot (35%-55% of stance)": {
           "max3d_cm": 0.0,
           "max_horizontal_cm": 0.0,
-          "frames": 4
+          "frames": 2
         },
         "toe-off pivot (55%-100%)": {
           "max3d_cm": 8.9,
@@ -233,16 +270,21 @@
           "frames": 4
         },
         "full stance": {
-          "max3d_cm": 9.72,
-          "max_horizontal_cm": 6.86,
+          "max3d_cm": 10.31,
+          "max_horizontal_cm": 8.66,
           "frames": 10
         }
       },
       "ball_r": {
-        "flat_foot (15%-55% of stance)": {
+        "heel roll (0%-35%): ankle moves, heel is the planted point": {
+          "max3d_cm": 4.25,
+          "max_horizontal_cm": 0.66,
+          "frames": 4
+        },
+        "flat_foot (35%-55% of stance)": {
           "max3d_cm": 0.0,
           "max_horizontal_cm": 0.0,
-          "frames": 4
+          "frames": 2
         },
         "toe-off pivot (55%-100%)": {
           "max3d_cm": 0.56,
@@ -250,8 +292,30 @@
           "frames": 4
         },
         "full stance": {
-          "max3d_cm": 1.74,
-          "max_horizontal_cm": 0.9,
+          "max3d_cm": 4.43,
+          "max_horizontal_cm": 0.97,
+          "frames": 10
+        }
+      },
+      "heel_r": {
+        "heel roll (0%-35%): ankle moves, heel is the planted point": {
+          "max3d_cm": 0.15,
+          "max_horizontal_cm": 0.15,
+          "frames": 4
+        },
+        "flat_foot (35%-55% of stance)": {
+          "max3d_cm": 0.0,
+          "max_horizontal_cm": 0.0,
+          "frames": 2
+        },
+        "toe-off pivot (55%-100%)": {
+          "max3d_cm": 11.98,
+          "max_horizontal_cm": 3.58,
+          "frames": 4
+        },
+        "full stance": {
+          "max3d_cm": 13.1,
+          "max_horizontal_cm": 3.58,
           "frames": 10
         }
       }

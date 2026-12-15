@@ -85,7 +85,7 @@ export function makeAnimator(root, animations){
   const upd = api.update; api.update = (dt) => { upd(dt); if (cur && api.onHit && ANIM_HIT_TIME[curName] !== undefined) { const t = cur.time; if (lastT < ANIM_HIT_TIME[curName] && t >= ANIM_HIT_TIME[curName]) api.onHit(curName); lastT = t; } else if (cur) lastT = cur.time; };
   return api;
 }
-export async function loadBurdenAnim({renderer, base='./anim/', transcoderPath='./vendor/three/addons/libs/basis_v4/', forceJpg=false, version=4}={}){
+export async function loadBurdenAnim({renderer, base='./anim/', transcoderPath='./vendor/three/addons/libs/basis_v4/', forceJpg=false, version=5}={}){
   const loader = new GLTFLoader();
   const ktx2 = new KTX2Loader().setTranscoderPath(transcoderPath).detectSupport(renderer); loader.setKTX2Loader(ktx2);
   const ext = renderer.extensions;
