@@ -92,8 +92,8 @@ export async function loadBurdenAnim({renderer, base='./anim/', transcoderPath='
   const hasC = !!(ext.has('WEBGL_compressed_texture_astc') || ext.has('WEBGL_compressed_texture_etc') || ext.has('WEBGL_compressed_texture_s3tc'));
   const load = u => new Promise((res, rej) => loader.load(u, res, undefined, rej));
   let gltf = null, texMode = 'jpg';
-  if (!forceJpg && hasC) { try { gltf = await load(base + 'burden_anim_v1_ktx2.glb'); texMode = 'ktx2'; } catch (e) { console.warn('ktx2 failed, falling back', e); } }
-  if (!gltf) gltf = await load(base + 'burden_anim_v1_jpg.glb');
+  if (!forceJpg && hasC) { try { gltf = await load(base + 'burden_anim_v2_ktx2.glb'); texMode = 'ktx2'; } catch (e) { console.warn('ktx2 failed, falling back', e); } }
+  if (!gltf) gltf = await load(base + 'burden_anim_v2_jpg.glb');
   const root = gltf.scene; root.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.frustumCulled = false; });
   ktx2.dispose();
   return {root, animations: gltf.animations, animator: makeAnimator(root, gltf.animations), texMode};
