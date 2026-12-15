@@ -15,7 +15,7 @@ const CFG={
   pitch:+(qs.get('pitch')||50),   // degrees below horizontal
   fov:+(qs.get('fov')||47),       // vertical FOV, degrees
   dist:+(qs.get('dist')||13.5),     // camera distance from its look point, metres
-  k:+(qs.get('k')||0.0175),       // world bend: drop = k*(d-ds)^2
+  k:+(qs.get('k')||0.0205),       // world bend: drop = k*(d-ds)^2
   ds:+(qs.get('ds')||3),          // bend starts this far from the player
   cy:+(qs.get('cy')||-0.38),      // character screen position, NDC y (-0.44 = 72% down)
   speed:4.2, tile:96
@@ -110,7 +110,7 @@ const tp=()=>[(R()-.5)*T,(R()-.5)*T];
   inst(geo,new THREE.MeshStandardMaterial({color:0x56633a,roughness:.9,flatShading:true}),clusters*per,(d,i)=>{ const c=centers[(i/per)|0]; const h=1.1+R()*1.3;
     d.position.set(c[0]+(R()-.5)*1.1,0,c[1]+(R()-.5)*1.1); d.rotation.set((R()-.5)*.35,R()*6.28,(R()-.5)*.35); d.scale.set(1,h,1); }); }
 // rocks (a few, hand-placed near the start for scale + random)
-{ const geo=new THREE.IcosahedronGeometry(1,0); const fixed=[[-4.2,-4.6,1.0],[5.2,-8,1.5],[-6.2,-13,2.0],[3.4,-16,1.2],[-3.2,3.2,0.7],[6.8,2.2,1.0],[-5.5,-1,0.6]];
+{ const geo=new THREE.IcosahedronGeometry(1,0); const fixed=[[-4.2,-4.6,1.0],[5.4,-6.5,1.3],[-7.0,-8.5,1.5],[3.8,-11.5,1.0],[-3.2,3.2,0.7],[6.8,2.2,1.0],[-5.5,-1,0.6]];
   const n=24; inst(geo,new THREE.MeshStandardMaterial({color:0x3b4049,roughness:.95,flatShading:true}),n,(d,i)=>{
     let x,z,s; if(i<fixed.length){ [x,z,s]=fixed[i]; } else { [x,z]=tp(); s=.5+R()*1.6; }
     d.position.set(x,s*0.28,z); d.rotation.set(R()*.6,R()*6.28,R()*.6); d.scale.set(s,s*.62,s*.85); propPts.rocks.push([x,z,s]); }); }
