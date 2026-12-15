@@ -116,7 +116,7 @@ async function boot() {
     // camera + view-dependent UI
     const py = level.terrainY(player.x, player.z);
     camera.update(dt, player.x, py, player.z);
-    gfx.lamp.position.set(player.x, py + 3.2, player.z + 1.5);
+    gfx.updateTorch(time, player.x, py, player.z, player.yaw);   // night torch glow around the player (CFG.torch)
     gfx.backdropU.uGrow.value = 1 + 0.3 * clamp((3 - player.z) / 110, 0, 1);
     ui.setHp(player.hp, player.maxHp);
     for (const id of ['c1', 'c2', 'c3', 'ult']) input.setCooldown(id, (player.skillCd[id] || 0) / CFG.skills[id].cooldown, '');

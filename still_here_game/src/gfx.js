@@ -58,8 +58,36 @@ export function createGfx(host, qs) {
   const moon = new THREE.DirectionalLight(0xa9bff0, 2.6); moon.position.set(-5, 9, -6); scene.add(moon);
   const front = new THREE.DirectionalLight(0x6f7fae, 0.9); front.position.set(2, 5, 9); scene.add(front);
   scene.add(new THREE.HemisphereLight(0x5a6a8c, 0x2a241c, 1.8));
-  const lamp = new THREE.PointLight(0xff9a50, 1.0, 9, 1.6); scene.add(lamp);
-  gfx.lamp = lamp;
+  // player torch (replaces the old faint warm lamp that hovered 3.2 m above him): warm PointLight + faint ground pool
+  const T = CFG.torch;
+  const torchOn = T.enabled && (!T.nightOnly || gfx.isNight !== false);   // no day/night cycle yet: always night
+  const lamp = new THREE.PointLight(T.color, torchOn ? T.intensity : 0, T.distance, T.decay); lamp.castShadow = false; scene.add(lamp);
+  gfx.lamp = lamp; gfx.torchOn = torchOn;
+  let pool = null, poolMat = null;
+  if (torchOn && T.pool.enabled) {
+    const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g2 = c.getContext('2d');
+    const grd = g2.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.45, 'rgba(255,255,255,0.45)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g2.fillStyle = grd; g2.fillRect(0, 0, S, S);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const pg = new THREE.CircleGeometry(1, 32); pg.rotateX(-Math.PI / 2);
+    poolMat = gfx.basic(T.color, { map: tex, transparent: true, opacity: T.pool.opacity, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    pool = new THREE.Mesh(pg, poolMat); pool.scale.setScalar(T.pool.radius); pool.frustumCulled = false; scene.add(pool);
+  }
+  gfx.pool = pool;
+  // call once per frame: places the torch relative to the player's facing and applies the smooth layered-sine flicker
+  gfx.updateTorch = (t, x, y, z, yaw) => {
+    if (!torchOn) { lamp.intensity = 0; return; }
+    const F = T.flicker, w = F.speed;
+    const fl = 0.55 * Math.sin(t * 7.1 * w) + 0.30 * Math.sin(t * 13.7 * w + 1.3) + 0.15 * Math.sin(t * 23.3 * w + 2.6);   // ~[-1, 1]
+    lamp.intensity = T.intensity * (1 + F.intensity * fl);
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), lx = fz, lz = -fx;   // forward = (sin yaw, cos yaw); player's left = -right
+    const jx = F.position * (0.6 * Math.sin(t * 9.3 * w + 0.7) + 0.4 * Math.sin(t * 17.9 * w));
+    const jy = F.position * (0.6 * Math.sin(t * 11.1 * w + 2.1) + 0.4 * Math.sin(t * 19.7 * w + 0.4));
+    const jz = F.position * (0.6 * Math.sin(t * 8.2 * w + 1.9) + 0.4 * Math.sin(t * 15.3 * w + 1.1));
+    lamp.position.set(x + fx * T.offset.forward + lx * T.offset.left + jx, y + T.height + jy, z + fz * T.offset.forward + lz * T.offset.left + jz);
+    if (pool) { pool.position.set(x, y + 0.04, z); poolMat.opacity = T.pool.opacity * (1 + 0.5 * F.intensity * fl); }
+  };
 
   // ---- sky (camera attached: gradient + stars) ----
   const skyU = { uY0: { value: 0.2 }, uHor: { value: FOG_COL.clone() }, uZen: { value: new THREE.Color(0x05070d) } };

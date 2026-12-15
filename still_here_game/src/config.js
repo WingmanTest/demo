@@ -59,6 +59,26 @@ export const CFG = {
     }
   },
 
+  // TORCH: warm glow around the player at night so the dark model separates from the dark map (a light, not a brighter character).
+  // One shadowless PointLight that follows the player at hand/shoulder height, offset forward-left as if he carries a torch,
+  // plus a very faint warm additive pool on the ground under him. Flicker = layered sines (smooth, organic), not random strobing.
+  torch: {
+    enabled: true,
+    nightOnly: true,        // only at night. The game has no day/night cycle and is always moonlit night, so this means always on
+    color: 0xffa955,
+    intensity: 9,           // candela (physically based lights); tuned so he and the ground within ~2-3 m read warm
+    distance: 8,            // cutoff radius (m)
+    decay: 2,
+    height: 1.45,           // light height above the feet (m), about hand/shoulder
+    offset: { forward: 0.35, left: 0.45 },   // metres, in the player's facing frame
+    flicker: {
+      intensity: 0.10,      // +/- fraction of intensity
+      position: 0.03,       // +/- metres of tiny position jitter
+      speed: 1.0            // flicker speed multiplier
+    },
+    pool: { enabled: true, radius: 2.8, opacity: 0.14 }   // ground pool decal (additive, follows the flicker)
+  },
+
   collapse: { delayAfterBossDeath: 1.4, rumble: 1.6, fall: 2.6, blocks: 70, shake: 0.55 },
   respawn: { fadeOut: 0.7, holdText: 1.4, fadeIn: 0.8 },
 

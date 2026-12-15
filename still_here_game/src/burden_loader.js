@@ -48,6 +48,7 @@ export async function loadBurden({renderer, base='./', transcoderPath='./vendor/
 
 // ===================== Optional animation API (v1 anim set, added Dec 15 2026) =====================
 // Existing exports above are unchanged. The anim GLB (anim/burden_anim_v6_{ktx2,jpg}.glb; v1-v5 kept, pass version:1..5; v6 = Mixamo mocap retargeted onto the same rig, LastStand_Idle is the v5 placeholder). v6 clips are retimed so ANIM_AUTHORED_SPEED is the game speed (timeScale 1.0) and ANIM_HIT_TIME equals the game hitAt is the SAME v4 mesh + 11 clips keyed by bone name.
+// v8 (default): anim/burden_anim_v8_{ktx2,jpg}.glb = v7 with only Idle_ShoulderHammer replaced (hammer slung on the right shoulder, relaxed left arm). Same 54-joint rig incl. the 'hammer' bone. version:7 still loads the v7 file.
 // v7 (default): anim/burden_anim_v7_{ktx2,jpg}.glb = v6 + new masked Walk (Mixamo Walking, right arm in the v4 shoulder carry), LastStand_Idle = Mixamo Kneeling Idle (4.26 s loop, kneeling, hammer on the floor), Death releases the hammer. The skeleton has 54 joints in v7: the 53 body bones plus 'hammer' (child of hand_r; the Hammer mesh is skinned to it; only Death animates it). version:6 still loads the old file.
 //   const b = await loadBurdenAnim({renderer, base:'./anim/', transcoderPath:'./vendor/three/addons/libs/basis_v4/'});
 //   scene.add(b.root);  b.animator.play('Idle_ShoulderHammer');  ... b.animator.update(dt);
@@ -87,7 +88,7 @@ export function makeAnimator(root, animations){
   const upd = api.update; api.update = (dt) => { upd(dt); if (cur && api.onHit && ANIM_HIT_TIME[curName] !== undefined) { const t = cur.time; if (lastT < ANIM_HIT_TIME[curName] && t >= ANIM_HIT_TIME[curName]) api.onHit(curName); lastT = t; } else if (cur) lastT = cur.time; };
   return api;
 }
-export async function loadBurdenAnim({renderer, base='./anim/', transcoderPath='./vendor/three/addons/libs/basis_v4/', forceJpg=false, version=7}={}){
+export async function loadBurdenAnim({renderer, base='./anim/', transcoderPath='./vendor/three/addons/libs/basis_v4/', forceJpg=false, version=8}={}){
   const loader = new GLTFLoader();
   const ktx2 = new KTX2Loader().setTranscoderPath(transcoderPath).detectSupport(renderer); loader.setKTX2Loader(ktx2);
   const ext = renderer.extensions;

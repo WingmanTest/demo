@@ -68,12 +68,13 @@ export class UI {
 
   // ---- Reprieve placeholder + hub end card ----
   async reprieve(lines) {
-    const s = $('reprieve'), els = s.querySelectorAll('.ln'), apple = s.querySelector('svg'), tap = s.querySelector('.tap');
-    els.forEach((e, i) => { e.textContent = lines[i] || ''; e.classList.remove('on'); }); apple.classList.remove('on'); tap.classList.remove('on');
+    const s = $('reprieve'), els = s.querySelectorAll('.ln'), tap = s.querySelector('.tap');
+    els.forEach((e, i) => { e.textContent = lines[i] || ''; e.classList.remove('on'); }); tap.classList.remove('on');
     s.classList.add('on');
     await wait(0.8);
-    for (let i = 0; i < els.length; i++) { els[i].classList.add('on'); await wait(i === els.length - 1 ? 1.2 : 2.2); }
-    apple.classList.add('on'); await wait(1.2); tap.classList.add('on');
+    const n = Math.min(els.length, lines.length);
+    for (let i = 0; i < n; i++) { els[i].classList.add('on'); await wait(i === n - 1 ? 2.4 : 2.2); }   // last line gets the old 1.2 s + apple 1.2 s pause
+    tap.classList.add('on');
     await new Promise((res) => { const h = () => { s.removeEventListener('pointerup', h); res(); }; s.addEventListener('pointerup', h); });
     s.classList.remove('on');
   }

@@ -4,7 +4,7 @@ import { CFG } from 'sh/config';
 import { bus } from 'sh/events';
 import { wait } from 'sh/util';
 
-export const REPRIEVE_LINES = ['There you are...', "Not yet. I'm not ready to keep you...", 'Take an apple with you.'];
+export const REPRIEVE_LINES = ['There you are...', "Not yet. I'm not ready to keep you..."];
 
 export class DeathFlow {
   constructor(o) {
