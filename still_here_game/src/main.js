@@ -19,6 +19,7 @@ import { DeathFlow } from 'sh/deathflow';
 import { Collapse } from 'sh/collapse';
 import { loadBurdenModel } from 'sh/burden';
 import { Multiplayer } from 'sh/mp';
+import { initMusic } from 'sh/music';
 
 async function boot() {
   if (DBG.safe) document.documentElement.classList.add('sim');
@@ -50,7 +51,8 @@ async function boot() {
   // online multiplayer (Photon). ?mp=0 or any failure keeps the exact single-player game.
   const mp = (CFG.net.enabled && DBG.qs.get('mp') !== '0') ? new Multiplayer({ gfx, level, camera, ui, player, foes, tele, quest, death, ctx, qs: DBG.qs, getBurden: () => burdenModel }) : null;
   if (!mp) { const cs = document.getElementById('netstat'); if (cs) cs.style.display = 'none'; }
-  window.__game = { env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
+  const music = initMusic(DBG.qs); // v15: ambient walking track, starts on first tap
+  window.__game = { music, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
 
   // enemy bars
   const bars = new Map(); for (const f of foes.list) bars.set(f, ui.makeFoeBar(f.kind === 'boss'));
@@ -95,7 +97,7 @@ async function boot() {
 
   // ---- frame loop ----
   const CAP30 = DBG.qs.get('fps30') !== '0', CAP_STEP = 1 / 30; let capAcc = 0, lastRender = performance.now(), lastRendered = performance.now();
-  let last = performance.now(), fAcc = 0, fN = 0, fpsShown = 60, lowWin = 0, time = 0, started = false;
+  let last = performance.now(), fAcc = 0, fN = 0, fpsShown = 60, lowWin = 0, goodWin = 0, time = 0, started = false;
   const sc = { x: 0, y: 0, vis: false };
   function frame(now) {
     requestAnimationFrame(frame);
@@ -113,7 +115,15 @@ async function boot() {
 
     if (fAcc >= 1) {
       fpsShown = fN / fAcc; fAcc = 0; fN = 0;
-      if (!CAP30 && fpsShown < 48 && now > 4000) { lowWin++; if (lowWin >= 2 && gfx.dpr > CFG.world.minDpr) { gfx.dpr = Math.max(CFG.world.minDpr, gfx.dpr - 0.25); gfx.setSize(innerWidth, innerHeight); lowWin = 0; } } else lowWin = 0;
+      // v15: adaptive pixel ratio. With the 30 fps cap: drop one step (max -> 1.5 -> 1.25) when fps stays < 26 for ~1 s window;
+      // recover one step after ~6 s at >= 29 fps. Without the cap the old v13 rule applies.
+      if (CAP30 && now > 4000) {
+        const top = gfx.dprMax || 2, steps = [top, 1.5, CFG.world.minDpr].filter((v, i, a) => v <= top && a.indexOf(v) === i);
+        let si = steps.findIndex((v) => gfx.dpr >= v - 0.01); if (si < 0) si = steps.length - 1;
+        if (fpsShown < 26) { goodWin = 0; if (si < steps.length - 1) { gfx.dpr = steps[si + 1]; gfx.setSize(innerWidth, innerHeight); } }
+        else if (fpsShown >= 29 && si > 0) { if (++goodWin >= 6) { gfx.dpr = steps[si - 1]; gfx.setSize(innerWidth, innerHeight); goodWin = 0; } }
+        else goodWin = 0;
+      } else if (!CAP30 && fpsShown < 48 && now > 4000) { lowWin++; if (lowWin >= 2 && gfx.dpr > CFG.world.minDpr) { gfx.dpr = Math.max(CFG.world.minDpr, gfx.dpr - 0.25); gfx.setSize(innerWidth, innerHeight); lowWin = 0; } } else lowWin = 0;
       if (DBG.fps) ui.setFps(Math.round(fpsShown) + ' fps · ' + gfx.renderer.info.render.calls + ' dc · ' + gfx.dpr.toFixed(2) + 'x');
     }
     const dlg = ui.dialogueOpen;
@@ -155,6 +165,13 @@ async function boot() {
     if (!started) { started = true; const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 600); }
     gfx.renderer.render(gfx.scene, gfx.camera);
   }
+  // v15: precompile shaders for objects that are hidden at boot (targeting rings, telegraphs, swing arc, collapse debris,
+  // culled env bands). They first appear when enemies stand up / attack, and compiling then caused a visible hitch.
+  try {
+    const hid = []; gfx.scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } });
+    gfx.renderer.compile(gfx.scene, gfx.camera);
+    for (const o of hid) o.visible = false;
+  } catch (e) { console.warn('[precompile] skipped:', e); }
   await Promise.race([burdenP, new Promise((r) => setTimeout(r, 15000))]);   // first frame shows Burden when he loads in time; otherwise he pops in later
   requestAnimationFrame(frame);
   if (mp) mp.start();

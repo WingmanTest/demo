@@ -265,9 +265,11 @@ export class FoeManager {
     this.boss = this.list.find((f) => f.kind === 'boss');
   }
   update(dt, ctx) {
-    for (const f of this.list) f.update(dt, ctx);
+    const pl = ctx.player;
+    // v15: dormant foes far beyond the fog/draw range skip their per-frame update (they can't wake from there anyway)
+    for (const f of this.list) { if (f.state === 'dormant' && pl && Math.abs(f.z - pl.z) > 60) { if (f.actor.root.visible) f.actor.root.visible = false; continue; } if (!f.actor.root.visible && f.state !== 'dead') f.actor.root.visible = true; f.update(dt, ctx); }
     // soft separation so foes don't stack, and so the player can't walk through them
-    const L = this.list, pl = ctx.player;
+    const L = this.list;
     for (let i = 0; i < L.length; i++) {
       const a = L[i]; if (!a.targetable && a.state !== 'rising') continue;
       for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (!b.targetable && b.state !== 'rising') continue; if (a.authority && b.authority) push(a, b, 0.5, this.level); }
