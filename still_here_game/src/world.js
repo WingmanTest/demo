@@ -62,7 +62,7 @@ export function buildWorld(gfx, level, hide) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 4));
     g.setIndex(I); g.computeVertexNormals();
-    const tex = new THREE.TextureLoader().load('./assets/env/path_cobble.jpg?v=12'); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const tex = new THREE.TextureLoader().load('./assets/env/path_cobble.jpg?v=13'); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const m = new THREE.Mesh(g, gfx.lambert(0xffffff, { map: tex, vertexColors: true, transparent: true, depthWrite: false, flatShading: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     m.frustumCulled = false; m.renderOrder = 1; scene.add(m); W.path = m;
   }

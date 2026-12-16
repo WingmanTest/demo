@@ -15,3 +15,15 @@ Tried but not used: Kenney kits (kenney.nl refused scripted downloads: 403 / for
 | Asset | Author | Source | License | Use |
 | --- | --- | --- | --- | --- |
 | Cobblestone Floor 07 (diffuse 1k) | Poly Haven (Rob Tuytel / Poly Haven contributors) | https://polyhaven.com/a/cobblestone_floor_07 | CC0 1.0 | Prologue walkway; resized to 512px, desaturated and darkened (assets/env/path_cobble.jpg) |
+
+## v13 additions
+
+| Pack | Author | Source | License | Pieces used |
+| --- | --- | --- | --- | --- |
+| Stylized Nature MegaKit (free version) | Quaternius | https://quaternius.com | CC0 1.0 | dead trees, common tree, bushes, ferns, plants, grass tufts, rocks |
+| Fantasy Props MegaKit (free version) | Quaternius | https://quaternius.com | CC0 1.0 | barrels, crates, farm crates, buckets, workbench, anvil, axe, pickaxe, whetstone, chest, stool, bag, cauldron, rope, cart |
+| KayKit Medieval Hexagon Pack 1.0 | Kay Lousberg (KayKit) | https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0 | CC0 1.0 | well (homestead) |
+| User-generated Meshy models | the user (Meshy) | user upload | treated as the user's own assets | dog house, corpse piles, shrouded body |
+
+Quaternius pieces were decimated, and their colours were baked to vertex colours and darkened/desaturated to match the KayKit kit. Leaf cards use one small shared foliage atlas. Built by /workspace/env_art/tools/build_kit_v13.mjs; placements by tools/layout_v13.py.
+Not shipped in v13: Quaternius Universal Animation Library, and the batch2 Quaternius animals (cow, horse, stag, deer, wolf, dog-like), converted but left unused in /workspace/env_art/v13/animals_unused.
