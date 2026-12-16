@@ -4,7 +4,7 @@
 // - While he speaks the music is ducked to DUCK (40%) of its level through music.duck, then restored.
 // - Muted by ?music=0 or ?voice=0. If there is no running context or the file failed to decode, play() returns null and the
 //   caller falls back to timed auto-advance on the same cues.
-const FILES = ['./assets/audio/qg_intro.m4a?v=16', './assets/audio/qg_intro.mp3?v=16'];
+const FILES = ['./assets/audio/qg_intro.m4a?v=17', './assets/audio/qg_intro.mp3?v=17'];
 const VOICE_GAIN = 4.0, DUCK = 0.4;
 
 export function initVoice(music, qs) {

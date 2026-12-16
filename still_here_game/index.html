@@ -145,14 +145,122 @@ body.dlg #cluster,body.dlg #hint{opacity:.15;pointer-events:none}
 #err{display:none;position:fixed;left:16px;right:16px;top:30%;padding:16px;background:#2a1010;border:1px solid #7a2a2a;border-radius:12px;font-size:13px;z-index:70;user-select:text;-webkit-user-select:text}
 #sim-island{display:none}
 html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;height:36px;margin-left:-62px;border-radius:20px;background:#000;z-index:80;pointer-events:none}
+/* v17: user's approved intro video (assets/video/intro_v17.mp4), shown before gameplay.
+   object-fit: contain keeps the full width (the logo's lines reach both side edges); iPhones are taller than 9:16, so the
+   letterbox area above/below is black, matching the video's own black fade-in. */
+#intro{position:fixed;inset:0;z-index:55;background:#000;overflow:hidden;touch-action:none;opacity:1;transition:opacity .8s ease}
+#intro.out{opacity:0;pointer-events:none}
+#intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;pointer-events:none}
+#intro video::-webkit-media-controls,#intro video::-webkit-media-controls-start-playback-button{display:none!important;-webkit-appearance:none}
+#introtap{position:absolute;left:0;right:0;bottom:calc(var(--sab) + 64px);text-align:center;font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:rgba(232,223,200,.6);opacity:0;pointer-events:none;transition:opacity .6s;text-shadow:0 1px 4px #000}
+#introtap.on{opacity:1;animation:intropulse 2.2s ease-in-out infinite}
+@keyframes intropulse{0%,100%{opacity:.75}50%{opacity:.3}}
 </style>
 <script type="importmap">{"imports":{
-"three":"./vendor/three/three.module.min.js?v=16",
-"sh/config":"./src/config.js?v=16","sh/util":"./src/util.js?v=16","sh/events":"./src/events.js?v=16","sh/level":"./src/level.js?v=16",
-"sh/gfx":"./src/gfx.js?v=16","sh/camera":"./src/camera.js?v=16","sh/world":"./src/world.js?v=16","sh/actor":"./src/actor.js?v=16",
-"sh/combat":"./src/combat.js?v=16","sh/player":"./src/player.js?v=16","sh/enemies":"./src/enemies.js?v=16","sh/input":"./src/input.js?v=16",
-"sh/targeting":"./src/targeting.js?v=16","sh/ui":"./src/ui.js?v=16","sh/quest":"./src/quest.js?v=16","sh/deathflow":"./src/deathflow.js?v=16","sh/collapse":"./src/collapse.js?v=16","sh/debug":"./src/debug.js?v=16","sh/burden":"./src/burden.js?v=16","sh/burden_loader":"./src/burden_loader.js?v=16","sh/net":"./src/net.js?v=16","sh/mp":"./src/mp.js?v=16","sh/music":"./src/music.js?v=16","sh/voice":"./src/voice.js?v=16","sh/env":"./src/env.js?v=16","sh/remote":"./src/remote.js?v=16","three/addons/":"./vendor/three/addons/"}}</script>
+"three":"./vendor/three/three.module.min.js?v=17",
+"sh/config":"./src/config.js?v=17","sh/util":"./src/util.js?v=17","sh/events":"./src/events.js?v=17","sh/level":"./src/level.js?v=17",
+"sh/gfx":"./src/gfx.js?v=17","sh/camera":"./src/camera.js?v=17","sh/world":"./src/world.js?v=17","sh/actor":"./src/actor.js?v=17",
+"sh/combat":"./src/combat.js?v=17","sh/player":"./src/player.js?v=17","sh/enemies":"./src/enemies.js?v=17","sh/input":"./src/input.js?v=17",
+"sh/targeting":"./src/targeting.js?v=17","sh/ui":"./src/ui.js?v=17","sh/quest":"./src/quest.js?v=17","sh/deathflow":"./src/deathflow.js?v=17","sh/collapse":"./src/collapse.js?v=17","sh/debug":"./src/debug.js?v=17","sh/burden":"./src/burden.js?v=17","sh/burden_loader":"./src/burden_loader.js?v=17","sh/net":"./src/net.js?v=17","sh/mp":"./src/mp.js?v=17","sh/music":"./src/music.js?v=17","sh/voice":"./src/voice.js?v=17","sh/env":"./src/env.js?v=17","sh/remote":"./src/remote.js?v=17","three/addons/":"./vendor/three/addons/"}}</script>
 </head><body>
+<div id="intro">
+  <video id="introvid" playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback></video>
+  <div id="introtap">tap to begin</div>
+</div>
+<script>
+/* v17 intro controller (classic script: runs before the game modules load).
+   - Tries to play the video with sound right away. If the browser blocks autoplay with sound (iPhone Safari), the first
+     frame (black) stays with a subtle "tap to begin"; that tap starts the video with sound from the beginning.
+   - The video's own audio track is the music (never muted playback + separate audio), so picture and music stay in sync.
+   - ?music=0: the intro plays muted, otherwise the same.
+   - A tap continues into the game only once the title is fully up (video time >= 3.0 s) or the video has ended.
+     The tap that starts playback never continues. At the end the last frame (title showing) holds until a tap.
+   - While the intro is up, window.__introActive is true and the game music (src/music.js) stays on hold; taps during the
+     intro still unlock the Web Audio context. When the intro fades out, the video element is removed and the hold released. */
+(function () {
+  var root = document.getElementById('intro'), v = document.getElementById('introvid'), tap = document.getElementById('introtap');
+  var qs = new URLSearchParams(location.search);
+  var silent = qs.get('music') === '0';
+  var TITLE_FULL = 3.0, FADE_MS = 800;
+  var I = window.__intro = { state: 'starting', neededTap: false, continuedAt: null, taps: 0, autoplay: null, error: null };
+  window.__introActive = true;
+  v.muted = silent; v.defaultMuted = silent; v.loop = false; v.playsInline = true;
+  v.src = './assets/video/intro_v17.mp4?v=17';
+
+  function showTap() { tap.classList.add('on'); }
+  function hideTap() { tap.classList.remove('on'); }
+  function waiting() {
+    if (I.state !== 'starting') return;
+    I.state = 'waiting'; I.autoplay = false;
+    try { v.pause(); } catch (e) {}
+    try { v.currentTime = 0; } catch (e) {}
+    showTap();
+  }
+  function playing() {
+    if (I.state !== 'starting') return;
+    I.state = 'playing'; if (I.autoplay === null) I.autoplay = true; hideTap();
+  }
+  function tryAuto() {
+    var p;
+    try { p = v.play(); } catch (e) { waiting(); return; }
+    if (p && p.then) p.then(playing, function (e) { I.error = String(e && e.name || e); waiting(); });
+    else setTimeout(function () { if (v.paused) waiting(); else playing(); }, 300);
+  }
+  function startFromTap() {
+    I.neededTap = true; hideTap();
+    try { v.currentTime = 0; } catch (e) {}
+    v.muted = silent;
+    var p;
+    try { p = v.play(); } catch (e) { I.state = 'waiting'; showTap(); return; }
+    I.state = 'playing';
+    if (p && p.catch) p.catch(function (e) { I.error = String(e && e.name || e); if (v.paused) { I.state = 'waiting'; showTap(); } });
+  }
+  function titleUp() { return I.state === 'held' || (I.state === 'playing' && (v.ended || v.currentTime >= TITLE_FULL)); }
+  function leave() {
+    if (I.state === 'leaving' || I.state === 'done') return;
+    I.state = 'leaving'; I.continuedAt = +v.currentTime.toFixed(2);
+    hideTap();
+    var v0 = v.volume, t0 = performance.now();
+    (function fv(now) {
+      var k = Math.min(1, (now - t0) / FADE_MS);
+      try { v.volume = v0 * (1 - k); } catch (e) {}
+      if (k < 1 && I.state === 'leaving') requestAnimationFrame(fv);
+    })(t0);
+    root.classList.add('out');
+    setTimeout(function () {
+      try { v.pause(); } catch (e) {}
+      v.removeAttribute('src'); while (v.firstChild) v.removeChild(v.firstChild);
+      try { v.load(); } catch (e) {}
+      if (root.parentNode) root.parentNode.removeChild(root);
+      I.state = 'done'; window.__introActive = false;
+      if (window.__introReleaseMusic) window.__introReleaseMusic();
+    }, FADE_MS + 50);
+  }
+  function onTap(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    I.taps++;
+    if (I.state === 'waiting') { startFromTap(); return; }
+    if (titleUp()) leave();
+  }
+  root.addEventListener('pointerdown', onTap);
+  addEventListener('keydown', function (e) {
+    if (I.state === 'done' || I.state === 'leaving') return;
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    I.taps++;
+    if (I.state === 'waiting') { startFromTap(); return; }
+    if (titleUp()) leave();
+  });
+  v.addEventListener('playing', function () { playing(); });
+  v.addEventListener('ended', function () { if (I.state === 'playing' || I.state === 'starting') { I.state = 'held'; try { v.pause(); } catch (e) {} } });
+  function loadFailed() { return !!(v.error || (v.querySelector('source') && false)); }
+  v.addEventListener('error', function () {
+    I.error = 'video error';
+    setTimeout(function () { if (v.error && (I.state === 'waiting' || I.state === 'starting')) leave(); }, 1500);
+  });
+  I.debug = function () { return { state: I.state, t: +v.currentTime.toFixed(2), paused: v.paused, muted: v.muted, ended: v.ended, neededTap: I.neededTap, autoplay: I.autoplay, taps: I.taps, continuedAt: I.continuedAt, error: I.error }; };
+  tryAuto();
+})();
+</script>
 <div id="stage"></div>
 <div id="zoneS" class="zone"></div>
 <div id="wui"></div>
@@ -179,5 +287,5 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
 <div id="load"><div>Loading</div><div class="b"><i></i></div></div>
 <div id="err"></div>
 <div id="sim-island"></div>
-<script type="module" src="./src/main.js?v=16"></script>
+<script type="module" src="./src/main.js?v=17"></script>
 </body></html>

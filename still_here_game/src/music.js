@@ -7,11 +7,12 @@
 // - visibilitychange: suspend the context when hidden, resume when visible.
 // - ?music=0 disables it entirely (nothing is downloaded).
 const VOL = 0.4, XFADE = 3.5, FADE_IN = 3;
-const FILES = ['./assets/audio/gothic_lullaby.m4a?v=16', './assets/audio/gothic_lullaby.mp3?v=16'];
+const FILES = ['./assets/audio/gothic_lullaby.m4a?v=17', './assets/audio/gothic_lullaby.mp3?v=17'];
 
 export function initMusic(qs) {
   const M = { enabled: qs.get('music') !== '0', state: 'off', ctx: null, buffer: null, file: null, unlocked: false, started: false, loops: 0, error: null };
   if (!M.enabled) { M.state = 'muted'; return M; }
+  M.hold = !!window.__introActive; // v17: intro video is up, don't start the game music yet (unlock on taps still works)
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) { M.state = 'unsupported'; return M; }
   let ctx, master, loading = null, nextTime = 0, timer = 0, first = true, hidden = false;
@@ -65,6 +66,7 @@ export function initMusic(qs) {
   }
 
   function maybeStart() {
+    if (M.hold) return; // v17: held while the intro video is showing; released when it fades into the game
     if (!M.unlocked || !M.buffer || ctx.state !== 'running') return;
     if (!M.started) {
       M.started = true;
@@ -109,6 +111,7 @@ export function initMusic(qs) {
   });
 
   try { setup(); } catch (e) { M.state = 'unsupported'; M.error = String(e); return M; }
+  window.__introReleaseMusic = () => { M.hold = false; maybeStart(); }; // v17: called by the intro when it leaves
   M.state = 'waiting';
   for (const e of EV) window.addEventListener(e, onGesture, { capture: true, passive: true });
   load(); // preload so the track is decoded by the time the player taps
