@@ -94,15 +94,26 @@ async function boot() {
   }
 
   // ---- frame loop ----
+  const CAP30 = DBG.qs.get('fps30') !== '0', CAP_STEP = 1 / 30; let capAcc = 0, lastRender = performance.now(), lastRendered = performance.now();
   let last = performance.now(), fAcc = 0, fN = 0, fpsShown = 60, lowWin = 0, time = 0, started = false;
   const sc = { x: 0, y: 0, vis: false };
   function frame(now) {
     requestAnimationFrame(frame);
-    let dt = Math.min(0.05, (now - last) / 1000); last = now; if (dt <= 0) return;
-    fAcc += dt; fN++;
+    // v14: 30 fps cap (same accumulator approach as Quiet Hours' cinematic cap). ?fps30=0 disables it.
+    if (CAP30) {
+      capAcc += (now - last) / 1000; last = now;
+      if (capAcc + 0.0015 < CAP_STEP) return;            // skip this refresh; time carries over
+      capAcc -= CAP_STEP; if (capAcc > CAP_STEP * 2 || capAcc < 0) capAcc = 0;
+      let dtAll = Math.min(0.1, (now - lastRender) / 1000); lastRender = now; if (dtAll <= 0) return;
+      var dt = Math.min(0.05, dtAll);
+    } else {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now; if (dt <= 0) return;
+    }
+    fAcc += (now - lastRendered) / 1000; lastRendered = now; fN++;
+
     if (fAcc >= 1) {
       fpsShown = fN / fAcc; fAcc = 0; fN = 0;
-      if (fpsShown < 48 && now > 4000) { lowWin++; if (lowWin >= 2 && gfx.dpr > CFG.world.minDpr) { gfx.dpr = Math.max(CFG.world.minDpr, gfx.dpr - 0.25); gfx.setSize(innerWidth, innerHeight); lowWin = 0; } } else lowWin = 0;
+      if (!CAP30 && fpsShown < 48 && now > 4000) { lowWin++; if (lowWin >= 2 && gfx.dpr > CFG.world.minDpr) { gfx.dpr = Math.max(CFG.world.minDpr, gfx.dpr - 0.25); gfx.setSize(innerWidth, innerHeight); lowWin = 0; } } else lowWin = 0;
       if (DBG.fps) ui.setFps(Math.round(fpsShown) + ' fps · ' + gfx.renderer.info.render.calls + ' dc · ' + gfx.dpr.toFixed(2) + 'x');
     }
     const dlg = ui.dialogueOpen;
