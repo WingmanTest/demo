@@ -14,12 +14,12 @@ export async function loadEnv(gfx, level, V, qs) {
     node.traverse((m) => {
       if (!m.isMesh) return;
       const g = m.geometry, mat = m.material, key = mat.name || mat.uuid;
-      if (!mats.has(key)) { const map = mat.map || null; if (map) { map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 2; } mats.set(key, gfx.lambertFade(0xffffff, { map, vertexColors: true })); }
+      if (!mats.has(key)) { const map = mat.map || null; if (map) { map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 2; } const fm = gfx.lambertFade(0xffffff, { map, vertexColors: true }); if (mat.alphaTest > 0) { fm.alphaTest = mat.alphaTest; fm.side = THREE.DoubleSide; } mats.set(key, fm); }
       // read through the attribute accessors (the loader may hand back interleaved/strided data)
-      const pa = g.attributes.position, ua = g.attributes.uv, n = pa.count, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2);
-      for (let i = 0; i < n; i++) { pos[i * 3] = pa.getX(i); pos[i * 3 + 1] = pa.getY(i); pos[i * 3 + 2] = pa.getZ(i); if (ua) { uv[i * 2] = ua.getX(i); uv[i * 2 + 1] = ua.getY(i); } }
+      const pa = g.attributes.position, ua = g.attributes.uv, ca = g.attributes.color, n = pa.count, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), vc = ca ? new Float32Array(n * 3) : null;
+      for (let i = 0; i < n; i++) { pos[i * 3] = pa.getX(i); pos[i * 3 + 1] = pa.getY(i); pos[i * 3 + 2] = pa.getZ(i); if (ua) { uv[i * 2] = ua.getX(i); uv[i * 2 + 1] = ua.getY(i); } if (vc) { vc[i * 3] = ca.getX(i); vc[i * 3 + 1] = ca.getY(i); vc[i * 3 + 2] = ca.getZ(i); } }
       const idx = new Uint32Array(g.index ? g.index.count : n); if (g.index) for (let i = 0; i < idx.length; i++) idx[i] = g.index.getX(i); else for (let i = 0; i < n; i++) idx[i] = i;
-      parts.push({ pos, uv, idx, key });
+      parts.push({ pos, uv, idx, key, vc });
     });
     kit.set(node.name, parts);
   });
@@ -39,7 +39,7 @@ export async function loadEnv(gfx, level, V, qs) {
       for (let i = 0; i < n; i++) {
         const lx = part.pos[i * 3] * sc[0], ly = part.pos[i * 3 + 1] * sc[1], lz = part.pos[i * 3 + 2] * sc[2];
         acc.pos.push(p.x + lx * c + lz * s, y0 + ly, p.z - lx * s + lz * c);
-        acc.col.push(t * tc[0], t * tc[1], t * tc[2]);
+        if (part.vc) acc.col.push(t * tc[0] * part.vc[i * 3], t * tc[1] * part.vc[i * 3 + 1], t * tc[2] * part.vc[i * 3 + 2]); else acc.col.push(t * tc[0], t * tc[1], t * tc[2]);
         if (part.uv) acc.uv.push(part.uv[i * 2], part.uv[i * 2 + 1]); else acc.uv.push(0.5, 0.5);
       }
       if (part.idx) for (let i = 0; i < part.idx.length; i++) acc.idx.push(part.idx[i] + base); else for (let i = 0; i < n; i++) acc.idx.push(i + base);
