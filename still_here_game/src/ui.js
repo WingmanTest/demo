@@ -59,6 +59,70 @@ export class UI {
   }
   get dialogueOpen() { return $('dlg').classList.contains('on'); }
 
+  // ---- v16: voiced dialogue. Chunks appear on their cue times (driven by the voice clock, or a wall clock if muted/undecodable),
+  // no taps needed; a tap anywhere skips to the next chunk (and seeks the voice there, so text and voice stay in sync).
+  // Resolves when the player presses the final button, which appears only after the last chunk has been spoken.
+  // cues: [{ t, text }], t = seconds from the start of the voice. voice: initVoice() handle or null.
+  voicedDialogue(name, cues, finalLabel, voice) {
+    return new Promise(async (res) => {
+      const box = $('dlg'), btn = $('dbtn'), tx = $('dtx'); let i = -1, done = false, finished = false, h = null, wall0 = 0, wallOff = 0, lastSkip = 0;
+      $('dwho').textContent = name; tx.textContent = ''; btn.style.display = 'none'; btn.onclick = null;
+      document.body.classList.add('dlg'); box.classList.add('on', 'vo');
+      this.bubble(name, '');
+      if (voice) { voice.duckMusic(true); h = await voice.play(); }
+      this.voiceMode = h ? 'voice' : 'timed';
+      wall0 = performance.now();
+      const clock = () => h ? h.time() : wallOff + (performance.now() - wall0) / 1000;
+      const endT = h ? h.duration : cues.duration;
+      const show = (k) => { if (k === i) return; i = k; tx.textContent = cues[k].text; this.bubble(name, cues[k].text); };
+      const finish = () => {
+        if (finished) return; finished = true; clearInterval(timer);
+        if (h) h.stop(); if (voice) voice.duckMusic(false);
+        btn.textContent = finalLabel || 'Close'; btn.style.display = '';
+        btn.onclick = (e) => { e.stopPropagation(); cleanup(); res(); };
+      };
+      const cleanup = () => { done = true; clearInterval(timer); window.removeEventListener('pointerup', onTap, true); box.classList.remove('on', 'vo'); document.body.classList.remove('dlg'); btn.onclick = null; btn.style.display = ''; this.bubbleFade(); };
+      const tick = () => {
+        if (done || finished) return;
+        const t = clock(); let k = i;
+        for (let j = Math.max(0, i); j < cues.length; j++) if (t >= cues[j].t) k = j;
+        if (k >= 0) show(k);
+        if ((h && h.ended) || t >= endT - 0.02) { show(cues.length - 1); finish(); }
+      };
+      const onTap = (e) => {
+        if (done || finished || e.target === btn) return;
+        const now = performance.now(); if (now - lastSkip < 250) return; lastSkip = now;
+        if (i < cues.length - 1) { const n = i + 1; const t = cues[n].t; if (h) h.seek(t); else { wallOff = t; wall0 = performance.now(); } show(n); }
+        else { if (h) h.seek(h.duration); finish(); }
+      };
+      const timer = setInterval(tick, 50);
+      window.addEventListener('pointerup', onTap, true);
+      tick();
+    });
+  }
+
+  // ---- v16: WoW-style speech bubble (positioned above the NPC by quest.update) ----
+  bubble(name, text) {
+    let b = $('sbub');
+    if (!b) { b = document.createElement('div'); b.id = 'sbub'; b.innerHTML = '<div class="who"></div><div class="tx"></div>'; this.wui.appendChild(b); }
+    clearTimeout(this._bubT); b.querySelector('.who').textContent = name; b.querySelector('.tx').textContent = text;
+    b.classList.remove('fade'); b.classList.add('on'); b.classList.toggle('empty', !text);
+    this.bubbleOn = true;
+  }
+  bubbleFade(delayMs) {
+    const b = $('sbub'); if (!b) return;
+    clearTimeout(this._bubT);
+    this._bubT = setTimeout(() => { b.classList.add('fade'); this._bubT = setTimeout(() => { b.classList.remove('on', 'fade'); this.bubbleOn = false; }, 600); }, delayMs || 0);
+  }
+  placeBubble(x, y, vis) {
+    const b = $('sbub'); if (!b || !this.bubbleOn) return;
+    if (!vis) { b.style.visibility = 'hidden'; $('dlg').classList.add('mirror'); return; }
+    b.style.visibility = 'visible'; $('dlg').classList.remove('mirror');
+    const hw = b.offsetWidth / 2 + 6, cx = Math.max(hw, Math.min(innerWidth - hw, x));
+    b.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) translate(-50%,-100%)';
+    b.style.setProperty('--tail', (x - cx).toFixed(1) + 'px');
+  }
+
   // ---- fades / flashes ----
   async fade(alpha, sec, text) {
     const f = $('fade'); f.style.transition = 'opacity ' + sec + 's'; $('fadetxt').textContent = text || $('fadetxt').textContent;

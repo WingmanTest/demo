@@ -7,7 +7,7 @@
 // - visibilitychange: suspend the context when hidden, resume when visible.
 // - ?music=0 disables it entirely (nothing is downloaded).
 const VOL = 0.4, XFADE = 3.5, FADE_IN = 3;
-const FILES = ['./assets/audio/gothic_lullaby.m4a?v=15', './assets/audio/gothic_lullaby.mp3?v=15'];
+const FILES = ['./assets/audio/gothic_lullaby.m4a?v=16', './assets/audio/gothic_lullaby.mp3?v=16'];
 
 export function initMusic(qs) {
   const M = { enabled: qs.get('music') !== '0', state: 'off', ctx: null, buffer: null, file: null, unlocked: false, started: false, loops: 0, error: null };
@@ -96,7 +96,8 @@ export function initMusic(qs) {
 
   function setup() {
     ctx = M.ctx = new AC();
-    master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = 0;
+    const duck = ctx.createGain(); duck.gain.value = 1; master.connect(duck); duck.connect(ctx.destination); M.duck = duck; // v16: voice-over ducking
     M.master = master;
     ctx.onstatechange = () => { M.ctxState = ctx.state; if (ctx.state === 'running') maybeStart(); };
   }

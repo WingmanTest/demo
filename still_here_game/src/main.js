@@ -20,6 +20,7 @@ import { Collapse } from 'sh/collapse';
 import { loadBurdenModel } from 'sh/burden';
 import { Multiplayer } from 'sh/mp';
 import { initMusic } from 'sh/music';
+import { initVoice } from 'sh/voice';
 
 async function boot() {
   if (DBG.safe) document.documentElement.classList.add('sim');
@@ -52,7 +53,8 @@ async function boot() {
   const mp = (CFG.net.enabled && DBG.qs.get('mp') !== '0') ? new Multiplayer({ gfx, level, camera, ui, player, foes, tele, quest, death, ctx, qs: DBG.qs, getBurden: () => burdenModel }) : null;
   if (!mp) { const cs = document.getElementById('netstat'); if (cs) cs.style.display = 'none'; }
   const music = initMusic(DBG.qs); // v15: ambient walking track, starts on first tap
-  window.__game = { music, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
+  const voice = initVoice(music, DBG.qs); quest.voice = voice; // v16: Homesteader intro voice (shares the music context)
+  window.__game = { music, voice, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
 
   // enemy bars
   const bars = new Map(); for (const f of foes.list) bars.set(f, ui.makeFoeBar(f.kind === 'boss'));

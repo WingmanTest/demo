@@ -4,6 +4,24 @@ import { CFG } from 'sh/config';
 import { bus } from 'sh/events';
 import { makeActor } from 'sh/actor';
 
+// v16: Homesteader intro cues. Times (s) are the measured start of each chunk's first word in assets/audio/qg_intro.m4a
+// (30.0 s), from ffmpeg silencedetect (-35..-45 dB) cross-checked with faster-whisper word timestamps, minus ~0.1 s so the
+// text appears just as he starts speaking.
+//   Please. 0.58 | Someone. 1.80 | Look at him, in the basket there. 3.36 | My dog. 5.82 | Something killed him. 7.48
+//   He is still breathing. 9.40 | Still twitching. 11.36 | He will not die, 13.40 and he will not wake. 15.12
+//   I cannot find what did it. 17.04 | The tracks lead down the trail, 19.95 to the old house. 23.36 | I cannot go. 25.60 | I am asking you. 27.56
+export const INTRO_CUES = [
+  { t: 0.45, text: 'Please. Someone.' },
+  { t: 3.25, text: 'Look at him, in the basket there.' },
+  { t: 5.72, text: 'My dog. Something killed him.' },
+  { t: 9.28, text: 'He is still breathing. Still twitching.' },
+  { t: 13.28, text: 'He will not die, and he will not wake.' },
+  { t: 16.92, text: 'I cannot find what did it.' },
+  { t: 19.85, text: 'The tracks lead down the trail, to the old house.' },
+  { t: 25.48, text: 'I cannot go. I am asking you.' }
+];
+INTRO_CUES.duration = 30.0;   // timed fallback (muted / undecodable voice) ends here, same as the recording
+
 export class Quest {
   constructor(gfx, level, player, foes, ui, camera) {
     this.gfx = gfx; this.level = level; this.player = player; this.foes = foes; this.ui = ui; this.camera = camera;
@@ -54,14 +72,13 @@ export class Quest {
     if (this.talking) return; this.talking = true; this.ui.hideHint();
     const name = 'Homesteader';
     if (!this.accepted) {
-      await this.ui.dialogue(name, [
-        'Please. Someone. Look at him, in the basket there.',
-        'My dog. Something killed him. He is still breathing. Still twitching. He will not die, and he will not wake.',
-        'I cannot find what did it. The tracks lead down the trail, to the old house. I cannot go. I am asking you.'
-      ], "I'll look into it");
+      // v16: his recorded intro (assets/audio/qg_intro.m4a), text chunks synced to the voice, auto-advancing
+      await this.ui.voicedDialogue(name, INTRO_CUES, "I'll look into it", this.voice);
       this.accepted = true; this.level.gate.open = true; this.ui.toast('Quest started: A "Killed" Dog');
     } else {
-      await this.ui.dialogue(name, ['Down the trail. The old house. Please.'], 'Close');
+      // revisit line: no recording, shown as a speech bubble that fades out by itself
+      this.ui.bubble(name, 'Down the trail. The old house. Please.');
+      await new Promise((r) => setTimeout(r, 4000)); this.ui.bubbleFade();
     }
     this.talking = false; this.refresh();
   }
@@ -106,6 +123,7 @@ export class Quest {
     this.satchelGlow.position.set(this.satchel.x, lvl.terrainY(this.satchel.x, this.satchel.z) + 0.9 + Math.sin(time * 3) * 0.08, this.satchel.z); this.satchelGlow.rotation.y = time * 2;
     const p = ui.sc;
     cam.worldToScreen(this.npc.x, this.npc.y + 2.0, this.npc.z, p); ui.place(this.lblNpc, p.x, p.y, p.vis);
+    if (ui.bubbleOn) { cam.worldToScreen(this.npc.x, this.npc.y + 2.75, this.npc.z, p); ui.placeBubble(p.x, p.y, p.vis); }   // v16 speech bubble above his name
     cam.worldToScreen(this.dog.x, lvl.terrainY(this.dog.x, this.dog.z) + 0.8, this.dog.z, p); ui.place(this.lblDog, p.x, p.y, p.vis);
 
     if (!pl.alive) return;
