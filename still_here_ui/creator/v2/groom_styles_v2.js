@@ -92,7 +92,7 @@ export function buildHair(G,race,id,mat){
    case 'shaved': capG=cap(G,{hl:HL.crop,pole:[170,70],th:0.0011,clumps:60,depth:0.2,envelope:0,edge:4}); break;
    case 'nightbraids': capG=cap(G,{hl:HL.longE,pole:[0,55],th:(y,e)=>0.009+0.004*sst(0,60,e),clumps:28,depth:0.5,part:true,jag:[26,3],seed:5});
      locksRing(G,B,capG.userData.capFn,both(maneLocks(100,180,11,-8,0.30,0.056,0.009,{flare:0.25,tip:0.75,back:0.6,seed:2,grav:0.45})));
-     locksRing(G,B,capG.userData.capFn,[{yaw:86,el:4,len:0.22,w:0.022,thick:0.016,braid:true,lobes:10,tie:0.86,lift:0.0,grav:0.5,stiff:3,slide:new V(0.15,-0.3,0.4).normalize()},{yaw:-86,el:4,len:0.22,w:0.022,thick:0.016,braid:true,lobes:10,tie:0.86,lift:0.0,grav:0.5,stiff:3,slide:new V(-0.15,-0.3,0.4).normalize()}]);
+     locksRing(G,B,capG.userData.capFn,[{yaw:72,el:-2,len:0.17,w:0.026,thick:0.012,braid:true,lobes:10,tie:0.86,lift:0.0,grav:0.55,stiff:2,slide:new V(0.3,-0.8,-0.3).normalize()},{yaw:-72,el:-2,len:0.17,w:0.026,thick:0.012,braid:true,lobes:10,tie:0.86,lift:0.0,grav:0.55,stiff:2,slide:new V(-0.3,-0.8,-0.3).normalize()}]);
      break;
    case 'loose': capG=cap(G,{hl:HL.longE,pole:[10,60],th:(y,e)=>0.011+0.005*sst(0,60,e),clumps:24,depth:0.55,jag:[20,5],seed:6});
      locksRing(G,B,capG.userData.capFn,both(maneLocks(98,180,13,-6,0.33,0.058,0.010,{flare:0.45,tip:0.7,back:0.6,seed:3,lenJit:0.22,twist:1.2,grav:0.45})));
