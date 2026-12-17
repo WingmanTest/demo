@@ -1,5 +1,5 @@
 // Still Here creator v2: face paint (our own brows, stubble, scar), eye colour, skin tone and Eryndor star-marks.
-import {THREE} from './burden_common_v2.js?v=3';
+import {THREE} from './burden_common_v2.js?v=4';
 const img=src=>new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=src; });
 
 // ---------- skin shader: tone (multiply or night-sky remap) + glowing hereditary marks ----------

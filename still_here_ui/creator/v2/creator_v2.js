@@ -1,8 +1,8 @@
-import {THREE,loadBurden} from './burden_common_v2.js?v=3';
+import {THREE,loadBurden} from './burden_common_v2.js?v=4';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {Groom} from './groom_core_v2.js?v=3';
-import {HAIR,BEARD,buildHair,buildBeard,buildEars,hairMaterial} from './groom_styles_v2.js?v=3';
-import {makeSkinUniforms,patchSkin,FacePaint,EyePaint,BROWS,EYES} from './looks_v2.js?v=3';
+import {Groom} from './groom_core_v2.js?v=4';
+import {HAIR,BEARD,buildHair,buildBeard,buildEars,hairMaterial} from './groom_styles_v2.js?v=4';
+import {makeSkinUniforms,patchSkin,FacePaint,EyePaint,BROWS,EYES} from './looks_v2.js?v=4';
 const qs=new URLSearchParams(location.search); const $=id=>document.getElementById(id);
 window.__errors=[]; addEventListener('error',e=>window.__errors.push(String(e.message||e)));
 addEventListener('unhandledrejection',e=>window.__errors.push('rej:'+(e.reason&&e.reason.message||e.reason)));
@@ -68,7 +68,7 @@ function frameCam(){
   const need=f=>f.fitH*h/(vpH*f.frac)/(2*Math.tan(camera.fov*Math.PI/360));
   const d=Math.exp(Math.log(need(A))*(1-e)+Math.log(need(B))*e); const ty=A.ty+(B.ty-A.ty)*e, pt=A.pitch+(B.pitch-A.pitch)*e;
   camera.position.set(0,ty+d*Math.sin(pt),d*Math.cos(pt)); camera.lookAt(0,ty,0); camera.setViewOffset(w,h,0,h/2-(top0+vpH/2),w,h); camera.updateProjectionMatrix();
-  const faceAmt=(S.to==='face'?e:0)+(S.from==='face'?1-e:0); faceFill.intensity=1.1*faceAmt; if(burden) burden.setPartVisible('Hammer',faceAmt<0.5);
+  const faceAmt=(S.to==='face'?e:0)+(S.from==='face'?1-e:0); faceFill.intensity=1.1*faceAmt; // hammer stays hidden in the creator
 }
 function goFrame(f){ if(S.to===f) return; S.from=S.k<1?S.to:S.to; S.from=S.to; S.to=f; S.k=0; $('zoom').classList.toggle('on',f==='face');
   if(f==='face'){ const TAU=Math.PI*2; let y=S.yaw%TAU; if(y>Math.PI)y-=TAU; if(y<-Math.PI)y+=TAU; S.yaw=y; S.yawTarget=0.22; } else if(f==='body') S.yawTarget=0.35; else S.yawTarget=0.5; }
@@ -134,7 +134,11 @@ function buildPanes(){ const r=ST.race;
   else tiles('t_beard',MARKS,'beard',()=>applySkin()); }
 document.querySelectorAll('.card').forEach(c=>c.addEventListener('click',()=>{ if(ST.race===c.dataset.race) return; ST.race=c.dataset.race; gen(true); setTimeout(()=>{ applyRace(); gen(false); validate(); },30); }));
 // naming step: Next opens a clean naming sheet; Back returns to the customize panel
-function setNaming(on){ document.body.classList.toggle('naming',on); $('naming').classList.toggle('show',on); if(!on) $('name').blur(); syncView(); }
+let preNameFrame=null;
+function setNaming(on){ document.body.classList.toggle('naming',on); $('naming').classList.toggle('show',on);
+  if(on){ preNameFrame=S.to; manualFrame=true; if(S.to!=='body') goFrame('body'); }
+  else { $('name').blur(); manualFrame=false; if(preNameFrame&&preNameFrame!==S.to) goFrame(preNameFrame); preNameFrame=null; }
+  syncView(); }
 $('next').addEventListener('click',()=>setNaming(true));
 $('back').addEventListener('click',()=>setNaming(false));
 function syncView(){ const el=document.body.classList.contains('naming')?$('naming'):$('panel'); const top=el.getBoundingClientRect().top; document.documentElement.style.setProperty('--pb',(innerHeight-top)+'px'); }
@@ -165,7 +169,7 @@ function tick(){ requestAnimationFrame(tick); const dt=Math.min(clock.getDelta()
   if(S.k<1){ S.k=Math.min(1,S.k+dt*2.6); }
   if(S.yawTarget!==null&&!drag){ S.yaw+=(S.yawTarget-S.yaw)*(1-Math.exp(-8*dt)); if(Math.abs(S.yawTarget-S.yaw)<0.002) S.yawTarget=null; }
   else if(!drag){ S.yaw+=S.vel*dt; S.vel*=Math.exp(-4*dt); }
-  if(burden){ burden.root.rotation.y=S.yaw; const cx=HEADC.x*centreAmt, cz=HEADC.z*centreAmt, cs=Math.cos(S.yaw), sn=Math.sin(S.yaw); burden.root.position.set(-(cx*cs+cz*sn),0,-(-cx*sn+cz*cs)); if(!window.__freeze) burden.mixer.update(dt); }
+  if(burden){ burden.root.rotation.y=S.yaw; const cx=HEADC.x*centreAmt, cz=HEADC.z*centreAmt, cs=Math.cos(S.yaw), sn=Math.sin(S.yaw); burden.root.position.set(-(cx*cs+cz*sn),0,-(-cx*sn+cz*cs));  }
   frameCam(); kick.position.set(Math.sin(performance.now()/1900)*0.15+0.9,0.2,1.4);
   renderer.render(scene,camera); frames++; if(frames===6&&burden) window.__ready=true; }
 async function boot(){

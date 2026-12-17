@@ -1,6 +1,6 @@
 // Still Here creator v2: our own hair, beard and ear presets, built from a few base shapes (cap shell, lock, braid, knot).
-import {THREE} from './burden_common_v2.js?v=3';
-import {Groom} from './groom_core_v2.js?v=3';
+import {THREE} from './burden_common_v2.js?v=4';
+import {Groom} from './groom_core_v2.js?v=4';
 const V=THREE.Vector3, D2R=Math.PI/180;
 const sst=(a,b,x)=>{ const t=Math.min(1,Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t); };
 const lt=(tab,x)=>{ if(x<=tab[0][0]) return tab[0][1]; for(let i=1;i<tab.length;i++){ if(x<=tab[i][0]){ const [a,va]=tab[i-1],[b,vb]=tab[i]; return va+(vb-va)*(x-a)/(b-a);} } return tab[tab.length-1][1]; };

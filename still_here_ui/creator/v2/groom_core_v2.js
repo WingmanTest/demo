@@ -1,7 +1,7 @@
 // Still Here creator v2: our own procedural groom (hair, beards, ears), modelled at runtime against Burden's head.
 // Shells are raycast onto the real head mesh, take the head's skin weights and morph deltas, so they cannot float off.
-// Long locks / braids are draped in the idle pose (gravity + collision against head, gear and hammer), then un-skinned.
-import {THREE,addOutline} from './burden_common_v2.js?v=3';
+// Long locks / braids are draped in the creator's A (bind) pose (gravity + collision against head, gear and hammer), then un-skinned.
+import {THREE,addOutline} from './burden_common_v2.js?v=4';
 const V=THREE.Vector3, D2R=Math.PI/180;
 const sst=(a,b,x)=>{ const t=Math.min(1,Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t); };
 function lerpTable(tab,x){ if(x<=tab[0][0]) return tab[0][1]; for(let i=1;i<tab.length;i++){ if(x<=tab[i][0]){ const [a,va]=tab[i-1],[b,vb]=tab[i]; return va+(vb-va)*(x-a)/(b-a);} } return tab[tab.length-1][1]; }
@@ -49,9 +49,9 @@ export class Groom{
     const md=this.morph.map(m=>{ const a=m.array,s=m.itemSize; let x=0,y=0,z=0; for(let k=0;k<3;k++){ x+=a[ids[k]*s]*w[k]; y+=a[ids[k]*s+1]*w[k]; z+=a[ids[k]*s+2]*w[k]; } return [x,y,z]; });
     return {n,si,sw,md}; }
 
-  // ---------- pose data (idle frame 0, yaw 0): needed to drape locks around gear/hammer ----------
+  // ---------- pose data (bind / A pose, yaw 0): needed to drape locks around gear/hammer ----------
   preparePose(){
-    const b=this.b, root=b.root; const yaw=root.rotation.y; root.rotation.y=0; b.idle.time=0; b.mixer.update(0); root.updateMatrixWorld(true);
+    const b=this.b, root=b.root; const yaw=root.rotation.y; root.rotation.y=0; b.skeleton.pose(); root.updateMatrixWorld(true); // creator A pose = bind pose
     const head=this.head, bones=head.skeleton.bones, inv=head.skeleton.boneInverses;
     const BM=i=>new THREE.Matrix4().multiplyMatrices(bones[i].matrixWorld,inv[i]);
     this.Mw=head.matrixWorld.clone(); this.bind=head.bindMatrix.clone(); this.bindInv=head.bindMatrixInverse.clone();

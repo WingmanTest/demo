@@ -1,4 +1,4 @@
-// Still Here creator v2: loads the animated in-game Burden (anim v8) and plays the approved Idle_ShoulderHammer loop.
+// Still Here creator v2: loads the animated in-game Burden (anim v8). Creator shows the rig's bind pose (a natural A pose), no animation, hammer hidden (user decision Dec 16).
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
@@ -27,8 +27,8 @@ export async function loadBurden(renderer,o={}){
   const hasCompressed=!!(ex.has('WEBGL_compressed_texture_astc')||ex.has('WEBGL_compressed_texture_etc')||ex.has('WEBGL_compressed_texture_s3tc'));
   const load=u=>new Promise((res,rej)=>loader.load(u,res,undefined,rej));
   let gltf=null,texMode='jpg';
-  if(hasCompressed&&o.tex!=='jpg'){ try{ gltf=await load(base+'burden_anim_v8_ktx2.glb?v=2'); texMode='ktx2'; }catch(e){ console.warn('ktx2 failed, using jpg',e); } }
-  if(!gltf){ gltf=await load(base+'burden_anim_v8_jpg.glb?v=2'); texMode='jpg'; }
+  if(hasCompressed&&o.tex!=='jpg'){ try{ gltf=await load(base+'burden_anim_v8_ktx2.glb?v=4'); texMode='ktx2'; }catch(e){ console.warn('ktx2 failed, using jpg',e); } }
+  if(!gltf){ gltf=await load(base+'burden_anim_v8_jpg.glb?v=4'); texMode='jpg'; }
   const root=gltf.scene; root.name='Burden';
   const meshes={},mats={},ol=[];
   const U={body:{value:widths.body},head:{value:widths.head},beard:{value:widths.beard}};
@@ -38,8 +38,11 @@ export async function loadBurden(renderer,o={}){
   for(const n in meshes){ if(n==='Eyes') continue; outl[n]=addOutline(meshes[n],n==='Head'?U.head:(n==='Beard'?U.beard:U.body)); }
   const mixer=new THREE.AnimationMixer(root);
   const clip=gltf.animations.find(a=>a.name==='Idle_ShoulderHammer')||gltf.animations.find(a=>/Idle/i.test(a.name));
-  const idle=mixer.clipAction(clip); idle.setLoop(THREE.LoopRepeat,Infinity); idle.play();
-  return { root,meshes,mats,mixer,idle,clipName:clip.name,clips:gltf.animations.map(a=>a.name),texMode,outlineU:U,outl,
+  const idle=mixer.clipAction(clip); idle.setLoop(THREE.LoopRepeat,Infinity); // not played: creator uses the bind pose
+  let skeleton=null; root.traverse(o=>{ if(o.isSkinnedMesh&&!skeleton) skeleton=o.skeleton; });
+  skeleton.pose(); root.updateMatrixWorld(true);
+  for(const n of ['Hammer']){ if(meshes[n]) meshes[n].visible=false; if(outl[n]) outl[n].visible=false; }
+  return { root,meshes,mats,mixer,idle,skeleton,clipName:clip.name,clips:gltf.animations.map(a=>a.name),texMode,outlineU:U,outl,
     setMorph(n,v){ for(const k in meshes){ const m=meshes[k]; if(m.morphTargetDictionary){ const i=m.morphTargetDictionary[n]; if(i!==undefined) m.morphTargetInfluences[i]=v; } } },
     setPartVisible(n,vis){ if(meshes[n]) meshes[n].visible=vis; if(outl[n]) outl[n].visible=vis; } };
 }
