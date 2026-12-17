@@ -1,8 +1,8 @@
-import {THREE,loadBurden} from './burden_common_v2.js?v=4';
+import {THREE,loadBurden} from './burden_common_v2.js?v=4b';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {Groom} from './groom_core_v2.js?v=4';
-import {HAIR,BEARD,buildHair,buildBeard,buildEars,hairMaterial} from './groom_styles_v2.js?v=4';
-import {makeSkinUniforms,patchSkin,FacePaint,EyePaint,BROWS,EYES} from './looks_v2.js?v=4';
+import {Groom} from './groom_core_v2.js?v=4b';
+import {HAIR,BEARD,buildHair,buildBeard,buildEars,hairMaterial} from './groom_styles_v2.js?v=4b';
+import {makeSkinUniforms,patchSkin,FacePaint,EyePaint,BROWS,EYES} from './looks_v2.js?v=4b';
 const qs=new URLSearchParams(location.search); const $=id=>document.getElementById(id);
 window.__errors=[]; addEventListener('error',e=>window.__errors.push(String(e.message||e)));
 addEventListener('unhandledrejection',e=>window.__errors.push('rej:'+(e.reason&&e.reason.message||e.reason)));
@@ -185,10 +185,10 @@ async function boot(){
   // QA presets: ?race=eryndor&tab=hair&hair=2&hcol=1&face=3&eyes=1&brows=2&beard=4&skin=1&name=Aldric&zoom=face
   if(qs.get('race')==='eryndor') ST.race='eryndor';
   for(const k of ['face','eyes','brows','bcol','hair','hcol','beard','skin']) if(qs.has(k)) cur()[k]=+qs.get(k);
-  if(qs.get('step')==='name') setNaming(true);
   applyRace(); if(qs.get('name')){ $('name').value=cleanName(qs.get('name')); } validate();
   if(qs.get('tab')) selectTab(qs.get('tab')); if(qs.get('zoom')){ goFrame(qs.get('zoom')); S.k=1; S.yaw=S.yawTarget??S.yaw; S.yawTarget=null; }
   if(qs.has('yaw')){ S.yaw=+qs.get('yaw'); S.yawTarget=null; }
+  if(qs.get('step')==='name') setNaming(true); // after tab/zoom so the naming step keeps the full-body view
   $('loadbar').style.width='100%'; $('load').style.opacity=0; setTimeout(()=>$('load').style.display='none',500);
   window.__burden=burden; window.__S=S; window.__ST=ST; window.__G=G;
   window.__set=(o)=>{ if(o.race&&o.race!==ST.race){ ST.race=o.race; applyRace(); } for(const k of ['face','eyes','brows','bcol','hair','hcol','beard','skin']) if(k in o) cur()[k]=o[k]; buildPanes(); applyAll(); if(o.tab) selectTab(o.tab); if(o.zoom){ goFrame(o.zoom); S.k=1; } if('yaw' in o){ S.yaw=o.yaw; S.yawTarget=null; } if('name' in o){ $('name').value=o.name; validate(); } return true; };

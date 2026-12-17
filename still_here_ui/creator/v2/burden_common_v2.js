@@ -27,8 +27,8 @@ export async function loadBurden(renderer,o={}){
   const hasCompressed=!!(ex.has('WEBGL_compressed_texture_astc')||ex.has('WEBGL_compressed_texture_etc')||ex.has('WEBGL_compressed_texture_s3tc'));
   const load=u=>new Promise((res,rej)=>loader.load(u,res,undefined,rej));
   let gltf=null,texMode='jpg';
-  if(hasCompressed&&o.tex!=='jpg'){ try{ gltf=await load(base+'burden_anim_v8_ktx2.glb?v=4'); texMode='ktx2'; }catch(e){ console.warn('ktx2 failed, using jpg',e); } }
-  if(!gltf){ gltf=await load(base+'burden_anim_v8_jpg.glb?v=4'); texMode='jpg'; }
+  if(hasCompressed&&o.tex!=='jpg'){ try{ gltf=await load(base+'burden_anim_v8_ktx2.glb?v=4b'); texMode='ktx2'; }catch(e){ console.warn('ktx2 failed, using jpg',e); } }
+  if(!gltf){ gltf=await load(base+'burden_anim_v8_jpg.glb?v=4b'); texMode='jpg'; }
   const root=gltf.scene; root.name='Burden';
   const meshes={},mats={},ol=[];
   const U={body:{value:widths.body},head:{value:widths.head},beard:{value:widths.beard}};
