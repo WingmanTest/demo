@@ -16,7 +16,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;color:var(--ink)}
 #stage{position:fixed;inset:0;background:radial-gradient(90% 52% at 50% 30%,#2b323d 0%,#171b22 50%,#08090c 100%)}
 #stage canvas{display:block;width:100%;height:100%;touch-action:none}
-#view{position:fixed;left:0;right:0;top:0;bottom:43%;touch-action:none;z-index:3}
+#view{position:fixed;left:0;right:0;top:0;bottom:var(--pb,300px);touch-action:none;z-index:3}
 #head{position:fixed;left:calc(var(--sal) + 16px);top:calc(var(--sat) + 10px);z-index:6;pointer-events:none}
 #head h1{margin:0;font-size:10.5px;letter-spacing:.3em;color:var(--dim);font-weight:500;text-transform:uppercase}
 #head b{display:block;font-size:19px;letter-spacing:.12em;color:var(--bone);font-weight:600;margin:3px 0 5px;text-transform:uppercase}
@@ -27,14 +27,14 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #zoom svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #zoom.on{border-color:var(--amber);color:#1a1409;background:linear-gradient(#e0b565,#a77d33);box-shadow:0 3px 8px #000,0 0 14px rgba(201,154,74,.45)}
 #drag{position:fixed;right:calc(var(--sar) + 16px);top:calc(var(--sat) + 64px);text-align:right;font-size:10px;letter-spacing:.24em;color:rgba(232,223,200,.4);text-transform:uppercase;pointer-events:none;z-index:4;transition:opacity .8s}
-#panel{position:fixed;left:0;right:0;bottom:0;height:43%;z-index:10;display:flex;flex-direction:column;
+#panel{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;flex-direction:column;
   background:linear-gradient(#1b1d22,#101114 40%,#0b0b0e);border-top:2px solid rgba(201,154,74,.55);border-radius:20px 20px 0 0;
   box-shadow:0 -10px 30px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.07);padding:0 calc(var(--sar) + 14px) calc(var(--sab) + 8px) calc(var(--sal) + 14px)}
 #panel:before{content:"";position:absolute;left:50%;top:-1px;width:64px;height:3px;margin-left:-32px;background:var(--amber);border-radius:2px;opacity:.7}
-#tabs{display:flex;gap:4px;padding:11px 0 8px;flex:none}
-.tab{flex:1;height:40px;appearance:none;-webkit-appearance:none;border:1px solid rgba(201,154,74,.25);border-radius:9px;background:#14151a;color:var(--dim);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;padding:0}
+#tabs{display:flex;gap:4px;padding:9px 0 6px;flex:none}
+.tab{flex:1;height:38px;appearance:none;-webkit-appearance:none;border:1px solid rgba(201,154,74,.25);border-radius:9px;background:#14151a;color:var(--dim);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;padding:0}
 .tab.on{color:var(--bone);border-color:var(--amber);background:linear-gradient(#34312a,#1c1a15);box-shadow:inset 0 0 8px rgba(201,154,74,.2)}
-#content{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:2px 0 6px}
+#content{flex:none;max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:2px 0 4px}
 .pane{display:none}.pane.on{display:block}
 .row{display:grid;grid-template-columns:70px 36px 1fr 40px;align-items:center;gap:4px;height:44px}
 .row label{font-size:11px;color:var(--bone);letter-spacing:.1em;text-transform:uppercase}
@@ -60,7 +60,26 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;heigh
 .slot.on{border-style:solid;border-color:var(--amber);color:var(--bone);background:linear-gradient(#34312a,#1c1a15)}
 .slot.ph{opacity:.6}
 .note{font-size:10px;color:var(--dim);margin-top:8px;letter-spacing:.04em;line-height:1.4}
-#foot{flex:none;padding-top:6px;display:flex;flex-direction:column;gap:7px;border-top:1px solid rgba(201,154,74,.18)}
+#foot{flex:none;padding-top:6px;display:flex;border-top:1px solid rgba(201,154,74,.18)}
+#next{flex:1;height:46px;border-radius:12px;border:2px solid #e0b565;background:linear-gradient(#d8ab5a,#8f6a2a);color:#1a1409;font-size:14px;font-weight:700;letter-spacing:.3em;text-transform:uppercase;appearance:none;-webkit-appearance:none;box-shadow:0 3px 10px #000,inset 0 1px 0 rgba(255,255,255,.35)}
+#next:active{transform:scale(.98);filter:brightness(1.15)}
+/* brow colour row: compact */
+.browrow{margin-top:6px}
+.browrow .cap{margin:0 2px 3px}
+.browrow .sw{padding:0 2px}
+.browrow .sw button{width:32px;height:32px}
+/* naming step */
+#naming{position:fixed;left:0;right:0;bottom:0;z-index:12;display:none;flex-direction:column;gap:8px;
+  background:linear-gradient(#1b1d22,#101114 40%,#0b0b0e);border-top:2px solid rgba(201,154,74,.55);border-radius:20px 20px 0 0;
+  box-shadow:0 -10px 30px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.07);padding:14px calc(var(--sar) + 14px) calc(var(--sab) + 10px) calc(var(--sal) + 14px)}
+#naming.show{display:flex}
+#naming:before{content:"";position:absolute;left:50%;top:-1px;width:64px;height:3px;margin-left:-32px;background:var(--amber);border-radius:2px;opacity:.7}
+#naming .top{display:flex;align-items:center;gap:10px}
+#naming h2{margin:0;flex:1;font-size:11px;letter-spacing:.26em;color:var(--dim);font-weight:500;text-transform:uppercase}
+#back{height:34px;padding:0 12px;border-radius:9px;border:1px solid rgba(201,154,74,.4);background:#14151a;color:var(--bone);font-size:11px;letter-spacing:.12em;text-transform:uppercase;appearance:none;-webkit-appearance:none}
+#nstep{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 64px);z-index:6;display:none;font-size:10px;letter-spacing:.24em;color:rgba(232,223,200,.55);text-transform:uppercase;pointer-events:none}
+body.naming #panel{display:none}
+body.naming #nstep{display:block}
 #name{height:44px;border-radius:10px;border:1px solid rgba(201,154,74,.45);background:#0c0d10;color:var(--bone);font-size:16px;letter-spacing:.08em;padding:0 14px;width:100%;-webkit-user-select:text;user-select:text;outline:none;appearance:none;-webkit-appearance:none}
 #name::placeholder{color:#6d675e;letter-spacing:.12em;font-size:13px;text-transform:uppercase}
 #name.bad{border-color:#b8453a;animation:sh .35s}
@@ -91,10 +110,10 @@ html.sim #sim-bar{display:block;position:fixed;left:50%;bottom:8px;width:134px;h
 .tile.on:after{content:"✓";position:absolute;right:8px;top:4px;color:var(--amber);font-size:13px}
 .tile.on i{display:none}
 .tile.busy{opacity:.6}
-.cards .card{height:70px}
+.cards .card{height:58px}
 .sw{gap:6px;padding:4px 2px 0}
 .sw button{width:34px;height:34px}
-.cap{margin:8px 0 3px;display:flex;justify-content:space-between}.cap span{color:var(--amber)}
+.cap{margin:5px 0 2px;display:flex;justify-content:space-between}.cap span{color:var(--amber)}
 #namerow{display:flex;gap:7px}
 #dice{flex:none;width:44px;height:44px;border-radius:10px;border:1px solid rgba(201,154,74,.45);background:#14151a;color:var(--amber);font-size:20px;appearance:none;-webkit-appearance:none;padding:0}
 #hint{font-size:9.5px;letter-spacing:.06em;color:var(--dim);margin:-2px 2px 0;min-height:12px}
@@ -130,16 +149,21 @@ html.sim #sim-bar{display:block;position:fixed;left:50%;bottom:8px;width:134px;h
     </div>
     <div class="pane" id="p_face"><div class="tiles" id="t_face"></div></div>
     <div class="pane" id="p_eyes"><div class="tiles" id="t_eyes"></div></div>
-    <div class="pane" id="p_brows"><div class="tiles" id="t_brows"></div></div>
+    <div class="pane" id="p_brows"><div class="tiles" id="t_brows"></div><div class="browrow"><div class="cap">Brow colour <span id="bcname"></span></div><div class="sw" id="sw_brow"></div></div></div>
     <div class="pane" id="p_hair"><div class="tiles" id="t_hair"></div><div class="cap">Hair colour <span id="hcname"></span></div><div class="sw" id="sw_hair"></div></div>
     <div class="pane" id="p_beard"><div class="tiles" id="t_beard"></div><div class="note" id="beardnote"></div></div>
   </div>
-  <div id="foot"><div id="namerow"><input id="name" type="text" maxlength="16" placeholder="Name your character" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done"><button id="dice" aria-label="Random name">⚄</button></div><div id="hint">3–16 letters · one ' or - allowed</div><button id="confirm">Confirm</button></div>
+  <div id="foot"><button id="next">Next ›</button></div>
+</div>
+<div id="nstep">Final step · Name</div>
+<div id="naming">
+  <div class="top"><button id="back">‹ Back</button><h2>Name your character</h2></div>
+  <div id="namerow"><input id="name" type="text" maxlength="16" placeholder="Name your character" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done"><button id="dice" aria-label="Random name">⚄</button></div><div id="hint">3–16 letters · one ' or - allowed</div><button id="confirm">Confirm</button>
 </div>
 <div id="sum"><div class="box"><h2>Ready to wake</h2><div class="nm" id="s_nm"></div><div class="rc" id="s_rc"></div><dl id="s_dl"></dl><div class="note">Mockup only: nothing is saved and the game is unchanged.</div><div class="btns"><button class="back" id="s_back">Back</button><button class="go" id="s_go">Begin</button></div></div></div>
 <div id="toast"></div>
 <div id="load"><div>Loading</div><div class="b"><i id="loadbar"></i></div></div>
 <div id="err"></div>
 <div id="sim-island"></div><div id="sim-bar"></div>
-<script type="module" src="./creator_v2.js?v=2"></script>
+<script type="module" src="./creator_v2.js?v=3"></script>
 </body></html>

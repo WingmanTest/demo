@@ -1,7 +1,7 @@
 // Still Here creator v2: our own procedural groom (hair, beards, ears), modelled at runtime against Burden's head.
 // Shells are raycast onto the real head mesh, take the head's skin weights and morph deltas, so they cannot float off.
 // Long locks / braids are draped in the idle pose (gravity + collision against head, gear and hammer), then un-skinned.
-import {THREE,addOutline} from './burden_common_v2.js';
+import {THREE,addOutline} from './burden_common_v2.js?v=3';
 const V=THREE.Vector3, D2R=Math.PI/180;
 const sst=(a,b,x)=>{ const t=Math.min(1,Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t); };
 function lerpTable(tab,x){ if(x<=tab[0][0]) return tab[0][1]; for(let i=1;i<tab.length;i++){ if(x<=tab[i][0]){ const [a,va]=tab[i-1],[b,vb]=tab[i]; return va+(vb-va)*(x-a)/(b-a);} } return tab[tab.length-1][1]; }

@@ -1,8 +1,8 @@
-import {THREE,loadBurden} from './burden_common_v2.js';
+import {THREE,loadBurden} from './burden_common_v2.js?v=3';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {Groom} from './groom_core_v2.js';
-import {HAIR,BEARD,buildHair,buildBeard,buildEars,hairMaterial} from './groom_styles_v2.js';
-import {makeSkinUniforms,patchSkin,FacePaint,EyePaint,BROWS,EYES} from './looks_v2.js';
+import {Groom} from './groom_core_v2.js?v=3';
+import {HAIR,BEARD,buildHair,buildBeard,buildEars,hairMaterial} from './groom_styles_v2.js?v=3';
+import {makeSkinUniforms,patchSkin,FacePaint,EyePaint,BROWS,EYES} from './looks_v2.js?v=3';
 const qs=new URLSearchParams(location.search); const $=id=>document.getElementById(id);
 window.__errors=[]; addEventListener('error',e=>window.__errors.push(String(e.message||e)));
 addEventListener('unhandledrejection',e=>window.__errors.push('rej:'+(e.reason&&e.reason.message||e.reason)));
@@ -30,7 +30,9 @@ const MARKS=[
  {id:'faint',name:'Faint',sub:'Patchy, subtle',u:{amt:0.55,mk1:[15,0.018,0.8,0.55],mk2:[0.1,0.08,0.55,9.1],mk3:[0,0,0,0.6]}}];
 const NAMES={human:['Aldric','Bram','Corwin','Edda','Garrick','Halden','Merek','Osric','Rowan','Tamsin','Wulfric','Brannoc','Isolde','Cade'],
  eryndor:['Vaelith','Sorrin','Ithrae','Kaelen','Nysera','Thalion','Eryss',"Vey'ra",'Ashrel','Lunath','Saelin','Oriven','Mirae','Tavren']};
-const ST={race:'human',human:{face:0,eyes:1,brows:0,hair:0,hcol:1,beard:2,skin:2},eryndor:{face:0,eyes:0,brows:0,hair:0,hcol:0,beard:0,skin:0}};
+// BROWCOL: 6 brow colours per race, same palette as that race's hair colours so "match hair" lines up exactly. bcol:null = follow hair colour until a brow swatch is picked.
+const BROWCOL={human:HAIRCOL.human,eryndor:HAIRCOL.eryndor};
+const ST={race:'human',human:{face:0,eyes:1,brows:0,bcol:null,hair:0,hcol:1,beard:2,skin:2},eryndor:{face:0,eyes:0,brows:0,bcol:null,hair:0,hcol:0,beard:0,skin:0}};
 const cur=()=>ST[ST.race];
 
 // ---------------- renderer / scene (same studio rig as v1) ----------------
@@ -61,7 +63,7 @@ const HEADC=new THREE.Vector3(0,1.7,0.1); let centreAmt=0;
 const S={yaw:0.35,vel:0,from:'body',to:'body',k:1,yawTarget:null};
 let burden=null;
 function frameCam(){
-  const w=innerWidth,h=innerHeight,vpB=$('panel').getBoundingClientRect().top; const top0=(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat'))||0)+Math.round(h*0.105); const vpH=vpB-top0;
+  const w=innerWidth,h=innerHeight,vpB=(document.body.classList.contains('naming')?$('naming'):$('panel')).getBoundingClientRect().top; const top0=(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat'))||0)+Math.round(h*0.105); const vpH=vpB-top0;
   const e=S.k*S.k*(3-2*S.k), A=FR[S.from], B=FR[S.to]; centreAmt=A.c+(B.c-A.c)*e;
   const need=f=>f.fitH*h/(vpH*f.frac)/(2*Math.tan(camera.fov*Math.PI/360));
   const d=Math.exp(Math.log(need(A))*(1-e)+Math.log(need(B))*e); const ty=A.ty+(B.ty-A.ty)*e, pt=A.pitch+(B.pitch-A.pitch)*e;
@@ -88,7 +90,8 @@ function selectTab(t){ curTab=t; document.querySelectorAll('.tab').forEach(b=>b.
 let G=null, face=null, eyes=null, skinU=null, hairMat=null, ears=null; const hairCache={}, beardCache={}; let curHair=null, curBeard=null;
 function applyMorphs(){ const r=ST.race, f=FACES[r][cur().face]; for(const n of ['face_brow_heavy','face_jaw_wide','face_gaunt']) burden.setMorph(n,f.m[n]||0); burden.setMorph('build_lean',r==='eryndor'?0.7:0); }
 function hairColor(){ return HAIRCOL[ST.race][cur().hcol][1]; }
-function paintFace(){ const r=ST.race, c=cur(); const f=FACES[r][c.face]; const bc=new THREE.Color(hairColor()); if(r==='human') bc.multiplyScalar(0.6);
+function browIdx(){ const c=cur(); return c.bcol===null?c.hcol:c.bcol; }
+function paintFace(){ const r=ST.race, c=cur(); const f=FACES[r][c.face]; const bc=new THREE.Color(BROWCOL[r][browIdx()][1]); if(r==='human') bc.multiplyScalar(0.6);
   const beardId=r==='human'?BEARD[c.beard].id:'clean'; const stub=r==='human'?({clean:0,stubble:0.95,burden:0.45,trim:0.45,goatee:0.15,braided:0.4})[beardId]:0;
   face.draw({brow:BROWS[r][c.brows].s,browColor:'#'+bc.getHexString(),stubble:stub,scar:!!f.scar}); }
 function applySkin(){ const r=ST.race, t=SKIN[r][cur().skin]; skinU.uDesat.value=r==='eryndor'?1:0; skinU.uTint.value.setRGB(t[1][0],t[1][1],t[1][2]); $('skinname').textContent=t[0];
@@ -117,16 +120,25 @@ function tiles(id,list,key,onPick,dot){ const el=$(id); el.innerHTML=''; list.fo
   b.addEventListener('click',()=>{ cur()[key]=i; el.querySelectorAll('.tile').forEach((x,j)=>x.classList.toggle('on',j===i)); onPick(i); }); el.appendChild(b); }); }
 function swatches(id,list,key,onPick){ const el=$(id); el.innerHTML=''; list.forEach((t,i)=>{ const b=document.createElement('button'); b.style.background=t[2]||t[1]; b.setAttribute('aria-label',t[0]); if(cur()[key]===i) b.classList.add('on');
   b.addEventListener('click',()=>{ cur()[key]=i; el.querySelectorAll('button').forEach((x,j)=>x.classList.toggle('on',j===i)); onPick(i); }); el.appendChild(b); }); }
+function buildBrowSw(){ const r=ST.race; $('sw_brow').querySelectorAll('button').forEach((x,j)=>x.classList.toggle('on',j===browIdx())); $('bcname').textContent=BROWCOL[r][browIdx()][0]+(cur().bcol===null?' · matches hair':''); }
 function buildPanes(){ const r=ST.race;
-  swatches('sw_skin',SKIN[r],'skin',()=>applySkin());
+  swatches('sw_skin',SKIN[r],'skin',()=>applySkin()); buildBrowSw();
   tiles('t_face',FACES[r],'face',()=>{ applyMorphs(); paintFace(); });
   tiles('t_eyes',EYES[r],'eyes',()=>applyEyes(),o=>o.c);
   tiles('t_brows',BROWS[r],'brows',()=>paintFace());
+  { const el=$('sw_brow'); el.innerHTML=''; BROWCOL[r].forEach((t,i)=>{ const b=document.createElement('button'); b.style.background=t[1]; b.setAttribute('aria-label','Brow '+t[0]); if(browIdx()===i) b.classList.add('on');
+      b.addEventListener('click',()=>{ cur().bcol=i; buildBrowSw(); paintFace(); }); el.appendChild(b); }); }
   tiles('t_hair',HAIR[r],'hair',()=>{ gen(true); setTimeout(()=>{ applyHair(); gen(false); },30); });
-  swatches('sw_hair',HAIRCOL[r],'hcol',()=>{ applyHair(); paintFace(); });
+  swatches('sw_hair',HAIRCOL[r],'hcol',()=>{ applyHair(); buildBrowSw(); paintFace(); });
   if(r==='human') tiles('t_beard',BEARD,'beard',()=>{ gen(true); setTimeout(()=>{ applyBeard(); paintFace(); gen(false); },30); });
   else tiles('t_beard',MARKS,'beard',()=>applySkin()); }
 document.querySelectorAll('.card').forEach(c=>c.addEventListener('click',()=>{ if(ST.race===c.dataset.race) return; ST.race=c.dataset.race; gen(true); setTimeout(()=>{ applyRace(); gen(false); validate(); },30); }));
+// naming step: Next opens a clean naming sheet; Back returns to the customize panel
+function setNaming(on){ document.body.classList.toggle('naming',on); $('naming').classList.toggle('show',on); if(!on) $('name').blur(); syncView(); }
+$('next').addEventListener('click',()=>setNaming(true));
+$('back').addEventListener('click',()=>setNaming(false));
+function syncView(){ const el=document.body.classList.contains('naming')?$('naming'):$('panel'); const top=el.getBoundingClientRect().top; document.documentElement.style.setProperty('--pb',(innerHeight-top)+'px'); }
+new ResizeObserver(()=>syncView()).observe($('panel')); new ResizeObserver(()=>syncView()).observe($('naming'));
 // naming
 const NAME_RE=/^[A-Za-z]+(['-][A-Za-z]+)?$/;
 function cleanName(v){ v=v.replace(/[^A-Za-z'\- ]/g,'').replace(/\s+/g,''); v=v.replace(/(['-]).*?(['-])/,(m)=>m.slice(0,-1)); return v.charAt(0).toUpperCase()+v.slice(1).toLowerCase().replace(/(['-])([a-z])/,(m,a,b)=>a+b.toUpperCase()); }
@@ -142,7 +154,7 @@ $('dice').addEventListener('click',()=>{ const L=NAMES[ST.race]; let n; do{ n=L[
 let tt=null; function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),2200); }
 $('confirm').addEventListener('click',()=>{ if(!validate()){ const el=$('name'); el.classList.remove('bad'); void el.offsetWidth; el.classList.add('bad'); toast($('name').value?'That name breaks the naming rules':'Name your character first'); return; }
   $('name').blur(); const r=ST.race,c=cur(); $('s_nm').textContent=$('name').value; $('s_rc').textContent=(r==='human'?'Human':'Eryndor')+' · Burden';
-  const rows=[['Skin',SKIN[r][c.skin][0]],['Face',FACES[r][c.face].name],['Eyes',EYES[r][c.eyes].name],['Brows',BROWS[r][c.brows].name],['Hair',HAIR[r][c.hair].name+', '+HAIRCOL[r][c.hcol][0]],[r==='human'?'Beard':'Marks',(r==='human'?BEARD:MARKS)[c.beard].name]];
+  const rows=[['Skin',SKIN[r][c.skin][0]],['Face',FACES[r][c.face].name],['Eyes',EYES[r][c.eyes].name],['Brows',BROWS[r][c.brows].name+', '+BROWCOL[r][browIdx()][0]],['Hair',HAIR[r][c.hair].name+', '+HAIRCOL[r][c.hcol][0]],[r==='human'?'Beard':'Marks',(r==='human'?BEARD:MARKS)[c.beard].name]];
   $('s_dl').innerHTML=rows.map(x=>'<dt>'+x[0]+'</dt><dd>'+x[1]+'</dd>').join(''); $('sum').classList.add('show'); });
 $('s_back').addEventListener('click',()=>$('sum').classList.remove('show'));
 $('s_go').addEventListener('click',()=>{ $('sum').classList.remove('show'); toast('Mockup: '+$('name').value+' would wake in the prologue here'); });
@@ -168,13 +180,14 @@ async function boot(){
   const earMat=new THREE.MeshStandardMaterial({color:new THREE.Color('#9c6e52'),roughness:0.7}); patchSkin(earMat,skinU); ears=buildEars(G,earMat); ears.meshes.forEach(m=>m.visible=false);
   // QA presets: ?race=eryndor&tab=hair&hair=2&hcol=1&face=3&eyes=1&brows=2&beard=4&skin=1&name=Aldric&zoom=face
   if(qs.get('race')==='eryndor') ST.race='eryndor';
-  for(const k of ['face','eyes','brows','hair','hcol','beard','skin']) if(qs.has(k)) cur()[k]=+qs.get(k);
+  for(const k of ['face','eyes','brows','bcol','hair','hcol','beard','skin']) if(qs.has(k)) cur()[k]=+qs.get(k);
+  if(qs.get('step')==='name') setNaming(true);
   applyRace(); if(qs.get('name')){ $('name').value=cleanName(qs.get('name')); } validate();
   if(qs.get('tab')) selectTab(qs.get('tab')); if(qs.get('zoom')){ goFrame(qs.get('zoom')); S.k=1; S.yaw=S.yawTarget??S.yaw; S.yawTarget=null; }
   if(qs.has('yaw')){ S.yaw=+qs.get('yaw'); S.yawTarget=null; }
   $('loadbar').style.width='100%'; $('load').style.opacity=0; setTimeout(()=>$('load').style.display='none',500);
   window.__burden=burden; window.__S=S; window.__ST=ST; window.__G=G;
-  window.__set=(o)=>{ if(o.race&&o.race!==ST.race){ ST.race=o.race; applyRace(); } for(const k of ['face','eyes','brows','hair','hcol','beard','skin']) if(k in o) cur()[k]=o[k]; buildPanes(); applyAll(); if(o.tab) selectTab(o.tab); if(o.zoom){ goFrame(o.zoom); S.k=1; } if('yaw' in o){ S.yaw=o.yaw; S.yawTarget=null; } if('name' in o){ $('name').value=o.name; validate(); } return true; };
+  window.__set=(o)=>{ if(o.race&&o.race!==ST.race){ ST.race=o.race; applyRace(); } for(const k of ['face','eyes','brows','bcol','hair','hcol','beard','skin']) if(k in o) cur()[k]=o[k]; buildPanes(); applyAll(); if(o.tab) selectTab(o.tab); if(o.zoom){ goFrame(o.zoom); S.k=1; } if('yaw' in o){ S.yaw=o.yaw; S.yawTarget=null; } if('name' in o){ $('name').value=o.name; validate(); } return true; };
   window.__info=()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,texMode:burden.texMode,clip:burden.clipName,idleRunning:burden.idle.isRunning(),idleTime:burden.idle.time,dpr:DPR,errors:window.__errors});
   tick(); setTimeout(()=>{ $('drag').style.opacity=0; },6000);
 }
