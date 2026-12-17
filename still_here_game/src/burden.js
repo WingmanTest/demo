@@ -1,3 +1,4 @@
+import { directClips, armor, outline, mantle } from './character.js?v=18';
 // Burden (Sculptor's animated human male) as the player's visual. Loads the anim GLB, merges the 27 skinned part meshes into one
 // SkinnedMesh per material (6 draw calls), swaps in bend-aware Lambert materials, scales to the player height and drives the clips.
 // If anything fails the caller keeps the placeholder capsule.
@@ -12,14 +13,18 @@ export { ANIM_AUTHORED_SPEED, ANIM_HIT_TIME };
 export async function loadBurdenModel(gfx, o = {}) {
   const t0 = performance.now();
   const b = await loadBurdenAnim({ renderer: gfx.renderer, base: o.base || './assets/burden/', transcoderPath: './vendor/three/addons/libs/basis_v4/', forceJpg: !!o.forceJpg });
-  const root = b.root, animator = b.animator;
-  animator.play('Idle_ShoulderHammer', { fade: 0 }); animator.update(0); root.updateMatrixWorld(true);
+  const root = b.root, original = b.animator;
+  original.play("Idle_ShoulderHammer", {fade:0}); original.update(0); root.updateMatrixWorld(true);
 
   // ---- measure height (everything except the hammer) in the idle pose, scale to the game's player height ----
   const skinned = []; root.traverse((n) => { if (n.isSkinnedMesh) skinned.push(n); });
   const box = new THREE.Box3(), tmp = new THREE.Box3();
   for (const m of skinned) { if (m.name === 'Hammer') continue; m.skeleton.update(); tmp.makeEmpty().expandByObject(m, true); box.union(tmp); }
   const naturalH = box.max.y - box.min.y, scale = CFG.player.modelHeight / naturalH, footY = box.min.y;
+  original.mixer.stopAllAction();
+  directClips(b.animations);
+  const animator = makeAnimator(root, b.animations);
+  animator.play("Idle_ShoulderHammer", {fade:0}); animator.update(0);
 
   // ---- merge parts by material: 27 draw calls -> 6 ----
   let merged = 0, meshes = skinned.length;
@@ -30,7 +35,7 @@ export async function loadBurdenModel(gfx, o = {}) {
     const m = new THREE.MeshLambertMaterial({ map: src.map, normalMap: src.normalMap, aoMap: src.aoMap, side: src.side, color: new THREE.Color().setScalar(CFG.player.look.gain) });
     m.userData.base = CFG.player.look.lift; m.emissive.setScalar(m.userData.base);
     if (src.normalScale) m.normalScale.copy(src.normalScale);
-    m.name = src.name; gfx.bend(m, false); matFor.set(src, m); return m;
+    m.name = src.name; armor(gfx,m); matFor.set(src, m); return m;
   };
   const mats = [];
   if (sameXform) {
@@ -53,18 +58,20 @@ export async function loadBurdenModel(gfx, o = {}) {
     console.warn('[burden] part transforms differ, not merging');
     for (const m of skinned) { m.material = game(m.material); mats.push(m.material); }
   }
+  if (sameXform) outline(gfx,root);
   root.scale.setScalar(scale); root.position.y = -footY * scale;
   root.traverse((n) => { n.frustumCulled = false; });
   const wrap = new THREE.Group(); wrap.name = 'BurdenWrap'; wrap.add(root);
+  mantle(gfx,wrap);
   // another Burden for a remote player: cloned skeleton + skinned meshes (shared geometry and textures), own materials (flash/tint are per player) and own animator
   const makeInstance = () => {
     const w = cloneSkinned(wrap), inner2 = w.children[0], mats2 = [];
     w.traverse((n) => {
       n.frustumCulled = false;
-      if (!n.isSkinnedMesh) return;
+      if (!n.isSkinnedMesh || n.name === 'Burden_Ink') return;
       const m = n.material, nm = new THREE.MeshLambertMaterial({ map: m.map, normalMap: m.normalMap, aoMap: m.aoMap, side: m.side, color: m.color.clone() });
       nm.userData.base = m.userData.base || 0; nm.emissive.setScalar(nm.userData.base); if (m.normalScale) nm.normalScale.copy(m.normalScale);
-      nm.name = m.name; gfx.bend(nm, false); n.material = nm; mats2.push(nm);
+      nm.name = m.name; armor(gfx,nm); n.material = nm; mats2.push(nm);
     });
     const an = makeAnimator(inner2, b.animations); an.play('Idle_ShoulderHammer', { fade: 0 }); an.update(0);
     return { root: w, inner: inner2, animator: an, mats: mats2 };

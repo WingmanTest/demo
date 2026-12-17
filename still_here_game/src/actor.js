@@ -1,10 +1,20 @@
+import { resident } from './homestead.js?v=18';
 // Placeholder actor visuals: grey capsule + facing nose + blob shadow. Swap for real rigged models later (keep the same interface).
 import * as THREE from 'three';
 
 const capCache = new Map();
 function capsule(r, h) { const k = r + 'x' + h; if (!capCache.has(k)) capCache.set(k, new THREE.CapsuleGeometry(r, Math.max(0.01, h - 2 * r), 4, 10)); return capCache.get(k); }
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-let shadowGeo = null;
+let shadowGeo = null, shadowMap;
+function softFootprint() {
+  if (shadowMap) return shadowMap;
+  const c = document.createElement('canvas'); c.width=c.height=64;
+  const ctx=c.getContext('2d'), ramp=ctx.createRadialGradient(32,32,0,32,32,32);
+  ramp.addColorStop(0,'#000'); ramp.addColorStop(.46,'#000a'); ramp.addColorStop(1,'#0000');
+  ctx.fillStyle=ramp; ctx.fillRect(0,0,64,64);
+  shadowMap=new THREE.CanvasTexture(c);
+  return shadowMap;
+}
 
 export function makeActor(gfx, o) {
   const r = o.radius, h = o.height;
@@ -16,7 +26,7 @@ export function makeActor(gfx, o) {
   const nose = new THREE.Mesh(boxGeo, gfx.lambert(o.noseColor || 0x9a9a9a, { emissive: o.noseEmissive || 0x000000 }));
   nose.scale.set(r * 0.9, r * 0.45, r * 0.7); nose.position.set(0, h * 0.18, r * 0.95); nose.frustumCulled = false; roll.add(nose);
   if (!shadowGeo) { shadowGeo = new THREE.CircleGeometry(1, 16); shadowGeo.rotateX(-Math.PI / 2); }
-  const shadow = new THREE.Mesh(shadowGeo, gfx.basic(0x000000, { transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  const shadow = new THREE.Mesh(shadowGeo, gfx.basic(0x000000, { transparent: true, opacity: 0.6, map: softFootprint(), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   shadow.scale.set(o.shadow || r * 1.5, 1, o.shadow || r * 1.5); shadow.position.y = 0.09; shadow.frustumCulled = false; root.add(shadow);
   root.frustumCulled = false;
   gfx.scene.add(root);
@@ -29,6 +39,10 @@ export function makeActor(gfx, o) {
     setLying(t) { lie.rotation.x = -Math.PI / 2 * t; lie.position.y = r * t; },   // 0 upright .. 1 flat on the ground
     place(x, y, z, yaw) { root.position.set(x, y, z); root.rotation.y = yaw; }
   };
+  // Only the two intro portraits use these sizes and palette entries.
+  if ((o.height===1.75 && o.color===0x5d6a82) || (o.height===.9 && o.color===0x7a6248)) {
+    A.attachModel(resident(gfx,o.height===.9));
+  }
   return A;
 }
 

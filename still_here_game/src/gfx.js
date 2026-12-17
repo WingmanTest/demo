@@ -1,8 +1,9 @@
+import { treeline } from './homestead.js?v=18';
 // Renderer, scene, lights, world-bend material factory, sky and the faded backdrop pile.
 import * as THREE from 'three';
 import { CFG } from 'sh/config';
 
-export const FOG_COL = new THREE.Color(0x253141);
+export const FOG_COL = new THREE.Color(0x49496a);
 
 export function createGfx(host, qs) {
   const C = CFG.camera;
@@ -18,7 +19,7 @@ export function createGfx(host, qs) {
   renderer.domElement.addEventListener('webglcontextlost', (e) => e.preventDefault());
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(FOG_COL, C.fogNear, C.fogFar);
+  scene.fog = new THREE.Fog(FOG_COL, 12.6, 31);
   const camera = new THREE.PerspectiveCamera(C.fov, 1, 0.5, 400);
   scene.add(camera);
   Object.assign(gfx, { scene, camera });
@@ -37,6 +38,16 @@ export function createGfx(host, qs) {
   function bend(mat, fade) {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uPlayer = BU.uPlayer; sh.uniforms.uK = BU.uK; sh.uniforms.uDs = BU.uDs;
+      if(mat.isMeshLambertMaterial){
+        sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`
+          float edgeInk=abs(dot(normal,normalize(vViewPosition)));
+          float edgeWidth=.14+.028*sin(0.8*gl_FragCoord.y+.27*gl_FragCoord.x);
+          outgoingLight*=mix(.19,1.,smoothstep(.025,edgeWidth,edgeInk));
+          #ifdef USE_NORMALMAP
+            outgoingLight+=vec3(.065,.092,.151)*pow(1.-edgeInk,2.)*smoothstep(.12,.68,edgeInk+.22);
+          #endif
+          #include <opaque_fragment>`);
+      }
       if (fade) {
         sh.uniforms.uHoles = FU.uHoles; sh.uniforms.uRes = FU.uRes; sh.uniforms.uMin = FU.uMin; sh.uniforms.uSlack = FU.uSlack;
         sh.fragmentShader = 'uniform vec4 uHoles[4]; uniform vec2 uRes; uniform float uMin; uniform float uSlack; varying float vFadeZ;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FADE_GLSL);
@@ -55,9 +66,9 @@ export function createGfx(host, qs) {
   gfx.bendDrop = (x, z) => { const d = Math.max(Math.hypot(x - BU.uPlayer.value.x, z - BU.uPlayer.value.y) - C.ds, 0); return C.k * d * d; };
 
   // ---- lights: moonlit, no shadow maps (blob shadows instead) ----
-  const moon = new THREE.DirectionalLight(0xa9bff0, 2.6); moon.position.set(-5, 9, -6); scene.add(moon);
-  const front = new THREE.DirectionalLight(0x6f7fae, 0.9); front.position.set(2, 5, 9); scene.add(front);
-  scene.add(new THREE.HemisphereLight(0x5a6a8c, 0x2a241c, 1.8));
+  const moon = new THREE.DirectionalLight(0xb6d5ff, 3.45); moon.position.set(-5, 9, -6); scene.add(moon);
+  const front = new THREE.DirectionalLight(0x9189ba, 1.04); front.position.set(2, 5, 9); scene.add(front);
+  scene.add(new THREE.HemisphereLight(0x9291b6, 0x64434c, 1.68));
   // player torch (replaces the old faint warm lamp that hovered 3.2 m above him): warm PointLight + faint ground pool
   const T = CFG.torch;
   const torchOn = T.enabled && (!T.nightOnly || gfx.isNight !== false);   // no day/night cycle yet: always night
@@ -91,6 +102,8 @@ export function createGfx(host, qs) {
   };
   // call once per frame: places the torch relative to the player's facing and applies the smooth layered-sine flicker
   gfx.updateTorch = (t, x, y, z, yaw) => {
+    gfx.orchardTick?.(t,x,z);
+    gfx.earTick?.(t); gfx.coatTick?.(t);
     if (!torchOn) { lamp.intensity = 0; return; }
     const F = T.flicker, w = F.speed;
     const fl = 0.55 * Math.sin(t * 7.1 * w) + 0.30 * Math.sin(t * 13.7 * w + 1.3) + 0.15 * Math.sin(t * 23.3 * w + 2.6);   // ~[-1, 1]
@@ -104,17 +117,21 @@ export function createGfx(host, qs) {
   };
 
   // ---- sky (camera attached: gradient + stars) ----
-  const skyU = { uY0: { value: 0.2 }, uHor: { value: FOG_COL.clone() }, uZen: { value: new THREE.Color(0x05070d) } };
+  const skyU = { forest:{value:treeline()}, uY0: { value: 0.2 }, uHor: { value: FOG_COL.clone() }, uZen: { value: new THREE.Color(0x05070d) } };
   gfx.skyU = skyU;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(100, 24, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: skyU,
     vertexShader: 'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
     fragmentShader: [
-      'varying vec3 vD; uniform float uY0; uniform vec3 uHor; uniform vec3 uZen;',
+      'uniform sampler2D forest; varying vec3 vD; uniform float uY0; uniform vec3 uHor; uniform vec3 uZen;',
       'float h31(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }',
       'void main(){ vec3 d=normalize(vD); float y=d.y; float g=smoothstep(uY0-0.01,uY0+0.16,y);',
       ' vec3 col=mix(uHor,uZen,pow(g,0.8)); vec3 q=d*230.; vec3 id=floor(q); vec3 f=fract(q)-.5; float h=h31(id);',
       ' if(h>0.90){ vec3 o=(vec3(h31(id+7.1),h31(id+3.3),h31(id+9.7))-.5)*.6; float r=length(f-o); float b=smoothstep(.13,.0,r)*(0.35+0.65*fract(h*91.)); col+=vec3(.75,.82,1.)*b*g*1.2; }',
+      ' vec2 uv=vec2(.5+d.x*1.65,(y-uY0+.039)*5.95); vec4 pine=texture2D(forest,clamp(uv,0.,1.));',
+      ' col=mix(col,pine.rgb*pine.rgb*.31,pine.a*.68*smoothstep(.01,.24,uv.y));',
+      ' float moonDist=length(vec2(d.x-.065,1.16*(y-uY0-.065)));',
+      ' col+=vec3(.47,.54,.87)*(.16*exp(-moonDist*27.)+.9*(1.-smoothstep(.014,.015,moonDist)))*(1.-pine.a*.86);',
       ' gl_FragColor=vec4(col,1.0);',
       ' #include <tonemapping_fragment>',
       ' #include <colorspace_fragment>',

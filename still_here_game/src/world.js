@@ -1,4 +1,5 @@
 // Builds the static prologue world from levels/prologue.json using instanced grey blocks (very few draw calls).
+import { orchard, wash } from './homestead.js?v=18';
 import * as THREE from 'three';
 import { rng, lerp } from 'sh/util';
 
@@ -49,13 +50,13 @@ export function buildWorld(gfx, level, hide) {
   {
     const path = level.path, hw = level.pathWidth / 2, TILE = 2.6;   // 1 texture tile = 2.6 m -> stones ~35-45 cm
     const P = [], U = [], Cc = [], I = [];
-    const ROWS = [[-1.18, 0], [-0.8, 1], [0.8, 1], [1.18, 0]];   // [across-path offset in half-widths, alpha]
+    const ROWS = [[-1.09, 0], [-0.6, 1], [0.6, 1], [1.09, 0]];   // [across-path offset in half-widths, alpha]
     for (let i = 0; i < path.length; i++) {
       const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)];
       let tx = b[0] - a[0], tz = b[1] - a[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
       for (const [o, al] of ROWS) {
         const x = path[i][0] - tz * hw * o, z = path[i][1] + tx * hw * o;
-        P.push(x, level.terrainY(x, z) + 0.03, z); U.push(x / TILE, z / TILE); Cc.push(1, 1, 1, al);
+        P.push(x, level.terrainY(x, z) + 0.03, z); U.push(x / TILE, z / TILE); Cc.push(0.82, 0.88, 0.96, al);
       }
       if (i) for (let k = 0; k < 3; k++) { const p0 = (i - 1) * 4 + k, p1 = i * 4 + k; I.push(p0, p1, p0 + 1, p0 + 1, p1, p1 + 1); }
     }
@@ -160,5 +161,6 @@ export function buildWorld(gfx, level, hide) {
     const b = level.block('guide_post');
     if (b) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), gfx.basic(0xffb060)); m.position.set(b.x + 0.3, level.terrainY(b.x, b.z) + b.sy - 0.25, b.z); m.frustumCulled = false; scene.add(m); }
   }
+  orchard(gfx, level);wash(gfx,W);
   return W;
 }

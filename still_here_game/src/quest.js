@@ -33,7 +33,7 @@ export class Quest {
     this.npc = { x: npcDef.x, z: npcDef.z };
     this.npcActor = makeActor(gfx, { radius: 0.38, height: 1.75, color: 0x5d6a82, noseColor: 0xc99a4a, shadow: 0.6 });
     this.npc.y = level.terrainY(npcDef.x, npcDef.z); this.npcActor.place(npcDef.x, this.npc.y, npcDef.z, Math.atan2(dogDef.x - npcDef.x, dogDef.z - npcDef.z));
-    this.marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), gfx.basic(0xffc060)); this.marker.scale.set(0.8, 1.3, 0.8); this.marker.frustumCulled = false; gfx.scene.add(this.marker);
+    this.marker = new THREE.Mesh(new THREE.RingGeometry(.083, .122, 4), gfx.basic(0xffcc72, {side: THREE.DoubleSide})); this.marker.scale.set(0.86, 1.24, 1); this.marker.rotation.x = -Math.PI * 0.28; this.marker.frustumCulled = false; gfx.scene.add(this.marker);
     this.dogActor = makeActor(gfx, { radius: 0.24, height: 0.9, color: 0x7a6248, noseColor: 0x3a2a1a, shadow: 0.55 });
     this.dogActor.setLying(1); this.dogActor.roll.rotation.x = 0; this.dogActor.place(dogDef.x, level.terrainY(dogDef.x, dogDef.z) + 0.2, dogDef.z, 2.2); this.dog = { x: dogDef.x, z: dogDef.z };
     this.lblNpc = ui.makeLabel('Homesteader', true); this.lblDog = ui.makeLabel('Dog', false);
@@ -118,7 +118,7 @@ export class Quest {
   update(dt, time) {
     const pl = this.player, ui = this.ui, lvl = this.level, cam = this.camera;
     // markers + labels
-    this.marker.visible = !this.accepted; this.lblNpc.classList.toggle('q', !this.accepted); this.marker.position.set(this.npc.x, this.npc.y + 2.35 + Math.sin(time * 3) * 0.1, this.npc.z); this.marker.rotation.y = time * 2;
+    this.marker.visible = !this.accepted; this.lblNpc.classList.toggle('q', !this.accepted); this.marker.position.set(this.npc.x + 0.42, this.npc.y + 2.39 + Math.sin(time * 3) * 0.04, this.npc.z); this.marker.rotation.y = Math.sin(time * 2) * 0.16;
     this.satchelMesh.visible = !this.satchel.taken; this.satchelGlow.visible = !this.satchel.taken;
     this.satchelGlow.position.set(this.satchel.x, lvl.terrainY(this.satchel.x, this.satchel.z) + 0.9 + Math.sin(time * 3) * 0.08, this.satchel.z); this.satchelGlow.rotation.y = time * 2;
     const p = ui.sc;
