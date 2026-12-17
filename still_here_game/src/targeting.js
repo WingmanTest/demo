@@ -8,8 +8,8 @@ import { clamp, yawOf, angDiff } from 'sh/util';
 export class Targeting {
   constructor(gfx, level) {
     this.gfx = gfx; this.level = level; this.current = null; this.locked = false; this.t = 0; this.sc = { x: 0, y: 0, vis: false };
-    const mk = (a, b, col, op) => { const g = new THREE.RingGeometry(a, b, 32); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, gfx.basic(col, { transparent: true, opacity: op, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = 1; m.frustumCulled = false; return m; };
-    this.ring = mk(0.66, 0.78, 0xe8c070, 0.55); this.lockRing = mk(0.9, 0.98, 0xff6a4a, 0.85);
+    const mk = (a, b, col, op) => { const g = new THREE.RingGeometry(a, b, 32); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, gfx.basic(col, { transparent: true, opacity: op, depthTest: true, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = 2; m.frustumCulled = false; return m; };
+    this.ring = mk(0.695, 0.744, 0xe8c070, 0.55); this.lockRing = mk(0.855, 0.908, 0xff6a4a, 0.85);
     this.group = new THREE.Group(); this.group.add(this.ring, this.lockRing); this.group.visible = false; this.group.frustumCulled = false; gfx.scene.add(this.group);
   }
 
@@ -40,7 +40,8 @@ export class Targeting {
     this.group.visible = !!f;
     if (f) {
       const s = f.radius / 0.45 * (1 + 0.05 * Math.sin(this.t * 5));
-      this.group.position.set(f.x, this.level.terrainY(f.x, f.z) + 0.07, f.z); this.group.scale.set(s, 1, s); this.group.rotation.y = this.t * 0.8;
+      this.group.position.set(f.x, this.level.terrainY(f.x, f.z) + 0.102, f.z); this.group.scale.set(s, 1, s); this.group.rotation.y = this.t * 0.8;
+      this.group.rotation.x = -Math.atan((this.level.terrainY(f.x, f.z + 1) - this.level.terrainY(f.x, f.z - 1)) / 2);
       this.lockRing.visible = this.locked; this.ring.material.opacity = this.locked ? 0.85 : 0.5;
     }
   }

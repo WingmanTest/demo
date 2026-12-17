@@ -1,3 +1,4 @@
+import { court } from './court.js?v=20';
 // Builds the static prologue world from levels/prologue.json using instanced grey blocks (very few draw calls).
 import { orchard, wash } from './homestead.js?v=18';
 import * as THREE from 'three';
@@ -50,15 +51,20 @@ export function buildWorld(gfx, level, hide) {
   {
     const path = level.path, hw = level.pathWidth / 2, TILE = 2.6;   // 1 texture tile = 2.6 m -> stones ~35-45 cm
     const P = [], U = [], Cc = [], I = [];
-    const ROWS = [[-1.09, 0], [-0.6, 1], [0.6, 1], [1.09, 0]];   // [across-path offset in half-widths, alpha]
+    const ROWS = [[-1.09, 0], [-0.82, .55], [-0.6, 1], [-.3, 1], [0, 1], [.3, 1], [.6, 1], [.82, .55], [1.09, 0]];   // [across-path offset in half-widths, alpha]
     for (let i = 0; i < path.length; i++) {
       const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)];
       let tx = b[0] - a[0], tz = b[1] - a[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+      let radius = hw;
+      for (const pk of L.path.pockets) {
+        const u = (path[i][1] - pk.z0) / (pk.z1 - pk.z0);
+        if (u > 0 && u < 1) radius += (pk.width * .48 - hw) * Math.sin(Math.PI * u) ** 2;
+      }
       for (const [o, al] of ROWS) {
-        const x = path[i][0] - tz * hw * o, z = path[i][1] + tx * hw * o;
+        const x = path[i][0] - tz * radius * o, z = path[i][1] + tx * radius * o;
         P.push(x, level.terrainY(x, z) + 0.03, z); U.push(x / TILE, z / TILE); Cc.push(0.82, 0.88, 0.96, al);
       }
-      if (i) for (let k = 0; k < 3; k++) { const p0 = (i - 1) * 4 + k, p1 = i * 4 + k; I.push(p0, p1, p0 + 1, p0 + 1, p1, p1 + 1); }
+      if (i) for (let k = 0; k < ROWS.length - 1; k++) { const p0 = (i - 1) * ROWS.length + k, p1 = i * ROWS.length + k; I.push(p0, p1, p0 + 1, p0 + 1, p1, p1 + 1); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 4));
@@ -87,10 +93,9 @@ export function buildWorld(gfx, level, hide) {
         I.push(a, c, b, b, c, d);
       }
     };
-    for (const pk of L.path.pockets) { const mz = (pk.z0 + pk.z1) / 2; ellipse(level.pathXAtZ(mz), mz, pk.width / 2, Math.abs(pk.z1 - pk.z0) / 2 * 1.05, 0, 0.04, 0x5a5442, 0x403f33); }
     for (const s of L.surfaces) {
       if (s.shape !== 'ellipse') continue;
-      if (s.kind === 'arena') ellipse(s.x, s.z, s.rx, s.rz, s.rot || 0, 0.05, 0x3a3c36, 0x2f3330);
+      if (s.kind === 'arena') court(gfx, level, s);
       else if (s.kind === 'pool') ellipse(s.x, s.z, s.rx, s.rz, s.rot || 0, 0.06, 0x2a4a70, 0x1b3350);
     }
     const g = new THREE.BufferGeometry();

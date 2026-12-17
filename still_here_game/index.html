@@ -54,6 +54,10 @@ button{font-family:inherit}
 /* boss bar + last stand */
 #bossbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 150px);width:min(300px,70vw);z-index:8;pointer-events:none;text-align:center;opacity:0;transition:opacity .4s}
 #bossbar.on{opacity:1}
+@supports selector(body:has(#bossbar.on)){
+  #bossbar{top:calc(var(--sat) + 76px)}
+  body:has(#bossbar.on) #tracker,body:has(#bossbar.on) .fb.boss{visibility:hidden}
+}
 #bossbar .nm{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--bone);text-shadow:0 1px 3px #000;margin-bottom:3px}
 #bossbar .bar{width:100%;height:11px}#bossbar .bar i{background:linear-gradient(#b8923e,#6a4a14)}
 #lsbar{position:fixed;left:50%;transform:translateX(-50%);top:30%;width:min(240px,64vw);z-index:12;pointer-events:none;text-align:center;opacity:0;transition:opacity .3s}
@@ -159,9 +163,9 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
 <script type="importmap">{"imports":{
 "three":"./vendor/three/three.module.min.js?v=17",
 "sh/config":"./src/config.js?v=17","sh/util":"./src/util.js?v=17","sh/events":"./src/events.js?v=17","sh/level":"./src/level.js?v=17",
-"sh/gfx":"./src/gfx.js?v=18","sh/camera":"./src/camera.js?v=17","sh/world":"./src/world.js?v=18","sh/actor":"./src/actor.js?v=18",
-"sh/combat":"./src/combat.js?v=17","sh/player":"./src/player.js?v=17","sh/enemies":"./src/enemies.js?v=17","sh/input":"./src/input.js?v=17",
-"sh/targeting":"./src/targeting.js?v=17","sh/ui":"./src/ui.js?v=17","sh/quest":"./src/quest.js?v=18","sh/deathflow":"./src/deathflow.js?v=17","sh/collapse":"./src/collapse.js?v=17","sh/debug":"./src/debug.js?v=17","sh/burden":"./src/burden.js?v=18","sh/burden_loader":"./src/burden_loader.js?v=17","sh/net":"./src/net.js?v=17","sh/mp":"./src/mp.js?v=17","sh/music":"./src/music.js?v=17","sh/voice":"./src/voice.js?v=17","sh/env":"./src/env.js?v=17","sh/remote":"./src/remote.js?v=17","three/addons/":"./vendor/three/addons/"}}</script>
+"sh/gfx":"./src/gfx.js?v=18","sh/camera":"./src/camera.js?v=17","sh/world":"./src/world.js?v=20","sh/actor":"./src/actor.js?v=18",
+"sh/combat":"./src/combat.js?v=20","sh/player":"./src/player.js?v=17","sh/enemies":"./src/enemies.js?v=20","sh/input":"./src/input.js?v=17",
+"sh/targeting":"./src/targeting.js?v=20","sh/ui":"./src/ui.js?v=17","sh/quest":"./src/quest.js?v=18","sh/deathflow":"./src/deathflow.js?v=17","sh/collapse":"./src/collapse.js?v=17","sh/debug":"./src/debug.js?v=17","sh/burden":"./src/burden.js?v=18","sh/burden_loader":"./src/burden_loader.js?v=17","sh/net":"./src/net.js?v=17","sh/mp":"./src/mp.js?v=17","sh/music":"./src/music.js?v=17","sh/voice":"./src/voice.js?v=17","sh/env":"./src/env.js?v=17","sh/remote":"./src/remote.js?v=17","three/addons/":"./vendor/three/addons/"}}</script>
 </head><body>
 <div id="intro">
   <video id="introvid" playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback></video>

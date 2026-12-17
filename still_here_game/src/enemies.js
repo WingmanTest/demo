@@ -1,5 +1,5 @@
 // Enemies: dormant -> rise -> chase -> telegraphed attack -> recover. The same Foe class runs the easy dead and the intro boss.
-import * as THREE from 'three';
+import { dress } from './dead.js?v=20';
 import { CFG } from 'sh/config';
 import { bus } from 'sh/events';
 import { clamp, lerp, dampAngle, smooth, yawOf, rng, angDiff } from 'sh/util';
@@ -20,15 +20,7 @@ export class Foe {
     this.sx = o.x; this.sz = o.z; this.sYaw = o.yaw || 0;
     const boss = o.kind === 'boss';
     this.actor = makeActor(gfx, { radius: C.radius, height: C.height, color: boss ? 0x4a4650 : 0xb0a89a, noseColor: boss ? 0xb23a2a : 0x8f4a3a, noseEmissive: boss ? 0x300a06 : 0x1a0a06, shadow: C.radius * 1.5 });
-    if (boss) {
-      const gold = gfx.lambert(0xd9a441, { emissive: 0x3a2808 });
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.07, 6, 14), gold); ring.rotation.x = Math.PI / 2; ring.position.set(0, C.height / 2 + 0.05, 0); ring.frustumCulled = false;
-      this.actor.roll.add(ring);
-      for (let i = 0; i < 6; i++) {
-        const a = i / 6 * Math.PI * 2, sp = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.42, 4), gold);
-        sp.position.set(Math.sin(a) * 0.48, C.height / 2 + 0.27, Math.cos(a) * 0.48); sp.frustumCulled = false; this.actor.roll.add(sp);
-      }
-    }
+    this.costume = dress(this);
     this.authority = true; this.buf = []; this.applied = null; this.netRt = 0; this.hc = 0; this.tgt = null; this.struckSet = new Set();
     this.reset();
   }
@@ -38,7 +30,7 @@ export class Foe {
     this.x = this.sx; this.z = this.sz; this.yaw = this.sYaw; this.hp = this.maxHp; this.state = 'dormant'; this.st = 0; this.kx = 0; this.kz = 0;
     this.atkCd = 0.6; this.cur = null; this.flash = 0; this.wakeDelay = 0; this.lastAtk = ''; this.dashT = 0; this.struck = false; this.deadT = 0; this.lockYaw = 0;
     this.actor.root.visible = true; this.actor.setLying(1); this.actor.setTint(0, 0, 0); this.actor.roll.scale.set(1, 1, 1);
-    this.pose(0);
+    this.pose(0); this.visuals(0);
   }
 
   get targetable() { return this.state !== 'dormant' && this.state !== 'rising' && this.state !== 'dead'; }
@@ -239,16 +231,7 @@ export class Foe {
 
   visuals(dt) {
     const A = this.actor, y = this.level.terrainY(this.x, this.z);
-    if (this.state === 'dead') {
-      const t = clamp(this.deadT / 0.5, 0, 1); A.setLying(smooth(t)); A.setFlash(0);
-      A.mat.color.setScalar(lerp(1, 0.55, t));
-      A.shadow.visible = false;
-    } else if (this.state !== 'dormant' && this.state !== 'rising' && this.state !== 'waking') A.setLying(0);
-    if (this.state === 'dormant' || this.state === 'waking') A.setLying(1);
-    if (this.state !== 'dead') A.setFlash(this.flash > 0 ? 0.8 * this.flash / 0.14 : 0);
-    if (this.state === 'windup') { const p = this.st / this.cur.def.windup; A.roll.position.y = this.height / 2 + Math.sin(p * 18) * 0.02; A.roll.rotation.x = -0.25 * p; }
-    else if (this.state === 'chase') { A.roll.position.y = this.height / 2 + Math.sin(performance.now() / 150 + this.sx) * 0.04; A.roll.rotation.x = 0.12; }
-    else { A.roll.rotation.x = 0; A.roll.position.y = this.height / 2; }
+    this.costume.pose(dt);
     A.place(this.x, y, this.z, this.yaw);
   }
 }
