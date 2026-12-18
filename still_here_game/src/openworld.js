@@ -9,7 +9,7 @@ import { WORLD_BOUNDS, ZONES, SEALED_PASSES, zoneAt, zoneById } from 'sh/openwor
 import { triangleGround, seat, walkingSurface, addCore, outcropSurface } from './grounding.js?v=25';
 
 const CHUNK_SIZE = 80;
-const CHUNK_SEGS = 16;
+const CHUNK_SEGS = 40; // 80m / 40 = 2m terrain triangles (was 5m), matching the prologue ground step so the bent horizon stays round
 const VIEW_RADIUS = 2; // 5x5 chunks (~400m x 400m streamed around the player)
 const ASSET_BASE = './assets/open_world/models/latest/';
 const ANIMAL_BASE = './assets/open_world/animals/';
