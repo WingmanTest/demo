@@ -15,7 +15,9 @@ export function paint(gfx) {
     v = V(),
     q = new T.Quaternion(),
     col = new T.Color();
+  let paused=false;
   function stamp(g, p, s, c, r) {
+    if(paused)return;
     col.set(c);
     const a = g.attributes.position,
       I = g.index;
@@ -60,7 +62,7 @@ export function paint(gfx) {
     m.frustumCulled = false;
     return m;
   }
-  return { box, oval, beam, tri, mesh };
+  return { box, oval, beam, tri, mesh, pause:v=>paused=v, count:()=>P.length/3 };
 }
 export function orchard(gfx, L) {
   const R = rng(7931),
@@ -68,7 +70,7 @@ export function orchard(gfx, L) {
     H = (x, z) => L.terrainY(x, z);
   const group = new T.Group();
   gfx.scene.add(group);
-  const { box, beam, oval, tri, mesh } = paint(gfx),
+  const { box, beam, oval, tri, mesh, count, pause } = paint(gfx),
     fire = paint(gfx);
   const bark = 0x493032,
     iron = 0x221e28,
@@ -79,6 +81,9 @@ export function orchard(gfx, L) {
   const canopy = [0x1f3030, 0x314141, 0x32413a, 0x192728, 0x252936];
   const lamps = [],
     crown = paint(gfx);
+  // Keep exactly the same seeded choices for all adjacent ground dressing.
+  const grove=!!gfx.groveTick;
+  pause(grove);
   // Short irregular runs of weathered rails at the existing north boundary.
   for (let i = 0; i < 7; i++) {
     const x = -5.04 - i * 0.58,
@@ -92,6 +97,8 @@ export function orchard(gfx, L) {
         (R() - 0.5) * 0.19,
       ]);
   }
+  pause(false);
+  const firstStone=count();
   // Split flagstones marking the footpath from the lane to the doorstep.
   for (let i = 0; i < 8; i++)
     for (let j = 0; j < 3; j++) {
@@ -109,6 +116,7 @@ export function orchard(gfx, L) {
         true,
       );
     }
+  const endStone=count();
   function lantern(x, y, z, s) {
     const bar = (a, b, w, h, c) => beam([x, y + a * s, z], [x, y + b * s, z], s * w, s * h, c, 6);
     bar(-0.36, -0.23, 0.06, 0.235, iron);
@@ -166,6 +174,7 @@ export function orchard(gfx, L) {
     const y = H(x, z),
       at = (a, b, c) => [x + dir * a * s, y + b * s, z + c * s];
     function limb(a, b, w, end) {
+      if (grove) return;
       beam(a, b, w * s, end * s, bark, 8);
       beam(
         [a[0], a[1], a[2] + w * s * 0.88],
@@ -219,6 +228,7 @@ export function orchard(gfx, L) {
     beam(at(2.13, 3.37, 0), at(2.13, 2.8, 0), 0.019, 0.019, iron);
     lantern(...at(2.13, 2.42, 0), s * 0.83);
   }
+  crown.pause(grove);
   ash(-5.18, -2.8, 1, 1);
   // Deep silhouettes outside the playable corridor.
   for (let i = 0; i < 22; i++) {
@@ -312,7 +322,8 @@ export function orchard(gfx, L) {
      if(cover<1. && fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))))>cover)discard;`,
       );
   };
-  group.add(crownMesh, mesh(), fire.mesh(gfx.basic(0xffd494, { vertexColors: true })));
+  const dressing=mesh();
+  group.add(crownMesh, dressing, fire.mesh(gfx.basic(0xffd494, { vertexColors: true })));
   const light = new T.PointLight(0xff9239, 17, 6.1, 1.7);
   light.position.set(...lamps[0].slice(0, 3));
   gfx.scene.add(light);
@@ -358,7 +369,7 @@ export function orchard(gfx, L) {
   group.add(dust);
   gfx.orchardTick = (t, x, z) => {
     group.visible = z > -44;
-    crownMesh.visible = z > -0.5;
+    crownMesh.visible = !grove && z > -0.5;
 
     // Fade high foliage in screen space before it can pass between player and lens.
     crownMesh.material.userData.cover.value = T.MathUtils.smoothstep(z, -0.5, 2.65);
@@ -375,6 +386,7 @@ export function orchard(gfx, L) {
     }
     motes.attributes.position.needsUpdate = true;
   };
+  return {dust,dressing,firstStone,endStone};
 }
 
 // Local portraits, placed via the existing actor root so quest logic retains control.
@@ -548,6 +560,7 @@ export function resident(gfx, dog) {
 
 // Painted light/shade field on the ground. One lookup, no shadow-map pass.
 export function wash(gfx, world) {
+  if (gfx.orchardWash) return applyWash(world, gfx.orchardWash);
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 1024;
@@ -583,6 +596,10 @@ export function wash(gfx, world) {
   dab(-3.4, 4.1, 1.2, 1.3, 0, '#ffe4b7');
   const tex = new T.CanvasTexture(c);
   tex.flipY = false;
+  gfx.orchardWash = tex;
+  applyWash(world, tex);
+}
+function applyWash(world, tex) {
   for (const m of [world.ground, world.path]) {
     if (!m) continue;
     const mat = m.material,

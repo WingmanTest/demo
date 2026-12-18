@@ -1,3 +1,5 @@
+import {grow, replaced} from './grove08.js?v=8';
+import {prepareStone,enabled} from './field07.js?v=8';
 // Environment kit (free CC0 KayKit pieces, see assets/env/LICENSES.md). Reads levels/prologue_env.json, merges every placed piece into a few
 // static meshes (one per material per z-band, so only a handful of draw calls) and shows only the bands near the player.
 import * as THREE from 'three';
@@ -32,12 +34,14 @@ export async function loadEnv(gfx, level, V, qs) {
     const y0 = level.terrainY(p.x, p.z) + (p.y || 0) - 0.04, c = Math.cos(p.r || 0), s = Math.sin(p.r || 0);
     const t = (p.t === undefined ? 1 : p.t) * mul, tc = p.tc || [1, 1, 1];
     const bi = Math.floor(-p.z / band);
-    for (const part of parts) {
+    if (!replaced(p)) for (const part of parts) {
       const k = bi + '|' + part.key; let acc = bands.get(k);
-      if (!acc) { acc = { bi, key: part.key, pos: [], uv: [], col: [], idx: [] }; bands.set(k, acc); }
+      if (!acc) { acc = { bi, key: part.key, pos: [], uv: [], col: [], idx: [], masonry: [] }; bands.set(k, acc); }
+      const stone = /^(d_wall|d_pillar|d_column|d_rubble|x_wall|h_fence_pillar|h_gravemarker|h_arch|h_shrine|x_rock|n_rock)/.test(p.a);
       const base = acc.pos.length / 3, n = part.pos.length / 3;
       for (let i = 0; i < n; i++) {
         const lx = part.pos[i * 3] * sc[0], ly = part.pos[i * 3 + 1] * sc[1], lz = part.pos[i * 3 + 2] * sc[2];
+        if(enabled)acc.masonry.push(stone?1:0);
         acc.pos.push(p.x + lx * c + lz * s, y0 + ly, p.z - lx * s + lz * c);
         if (part.vc) acc.col.push(t * tc[0] * part.vc[i * 3], t * tc[1] * part.vc[i * 3 + 1], t * tc[2] * part.vc[i * 3 + 2]); else acc.col.push(t * tc[0], t * tc[1], t * tc[2]);
         if (part.uv) acc.uv.push(part.uv[i * 2], part.uv[i * 2 + 1]); else acc.uv.push(0.5, 0.5);
@@ -48,7 +52,7 @@ export async function loadEnv(gfx, level, V, qs) {
     if (p.c) { const rot = p.r || 0, hx = p.c[0], hz = p.c[1]; colliders.push({ id: 'env_' + nProps, x: p.x, z: p.z, hx, hz, c: Math.cos(rot), s: Math.sin(rot), ext: Math.hypot(hx * 2, hz * 2) / 2 + 1 }); }
   }
   for (const c of colliders) level.colliders.push(c);
-  const meshes = [];
+  const meshes = [], stoneMats = new Set();
   let tris = 0;
   for (const acc of bands.values()) {
     const g = new THREE.BufferGeometry();
@@ -57,11 +61,16 @@ export async function loadEnv(gfx, level, V, qs) {
     g.setAttribute('color', new THREE.Float32BufferAttribute(acc.col, 3));
     g.setIndex(new THREE.BufferAttribute(new Uint32Array(acc.idx), 1));
     g.computeVertexNormals();
+    if (enabled) {
+      g.setAttribute('masonry', new THREE.Uint8BufferAttribute(acc.masonry,1));
+      if (acc.masonry.includes(1)) stoneMats.add(mats.get(acc.key));
+    }
     const m = new THREE.Mesh(g, mats.get(acc.key)); m.frustumCulled = false; m.matrixAutoUpdate = false;
     m.userData = { zFront: -(acc.bi + 1) * band, zBack: -acc.bi * band }; // world z range of the band (front = more negative)
     gfx.scene.add(m); meshes.push(m); tris += acc.idx.length / 3;
   }
   const env = {
+    stoneReady:prepareStone(stoneMats),
     spec, meshes, colliders, stats: { props: nProps, missing: nMissing, meshes: meshes.length, tris, colliders: colliders.length },
     hide: { blocks: new Set(spec.hide.blocks || []), scatters: new Set(spec.hide.scatters || []) },
     // show only the bands the camera can see (the camera looks toward -z; fog ends ~41 m)
@@ -70,6 +79,7 @@ export async function loadEnv(gfx, level, V, qs) {
       for (const m of meshes) { const u = m.userData; m.visible = u.zBack >= pz - f && u.zFront <= pz + b; }
     }
   };
+  grow(gfx, level, spec.props);
   env.update(0, 3);
   return env;
 }

@@ -1,4 +1,4 @@
-import { treeline } from './homestead.js?v=18';
+import { treeline } from './homestead.js?v=23';
 // Renderer, scene, lights, world-bend material factory, sky and the faded backdrop pile.
 import * as THREE from 'three';
 import { CFG } from 'sh/config';
@@ -103,6 +103,7 @@ export function createGfx(host, qs) {
   // call once per frame: places the torch relative to the player's facing and applies the smooth layered-sine flicker
   gfx.updateTorch = (t, x, y, z, yaw) => {
     gfx.orchardTick?.(t,x,z);
+    gfx.groveTick?.(t,z);
     gfx.earTick?.(t); gfx.coatTick?.(t);
     if (!torchOn) { lamp.intensity = 0; return; }
     const F = T.flicker, w = F.speed;

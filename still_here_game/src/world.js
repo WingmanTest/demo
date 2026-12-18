@@ -1,6 +1,7 @@
+import {field,doorstep} from './field07.js?v=8';
 import { court } from './court.js?v=20';
 // Builds the static prologue world from levels/prologue.json using instanced grey blocks (very few draw calls).
-import { orchard, wash } from './homestead.js?v=18';
+import { orchard, wash } from './homestead.js?v=23';
 import * as THREE from 'three';
 import { rng, lerp } from 'sh/util';
 
@@ -166,6 +167,9 @@ export function buildWorld(gfx, level, hide) {
     const b = level.block('guide_post');
     if (b) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), gfx.basic(0xffb060)); m.position.set(b.x + 0.3, level.terrainY(b.x, b.z) + b.sy - 0.25, b.z); m.frustumCulled = false; scene.add(m); }
   }
-  orchard(gfx, level);wash(gfx,W);
+  const garden = orchard(gfx, level);
+  wash(gfx,W);
+  doorstep(garden);
+  W.fieldReady=field(gfx,W,level,garden);
   return W;
 }
