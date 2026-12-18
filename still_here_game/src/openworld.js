@@ -1,3 +1,4 @@
+import {Sight} from './sight11.js?v=1';
 import {surfaceData,terrainPaint,drawSedge} from './land10.js?v=3';
 // Still Here Open World runtime: chunked streaming terrain, real elevation + climbable stairs/rocks,
 // mountain pass corridors with towering walls, POIs, ruins, trees, animated animals, and open travel across Z1-Z12.
@@ -203,6 +204,9 @@ export class OpenWorldBuilder {
     this.root = new THREE.Group();
     this.root.name = 'open_world_root';
     gfx.scene.add(this.root);
+    if (new URLSearchParams(location.search).get('visibility') !== '0') {
+      this.sight = new Sight(gfx, this.root, groundY, CHUNK_SIZE / CHUNK_SEGS);
+    }
 
     this.loader = new GLTFLoader();
     this.modelCache = new Map(); // name -> Promise<THREE.Group|null>
@@ -263,6 +267,7 @@ export class OpenWorldBuilder {
         c: 1, s: 0, ext: r * 1.5 + 1
       });
     }
+    this.sight?.track(inst, chunkKey);
     return inst;
   }
 
@@ -447,6 +452,7 @@ export class OpenWorldBuilder {
   _unloadChunk(key) {
     const ch = this.chunks.get(key);
     if (!ch) return;
+    this.sight?.forget(key);
     this.root.remove(ch.group);
     // Template and backing meshes are shared across chunks. Only the
     // terrain and independently loaded animals own their geometry.
@@ -512,6 +518,7 @@ export class OpenWorldBuilder {
       a.root.rotation.y = a.yaw;
     }
 
+    this.sight?.update(this.chunks, this.animals);
     return zNow;
   }
 
