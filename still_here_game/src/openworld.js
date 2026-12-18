@@ -5,6 +5,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clamp, lerp } from 'sh/util';
 import { WORLD_BOUNDS, ZONES, SEALED_PASSES, zoneAt, zoneById } from 'sh/openworld_data';
 
+import { triangleGround, seat, walkingSurface, addCore, outcropSurface } from './grounding.js?v=25';
+
 const CHUNK_SIZE = 80;
 const CHUNK_SEGS = 16;
 const VIEW_RADIUS = 2; // 5x5 chunks (~400m x 400m streamed around the player)
@@ -66,6 +68,9 @@ function baseTerrainY(x, z) {
   return y;
 }
 
+const groundY = triangleGround(baseTerrainY, CHUNK_SIZE / CHUNK_SEGS);
+const owns = (centre, value) => Math.round(value / CHUNK_SIZE) === centre / CHUNK_SIZE;
+
 // Level adapter implementing the exact same contract as src/level.js
 export class OpenWorldLevel {
   constructor() {
@@ -73,7 +78,7 @@ export class OpenWorldLevel {
     this.bounds = WORLD_BOUNDS;
     this.gate = { z: -99999, open: true };
     this.colliders = [];
-    this.climbables = []; // { x, z, hx, hz, c, s, h, baseY, mode: 'ramp'|'tier' }
+    this.climbables = []; // per-instance GLB walking surfaces
     this._r = { x: 0, z: 0 };
     this.sealedHit = null;
     this.data = { blocks: [], triggers: [], encounters: [] };
@@ -100,30 +105,11 @@ export class OpenWorldLevel {
   }
 
   terrainY(x, z) {
-    let y = baseTerrainY(x, z);
-    // Elevate character smoothly up climbable stairs, steps, causeways, and tiered rocks
-    for (let i = 0; i < this.climbables.length; i++) {
-      const c = this.climbables[i];
-      const dx = x - c.x, dz = z - c.z;
-      if (Math.abs(dx) > c.ext || Math.abs(dz) > c.ext) continue;
-      const lx = dx * c.c - dz * c.s;
-      const lz = dx * c.s + dz * c.c;
-      if (Math.abs(lx) <= c.hx && Math.abs(lz) <= c.hz) {
-        let lift = 0;
-        if (c.mode === 'ramp') {
-          // Smooth climbable flight of stairs along local -Z -> +Z
-          const u = clamp((c.hz - lz) / (2 * c.hz), 0, 1);
-          lift = u * c.h;
-        } else {
-          // Stepped climbable rock / ice shelf: rises toward center/back
-          const u = clamp(1 - Math.hypot(lx / c.hx, lz / c.hz) * 0.72, 0, 1);
-          const tiers = 3;
-          const stepped = Math.ceil(u * tiers) / tiers;
-          lift = lerp(u, stepped, 0.55) * c.h;
-        }
-        const topY = c.baseY + lift;
-        if (topY > y) y = topY;
-      }
+    let y = groundY(x, z);
+    for (const surface of this.climbables) {
+      const dx = x - surface.x, dz = z - surface.z;
+      if (Math.abs(dx) > surface.ext || Math.abs(dz) > surface.ext) continue;
+      y = Math.max(y, surface.height(dx, dz));
     }
     return y;
   }
@@ -167,7 +153,16 @@ export class OpenWorldLevel {
   }
 
   moveCircle(ent, dx, dz, r, ignoreWalkable) {
-    const ok = (x, z) => ignoreWalkable || this.walkable(x, z);
+    // Player motion is horizontal. Do not teleport up the back of a
+    // staircase or drop through an exposed landing. Preserve axis sliding.
+    const start = this.terrainY(ent.x, ent.z);
+    const ok = (x, z) => {
+      if (ignoreWalkable) return true;
+      if (!this.walkable(x, z)) return false;
+      const end = this.terrainY(x,z);
+      if (Math.abs(end-start) <= .78) return true;
+      return start <= groundY(ent.x, ent.z) && end <= groundY(x,z);
+    };
     let q = this.resolve(ent.x + dx, ent.z + dz, r);
     if (ok(q.x, q.z)) { ent.x = q.x; ent.z = q.z; return; }
     q = this.resolve(ent.x + dx, ent.z, r);
@@ -239,22 +234,24 @@ export class OpenWorldBuilder {
     const tpl = await this.loadModel(name);
     if (!tpl || !group.parent) return null;
     const inst = tpl.clone(true);
+    inst.name = name;
+    if (opts.seat && /^(pass_wall_|ph_rock_face_cliff|ph_coastal_cliff|ph_stratified_cliff)/.test(name)) addCore(tpl, inst, this.gfx, name);
+    if (opts.climbable && name.startsWith('climbable_')) addCore(tpl,inst,this.gfx,name);
+    if (opts.seat) y = seat(tpl, groundY, x, z, rotY, scale, opts.secondary ? undefined : y);
+    if (opts.climbable) {
+      const surface = walkingSurface(tpl, name, groundY, x, z, rotY, scale, chunkKey);
+      this.level.addClimbable(surface);
+      y = surface.baseY;
+    }
     inst.position.set(x, y, z);
     inst.rotation.y = rotY;
     inst.scale.setScalar(scale);
     group.add(inst);
 
-    if (opts.climbable) {
-      const cb = opts.climbable;
-      const hx = (cb.w * scale) * 0.5, hz = (cb.d * scale) * 0.5;
-      this.level.addClimbable({
-        chunkKey, x, z, hx, hz,
-        c: Math.cos(rotY), s: Math.sin(rotY),
-        h: cb.h * scale, baseY: y,
-        mode: cb.mode || 'ramp',
-        ext: Math.hypot(hx, hz) + 1
-      });
-    } else if (opts.collideRadius) {
+    if (opts.secondary && name.startsWith('ph_')) {
+      this.level.addClimbable(outcropSurface(tpl,inst,chunkKey));
+    }
+    if (!opts.climbable && opts.collideRadius) {
       const r = opts.collideRadius * scale;
       this.level.addCollider({
         chunkKey, x, z, hx: r, hz: r,
@@ -353,11 +350,11 @@ export class OpenWorldBuilder {
 
     // 1. Place any zone POIs that fall inside this chunk
     for (const poi of Z.pois) {
-      if (Math.abs(poi.x - x0) <= CHUNK_SIZE * 0.5 && Math.abs(poi.z - z0) <= CHUNK_SIZE * 0.5) {
-        const y = baseTerrainY(poi.x, poi.z);
-        const isClimb = !!poi.climbable;
+      if (owns(x0, poi.x) && owns(z0, poi.z)) {
+        const y = groundY(poi.x, poi.z);
+        const isClimb = !!poi.climbable || /^(stairs_|causeway_|climbable_)/.test(poi.model);
         this._placeModelInto(group, poi.model, poi.x, y, poi.z, 0, poi.scale || 1, key, {
-          climbable: isClimb ? Object.assign({ mode: poi.model.includes('stairs') || poi.model.includes('causeway') ? 'ramp' : 'tier' }, poi.climbable) : null,
+          climbable: isClimb,
           collideRadius: isClimb ? 0 : 2.2
         });
       }
@@ -367,19 +364,19 @@ export class OpenWorldBuilder {
     if (Z.passCorridor) {
       const p = Z.passCorridor;
       const zMin = Math.min(p.zStart, p.zEnd), zMax = Math.max(p.zStart, p.zEnd);
-      if (Math.abs(x0 - p.x) <= CHUNK_SIZE && z0 + CHUNK_SIZE * 0.5 >= zMin && z0 - CHUNK_SIZE * 0.5 <= zMax) {
+      if (owns(x0, p.x) && z0 + CHUNK_SIZE * 0.5 >= zMin && z0 - CHUNK_SIZE * 0.5 <= zMax) {
         for (let dz = -CHUNK_SIZE * 0.35; dz <= CHUNK_SIZE * 0.35; dz += 26) {
           const wz = z0 + dz;
           if (wz < zMin || wz > zMax) continue;
           // Left and right huge walls framing the narrow mountain pass
           const lx = p.x - (p.halfWidth + 5.5);
           const rx = p.x + (p.halfWidth + 5.5);
-          this._placeModelInto(group, p.wallModel, lx, baseTerrainY(lx, wz) - 1.5, wz, Math.PI * 0.5, 1.15, key, { collideRadius: 5.5 });
-          this._placeModelInto(group, p.wallModel, rx, baseTerrainY(rx, wz) - 1.5, wz, -Math.PI * 0.5, 1.15, key, { collideRadius: 5.5 });
+          this._placeModelInto(group, p.wallModel, lx, baseTerrainY(lx, wz) - 1.5, wz, Math.PI * 0.5, 1.15, key, { seat: true, collideRadius: 5.5 });
+          this._placeModelInto(group, p.wallModel, rx, baseTerrainY(rx, wz) - 1.5, wz, -Math.PI * 0.5, 1.15, key, { seat: true, collideRadius: 5.5 });
           // Secondary upper cliff crags behind the walls for dramatic canyon depth
           if (p.altWall) {
-            this._placeModelInto(group, p.altWall, lx - 11, baseTerrainY(lx - 11, wz) + 2, wz + 6, Math.PI * 0.4, 1.4, key);
-            this._placeModelInto(group, p.altWall, rx + 11, baseTerrainY(rx + 11, wz) + 2, wz - 6, -Math.PI * 0.4, 1.4, key);
+            this._placeModelInto(group, p.altWall, lx - 11, groundY(lx-11, wz+6), wz + 6, Math.PI * 0.4, 1.4, key, { seat: true, secondary:true, collideRadius:p.altWall==='glacier_ice_spire'?1.0:0 });
+            this._placeModelInto(group, p.altWall, rx + 11, groundY(rx+11,wz-6), wz - 6, -Math.PI * 0.4, 1.4, key, { seat: true, secondary:true, collideRadius:p.altWall==='glacier_ice_spire'?1.0:0 });
           }
         }
       }
@@ -398,7 +395,7 @@ export class OpenWorldBuilder {
       const tName = Z.trees[Math.floor(rnd(12 + i * 3) * Z.trees.length)];
       if (!tName) continue;
       const sc = 0.85 + rnd(13 + i * 3) * 0.5;
-      this._placeModelInto(group, tName, wx, baseTerrainY(wx, wz) - 0.15, wz, rnd(14 + i * 3) * Math.PI * 2, sc, key, { collideRadius: 0.7 });
+      this._placeModelInto(group, tName, wx, groundY(wx, wz) - 0.15, wz, rnd(14 + i * 3) * Math.PI * 2, sc, key, { collideRadius: 0.7 });
     }
 
     // Rocks / cliffs (2-4 per chunk)
@@ -411,9 +408,9 @@ export class OpenWorldBuilder {
       if (!rName) continue;
       const sc = 0.85 + rnd(43 + i * 3) * 0.55;
       const isClimb = rName.includes('climbable');
-      this._placeModelInto(group, rName, wx, baseTerrainY(wx, wz) - 0.1, wz, rnd(44 + i * 3) * Math.PI * 2, sc, key, {
-        climbable: isClimb ? { w: 5.8, d: 5.2, h: 2.5, mode: 'tier' } : null,
-        collideRadius: isClimb ? 0 : 1.5
+      this._placeModelInto(group, rName, wx, groundY(wx, wz) - 0.1, wz, rnd(44 + i * 3) * Math.PI * 2, sc, key, {
+        climbable: isClimb,
+        seat: !isClimb && !!Z.passCorridor, collideRadius: isClimb ? 0 : 1.5
       });
     }
 
@@ -425,8 +422,8 @@ export class OpenWorldBuilder {
         const mName = Z.ruins[Math.floor(rnd(72) * Z.ruins.length)];
         const isStair = mName.includes('stairs') || mName.includes('causeway');
         const isClimbRock = mName.includes('climbable');
-        this._placeModelInto(group, mName, wx, baseTerrainY(wx, wz), wz, rnd(73) * Math.PI * 2, 1.0, key, {
-          climbable: isStair ? { w: 4.5, d: 7.2, h: 2.9, mode: 'ramp' } : isClimbRock ? { w: 5.8, d: 5.2, h: 2.6, mode: 'tier' } : null,
+        this._placeModelInto(group, mName, wx, groundY(wx, wz), wz, rnd(73) * Math.PI * 2, 1.0, key, {
+          climbable: isStair || isClimbRock,
           collideRadius: (isStair || isClimbRock) ? 0 : 2.0
         });
       }
@@ -445,7 +442,10 @@ export class OpenWorldBuilder {
     const ch = this.chunks.get(key);
     if (!ch) return;
     this.root.remove(ch.group);
-    ch.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    // Template and backing meshes are shared across chunks. Only the
+    // terrain and independently loaded animals own their geometry.
+    ch.group.children[0].geometry.dispose();
+    for(const a of ch.animals) a.root.traverse(o=>o.geometry?.dispose());
     this.level.removeCollidersByChunk(key);
     this.level.removeClimbablesByChunk(key);
     this.animals = this.animals.filter((a) => a.chunkKey !== key);
