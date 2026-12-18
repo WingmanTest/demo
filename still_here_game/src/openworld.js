@@ -1,3 +1,4 @@
+import {surfaceData,terrainPaint,drawSedge} from './land10.js?v=3';
 // Still Here Open World runtime: chunked streaming terrain, real elevation + climbable stairs/rocks,
 // mountain pass corridors with towering walls, POIs, ruins, trees, animated animals, and open travel across Z1-Z12.
 import * as THREE from 'three';
@@ -211,7 +212,11 @@ export class OpenWorldBuilder {
     this.currentZone = null;
 
     // Shared terrain material with vertex colors + world bend
-    this.terrainMat = gfx.lambert(0xffffff, { vertexColors: true, flatShading: true });
+    this.terrainMat = gfx.bend(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96}),false);
+    this.paintReady=terrainPaint(this.terrainMat).then(ok=>{
+      if(ok) this.sedge=drawSedge(gfx,groundY);
+      return ok;
+    });
     // Build static post-60 sealed pass barriers
     this._placeSealedPasses();
   }
@@ -296,6 +301,7 @@ export class OpenWorldBuilder {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     geo.computeVertexNormals();
+    surfaceData(geo,x0,z0);
     const mesh = new THREE.Mesh(geo, this.terrainMat);
     mesh.position.set(x0, 0, z0);
     mesh.frustumCulled = false;
@@ -453,6 +459,7 @@ export class OpenWorldBuilder {
   }
 
   update(dt, px, pz) {
+    this.sedge?.(dt,px,pz);
     const cx = Math.round(px / CHUNK_SIZE);
     const cz = Math.round(pz / CHUNK_SIZE);
     const cKey = cx + ',' + cz;

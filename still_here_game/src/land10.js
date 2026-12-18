@@ -1,0 +1,333 @@
+import * as T from 'three';
+import { zoneAt } from 'sh/openworld_data';
+
+// turf, snow, wet ground, worked stone, trail intensity, trail half-width
+const regions = {
+  Z1: [1, 0, 0.08, 0.1, 1, 1.38],
+  Z2: [0.85, 0, 1, 0, 0.45, 0.88],
+  Z3: [0.05, 0, 0.08, 1, 1, 2.12],
+  Z4: [0.19, 0.06, 0, 0.18, 0.94, 1.68],
+  Z5: [0, 0.96, 0.05, 0, 0.15, 0.91],
+  Z6: [0, 0.78, 0.36, 0.17, 0.56, 1.08],
+  Z7: [0.04, 0, 0, 0.21, 0.78, 1.46],
+  Z8: [0.19, 0, 0.76, 0.92, 0.86, 1.78],
+  Z9: [0.77, 0, 0.35, 0.11, 0.55, 1.04],
+  Z10: [0.24, 0, 0.13, 0.51, 0.72, 1.42],
+  Z11: [0, 0.73, 0.15, 0.28, 0.9, 1.54],
+  Z12: [0, 0.92, 0.23, 0.91, 0.84, 2.24],
+};
+
+// Worn ground is paint, not a new navigation path. Anchor it on the
+// existing approaches and pass centres. Fade it before zone boundaries.
+export function trail(x, z, zone) {
+  const [ax, az] = zone.spawn;
+  const home = zone.passCorridor?.x ?? ax;
+  const bend = zone.passCorridor ? 0.32 : 1;
+  const u = z - az;
+  const offset = bend * (2.1 * Math.sin(u * 0.126) + 0.47 * Math.sin(u * 0.323) + 3.3 * Math.sin(u * 0.047));
+  const range = zone.passCorridor
+    ? Math.max(zone.passCorridor.zEnd - z, z - zone.passCorridor.zStart, 0)
+    : Math.abs(u) - 130;
+  const dx = x - home - offset;
+  // Fade before a signed distance from a different zone can interpolate across zero.
+  return [dx, Math.max(0, Math.min(1, 1 - range / 55, (16 - Math.abs(dx)) / 7))];
+}
+export function surfaceData(geo, x0, z0) {
+  const a = geo.attributes.position;
+  const biomes = new Float32Array(a.count * 4),
+    lane = new Float32Array(a.count * 4),
+    guide = new Float32Array(a.count * 3);
+  for (let i = 0; i < a.count; i++) {
+    const x = x0 + a.getX(i),
+      z = z0 + a.getZ(i),
+      zone = zoneAt(x, z),
+      r = regions[zone.id] ?? regions.Z1;
+    const [d, fade] = trail(x, z, zone);
+    guide.set([zone.passCorridor?.x ?? zone.spawn[0], zone.spawn[1], zone.passCorridor ? 0.32 : 1], 3 * i);
+    biomes.set(r.slice(0, 4), 4 * i);
+    lane.set([Math.max(-16, Math.min(16, d)), fade * r[4], r[5], zone.id === 'Z7' ? 1 : 0], 4 * i);
+  }
+  geo.setAttribute('landClimate', new T.BufferAttribute(biomes, 4));
+  geo.setAttribute('landGuide', new T.BufferAttribute(guide, 3));
+  geo.setAttribute('landTrail', new T.BufferAttribute(lane, 4));
+}
+const vary = 'varying vec2 fieldXZ; varying vec4 climate; varying vec4 way; varying vec3 guide;\n';
+const layers = `
+vec2 p=fieldXZ;
+float turf=climate.x, frost=climate.y, bog=climate.z, paved=climate.w;
+vec3 pool=texture2D(sward,mat2(.8,.6,-.6,.8)*p/25.1).rgb;
+float patchiness=clamp((pool.g-.19)*4.25,0.,1.);
+vec2 warp=(pool.rg-.30)*.69;
+vec2 mead=mat2(.96,-.28,.28,.96)*(p+warp)/4.7;
+vec2 crag=mat2(.8,.6,-.6,.8)*(p+.62*warp)/5.34;
+vec2 track=(p+.46*warp)/3.24;
+vec3 m=texture2D(sward,mead).rgb;
+vec3 r=texture2D(rocks,crag).rgb;
+vec3 l=texture2D(pavers,track).rgb;
+vec3 a=texture2D(swardN,mead).rgb;
+vec3 b=texture2D(rocksN,crag).rgb;
+vec3 c=texture2D(paversN,track).rgb;
+vec3 grass=texture2D(brush,mead*1.33).rgb;
+float mh=dot(m,vec3(.43,.5,.07)), rh=dot(r,vec3(.45,.43,.12)), lh=dot(l,vec3(.46,.44,.10));
+float scatter=patchiness-.46+(rh-.22)*1.36;
+float line=abs(way.x+warp.g*.84);
+float margin=(line-way.z)+scatter*.74+(mh-.295)*1.35;
+// A stone belongs to the path if its centre falls inside the verge.
+vec3 shape=texture2D(bounds,track).rgb;
+float gap=abs(way.x)-way.z;
+float centreGap=gap;
+if(abs(gap)<.75 && way.y>.0){
+ // Evaluate the same trail equation as trail() at a stable world point,
+ // even when the stone straddles two triangles in a bend.
+ vec2 anchor=track*3.24+(shape.gb*255.-128.)*(3.24/1024.);
+ float u=anchor.y-guide.y;
+ float curve=guide.z*dot(vec3(2.1,.47,3.3),sin(u*vec3(.126,.323,.047)));
+ centreGap=abs(anchor.x-guide.x-curve)-way.z;
+}
+float aa=clamp(fwidth(shape.r)*.55,.045,.26);
+float footprint=smoothstep(.5-aa,.5+aa,shape.r);
+float whole=1.-step(.0,centreGap);
+float core=1.-smoothstep(-.53,-.24,gap);
+float face=whole*footprint;
+float road=way.y*max(core,face);
+float edgeZone=smoothstep(-.54,-.30,gap);
+float edgeFace=face*edgeZone*way.y;
+float rim=whole*(1.-smoothstep(.49,.83,shape.r))*edgeZone*way.y;
+float joint=rim*smoothstep(.04,.43,shape.r);
+float side=smoothstep(-1.0,.26,margin)*(1.-smoothstep(.24,1.25,margin))*way.y;
+float stone=smoothstep(-.29,.27,scatter+.08-turf*.34);
+float loss=smoothstep(.0,.56,scatter+(lh-.4)*2.25);
+float broken=mix(.42,1.,loss);
+float cobble=clamp(road*broken+paved*.72*smoothstep(.14,.68,patchiness+lh-.39),0.,1.);
+cobble=max(cobble,edgeFace*.54);
+
+float grain=clamp((mh-.29)*3.8+.46,0.,1.);
+vec3 veld=mix(vec3(.15,.102,.081),vec3(.248,.315,.212),grain);
+veld=mix(veld,vec3(.099,.161,.118)+vec3(.136,.135,.058)*grain,bog*.89);
+veld+=vec3(.11,.18,.11)*grass.g-.087*grass.r;
+vec3 shale=vec3(.093,.083,.079)+vec3(.62,.6,.53)*rh;
+vec3 clay=mix(vec3(.104,.077,.069),vec3(.335,.263,.17),grain);
+vec3 soil=mix(clay,veld,turf);
+soil=mix(soil,shale,stone);
+soil=mix(soil,vec3(.254,.241,.211)*(.54+grain*.79),road*.85);
+vec3 slab=mix(vec3(.115,.111,.114),vec3(.414,.404,.399),smoothstep(.275,.55,lh));
+// Preserve mottling on exposed stones, including the darker ones.
+vec3 outer=vec3(.313,.304,.294)+.69*(lh-.41)+.11*(rh-.24);
+slab=mix(slab,outer,edgeFace*.76);
+soil=mix(soil,slab,cobble);
+soil*=1.-.14*joint;
+vec3 localTint=clamp(sqrt(max(vColor.rgb,vec3(.001)))*2.56,vec3(.39),vec3(1.43));
+soil*=mix(vec3(1.),localTint,.50);
+soil*=mix(vec3(1.),vec3(.80,.93,1.12),turf);
+float salt=way.w*smoothstep(.21,.79,rh+mh+scatter*.64-road*.4);
+soil=mix(soil,vec3(.56,.50,.42)*(1.18-rh),salt*.86);
+soil=mix(soil,vec3(.23,.201,.175)*(.72+mh),paved*clamp(.5-rh,.0,.37));
+float snow=smoothstep(.18,.94,frost*1.25+.25*scatter-.47*road-.34*stone-.21*cobble);
+vec3 cold=mix(vec3(.137,.19,.247),vec3(.53,.623,.696),clamp(mh*1.9+rh*.6,0.,1.));
+soil=mix(soil,cold,frost*(1.-snow)*.72);
+soil=mix(soil,vec3(.61,.69,.764)+.36*(mh-.29)+.18*(rh-.23),snow);
+float wet=bog*smoothstep(.12,.77,1.-patchiness+warp.g);
+soil*=1.-.21*wet;
+soil*=.90+.20*patchiness-.16*side;
+vec2 fine=mat2(.96,.28,-.28,.96)*(a.rg-.5);
+fine=mix(fine,mat2(.8,-.6,.6,.8)*(b.rg-.5),stone);
+fine=mix(fine,c.rg-.5,cobble);
+fine*=1.66-.88*snow-.79*wet;
+float mist=smoothstep(10.,31.,length(p-uPlayer));
+diffuseColor.rgb*=pow(max(soil,vec3(.018)),vec3(2.18));
+`;
+export async function terrainPaint(material) {
+  if (new URLSearchParams(location.search).get('materials') === '0') return false;
+  const loader = new T.TextureLoader();
+  const maps = {
+    sward: 'meadow-color.jpg',
+    swardN: 'meadow-detail.jpg',
+    rocks: 'outcrop-color.jpg',
+    rocksN: 'outcrop-detail.jpg',
+    pavers: 'lane-color.jpg',
+    bounds: 'lane-bounds.png',
+    paversN: 'lane-detail.jpg',
+    brush: 'strokes.png',
+  };
+  const textures = {};
+  try {
+    await Promise.all(
+      Object.entries(maps).map(async ([k, f]) => {
+        const tex = await loader.loadAsync('./assets/field07/' + f);
+        tex.wrapS = tex.wrapT = T.RepeatWrapping;
+        tex.colorSpace = T.NoColorSpace;
+        tex.anisotropy = 2;
+        textures[k] = { value: tex };
+      }),
+    );
+  } catch (e) {
+    console.warn('Ground materials unavailable', e);
+    return false;
+  }
+  const prev = material.onBeforeCompile;
+  material.customProgramCacheKey = () => 'land10-border';
+  material.onBeforeCompile = (shader, renderer) => {
+    prev(shader, renderer);
+    Object.assign(shader.uniforms, textures);
+    shader.vertexShader =
+      vary +
+      'attribute vec4 landClimate;attribute vec4 landTrail;attribute vec3 landGuide;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+   fieldXZ=(modelMatrix*vec4(position,1.)).xz;climate=landClimate;way=landTrail;guide=landGuide;`,
+      );
+    shader.fragmentShader =
+      vary +
+      'uniform vec2 uPlayer;uniform sampler2D ' +
+      Object.keys(maps).join(',') +
+      ';\n' +
+      shader.fragmentShader
+        .replace('#include <map_fragment>', layers)
+        .replace('#include <color_fragment>', '')
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `
+    float roughnessFactor=clamp(mix(mix(a.b,b.b,stone),c.b,cobble)-.40*wet-.08*frost,.41,.99);
+   `,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+    normal=normalize(normal+mat3(viewMatrix)*vec3(fine.x,0.,fine.y));
+   `,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+    outgoingLight=totalDiffuse+min(totalSpecular,vec3(.048))*(.19+.36*wet);
+    outgoingLight=mix(outgoingLight,fogColor,.37*mist);
+    #include <opaque_fragment>`,
+        );
+  };
+  material.needsUpdate = true;
+  return true;
+}
+
+// One small follow patch. Roots stay in world space across streamed tile
+// boundaries. Only exposed turf receives strokes, never a road or the ice.
+export function drawSedge(gfx, height) {
+  const cap = 6600,
+    geo = new T.BufferGeometry(),
+    coords = new Float32Array(cap * 9),
+    colors = new Float32Array(cap * 9);
+  const attrib = (name, array) =>
+    geo.setAttribute(name, new T.BufferAttribute(array, 3).setUsage(T.DynamicDrawUsage));
+  const roots = new Float32Array(cap * 9);
+  attrib('rootPoint', roots);
+  attrib('position', coords);
+  attrib('color', colors);
+  const mat = gfx.basic(0xffffff, { vertexColors: true, side: T.DoubleSide });
+  const clock = { value: 0 },
+    tone = { value: 1 },
+    base = mat.onBeforeCompile;
+  mat.customProgramCacheKey = () => 'sedge10';
+  mat.onBeforeCompile = (sh, renderer) => {
+    base(sh, renderer);
+    sh.uniforms.ripple = clock;
+    sh.uniforms.grassLight = tone;
+    sh.vertexShader =
+      'attribute vec3 rootPoint;uniform float ripple;uniform float grassLight;\n' +
+      sh.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+    #include <begin_vertex>
+    float heightScale=1.-smoothstep(6.5,14.,distance(rootPoint.xz,uPlayer));
+    transformed=mix(rootPoint,position,heightScale);
+    if(gl_VertexID%3==1){
+     transformed.x+=heightScale*.035*(sin(position.z*1.6+ripple)+.35*sin(position.x*3.1-ripple*2.));
+     
+    }
+    vColor.rgb*=grassLight;
+   `,
+      );
+  };
+  const mesh = new T.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  mesh.name = 'Moor sedge';
+  gfx.scene.add(mesh);
+  let lastX, lastZ;
+  return (dt, x, z) => {
+    clock.value += dt * 1.38;
+    tone.value =
+      0.29 + gfx.lights.hemi.intensity * 0.21 + gfx.lights.moon.color.r * gfx.lights.moon.intensity * 0.16;
+    const cx = Math.floor(x / 3) * 3,
+      cz = Math.floor(z / 3) * 3;
+    if (lastX === cx && lastZ === cz) return;
+    lastX = cx;
+    lastZ = cz;
+    let n = 0,
+      seed = 0;
+    const rand = () => ((seed = (Math.imul(1664525, seed) + 1013904223) | 0) >>> 0) / 4294967296;
+    for (let i = cx - 8; i <= cx + 10; i++)
+      for (let j = cz - 15; j <= cz + 6; j++) {
+        const zone = zoneAt(i, j),
+          type = regions[zone.id] ?? regions.Z1;
+        if (type[0] < 0.23) continue;
+        seed = Math.imul(i, 73856093) ^ Math.imul(j, 19349663);
+        const wave = 0.5 + 0.27 * Math.sin(i * 0.62 + j * 0.87) + 0.18 * Math.cos(j * 1.61 - i * 0.9);
+        for (let cl = 0; cl < 2; cl++) {
+          const px = i + rand(),
+            pz = j + rand();
+          const [d, fade] = trail(px, pz, zone);
+          const edge = Math.abs(d) - type[5];
+          if (fade > 0.2 && edge < 0.17) continue;
+          if (rand() > (0.23 + wave * 0.89) * type[0] + (fade > 0.2 && edge < 0.82 ? 0.4 : 0)) continue;
+          const y = height(px, pz),
+            h = 0.105 + 0.13 * rand() + 0.12 * type[2] + 0.08 * wave;
+          const tint = rand(),
+            glow = 0.042 + rand() * 0.131;
+          const blades = 5 + Math.floor(5 * rand());
+          for (let k = 0; k < blades && n < cap; k++) {
+            const lean = rand() * 2 - 1,
+              sx = px + lean * 0.145,
+              sz = pz + (rand() - 0.5) * 0.28,
+              w = 0.011 + 0.018 * rand(),
+              tall = h * (0.58 + 0.64 * rand()),
+              shade = glow * (0.5 + 0.61 * rand());
+            roots.set([sx, y - 0.054, sz, sx, y - 0.054, sz, sx, y - 0.054, sz], 9 * n);
+            coords.set(
+              [
+                sx - w,
+                y - 0.054,
+                sz,
+                sx + (0.23 + lean * 0.76) * tall,
+                y + tall,
+                sz - tall * 0.38,
+                sx + w,
+                y - 0.054,
+                sz,
+              ],
+              9 * n,
+            );
+            colors.set(
+              [
+                0.01,
+                0.012,
+                0.008,
+                shade * (0.58 + 0.57 * tint),
+                shade * (0.94 + 0.14 * tint),
+                shade * (0.38 + 0.24 * type[2]),
+                0.013,
+                0.016,
+                0.009,
+              ],
+              9 * n++,
+            );
+          }
+        }
+      }
+    geo.setDrawRange(0, n * 3);
+    mesh.visible = n > 0;
+    for (const attr of Object.values(geo.attributes)) {
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(0, n * 9);
+      attr.needsUpdate = true;
+    }
+  };
+}
