@@ -1,0 +1,24 @@
+# Candidate pack downloads (review only; nothing added to the game)
+Updated Dec 18, 2026, about 2:50 AM PT. Paths are relative to /workspace/still_here/open_world_assets/candidate_packs/.
+
+| # | Pack | Status | Path | Size | Formats in download | License | Source |
+|---|---|---|---|---|---|---|---|
+| 1 | Quaternius Medieval Village MegaKit (free Standard) | Downloaded | downloads/quaternius_medieval_village_megakit_standard/medieval_village_megakitstandard.zip | 100,025,527 B (95.4 MiB) | 176 glTF (+bin), 176 FBX, 176 OBJ; zip test OK | CC0 (License_Standard.txt) | https://opengameart.org/content/medieval-village-megakit (mirror of https://quaternius.com/packs/medievalvillagemegakit.html) |
+| 2 | System G6 Medieval Buildings Pack | Already downloaded, verified | _inspect/medieval_buildings_pack.7z | 8,442,065 B | .blend + PNG textures; 7z test OK | CC0 | https://opengameart.org/content/medieval-buildings-pack |
+| 3 | System G6 Medieval Props Pack | Already downloaded, verified | _inspect/medieval_props_pack.7z | 6,276,114 B | .blend + PNG textures; 7z test OK | CC0 | https://opengameart.org/content/medieval-props-pack |
+| 4 | System G6 Medieval Tavern Props Pack | Already downloaded, verified | _inspect/medieval_tavern_props_pack.7z | 4,108,583 B | .blend + PNG textures; 7z test OK | CC0 | https://opengameart.org/content/medieval-tavern-props-pack |
+| 5 | Modular Wooden Docks (loafbrr_1) | Downloaded | downloads/modular_wooden_docks/woodendock_fbxgltftextures.zip | 95,781,949 B (91.3 MiB) | 1 combined GLB (Glb/WoodenDockSet.glb, 308 meshes, valid header), 139 FBX for Unity + 139 FBX for Unreal, PNG/EXR textures; zip test OK | CC0 | https://opengameart.org/content/modular-wooden-docks |
+| 6 | Poly Haven Modular Wooden Pier (1k glTF) | Downloaded | downloads/polyhaven_modular_wooden_pier/ | 7,841,928 B | .gltf + .bin + 6 JPG textures; sizes and MD5 match the API, no missing references | CC0 | https://polyhaven.com/a/modular_wooden_pier |
+| 7 | 3TD Fantasy Ruins Pack | Already downloaded, verified | _inspect/3td_fantasy_ruins.zip | 30,991,009 B | 12 DAE + textures; zip test OK | CC0 (license PDF inside) | https://opengameart.org/content/3td-fantasy-ruins-pack |
+| 8 | 3TD Harbour Pack | Already downloaded, verified | _inspect/3td_harbour.zip | 18,334,387 B | 5 DAE + textures; zip test OK | CC0 (page; license RTF inside) | https://opengameart.org/content/3td-harbour-pack |
+| 9 | Quaternius Ultimate Modular Ruins | Downloaded | downloads/quaternius_ultimate_modular_ruins/Ultimate Modular Ruins Pack - Aug 2021/ | 74,398,399 B | 92 FBX, 66 OBJ, 91 Blend, textures; no glTF; no empty files | CC0 (License.txt) | Google Drive folder linked from https://quaternius.com/packs/ultimatemodularruins.html |
+| 10 | Poly Haven Modular Fort 01 (1k glTF) | Downloaded | downloads/polyhaven_modular_fort_01/ | 10,638,723 B | .gltf + .bin + 9 JPG textures; sizes and MD5 match, no missing references | CC0 | https://polyhaven.com/a/modular_fort_01 |
+| 11 | Poly Haven Cannon 01 (1k glTF) | Downloaded | downloads/polyhaven_cannon_01/ | 4,061,647 B | .gltf + .bin + 3 JPG textures; sizes and MD5 match, no missing references | CC0 | https://polyhaven.com/a/cannon_01 |
+| 12 | Kenney Castle Kit | Downloaded | downloads/kenney_castle_kit/kenney_castle-kit.zip | 2,232,589 B | 76 GLB, 76 FBX, 76 OBJ; zip test OK | CC0 (License.txt) | https://opengameart.org/content/castle-kit (mirror of https://kenney.nl/assets/castle-kit) |
+| A1 | Quaternius Ultimate Animated Animals | Downloaded from a GitHub copy | downloads/quaternius_ultimate_animated_animals/github_mirror/Ultimate-Animated-Animals-July-2021.zip | 47,917,799 B (45.7 MiB) | 12 glTF, 12 FBX, 12 OBJ, 12 Blend; zip test OK; all 12 animals have 12–13 animations | CC0 (License.txt inside) | https://github.com/Tekh-ops/Ultimate-Animated-Animals-July-2021 (copy of the pack from https://quaternius.com/packs/ultimateanimatedanimals.html). The official Google Drive folder was over its download quota. OBJ/Horse_White.obj and OBJ/Wolf.mtl in this copy match byte for byte the two files that came from Google Drive. |
+| A2 | Quaternius LowPoly Animated Farm Animal Pack | Already downloaded, verified | _inspect/q_farm_animals.zip | 6,965,696 B | FBX, OBJ, Blend; zip test OK | CC0 (License.txt) | https://opengameart.org/content/lowpoly-animated-farm-animal-pack |
+| A3 | Quaternius Animal Pack Vol.2 | Already downloaded, verified | _inspect/q_animal_vol2.zip | 2,069,972 B | FBX, OBJ, Blend; zip test OK | CC0 (page) | https://opengameart.org/content/animated-animales-low-poly |
+
+A1 note: The official Google Drive download was over quota, so the full pack was downloaded from the GitHub copy listed above.
+
+Totals: downloads/ is 295,084,556 B (about 281 MiB), including the 103,794 B partial A1 folder. The seven previously downloaded recommended archives in _inspect/ total 77,187,826 B (about 73.6 MiB).

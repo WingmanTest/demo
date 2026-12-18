@@ -1,0 +1,2007 @@
+{
+  "schemaVersion": "2.0-review-quality-pass",
+  "game": "Still Here",
+  "status": "review_only_pending_user_approval",
+  "targetPlatform": "iPhone Safari (Portrait 9:16, Three.js r170, WebGL2)",
+  "cameraReference": {
+    "fovDeg": 47,
+    "pitchDeg": 50,
+    "distanceM": 13.5,
+    "handedness": "right-handed",
+    "up": "+Y",
+    "units": "metres"
+  },
+  "verification": {
+    "engine": "Three.js r170 + GLTFLoader (Headless Chrome WebGL2)",
+    "webglErrors": 0,
+    "consoleErrors": 0,
+    "pivotIssues": 0,
+    "animalContent": "6 animated CC0 Quaternius species in animals/ per user 2:20 AM PT request (relayed by Prime); zero animal bones/skulls",
+    "v2WebglErrors": 0,
+    "v2ConsoleErrors": 0
+  },
+  "counts": {
+    "totalGlbs": 46,
+    "fromExistingPacks": 5,
+    "fromDownloadedCC0Models": 5,
+    "newCustomMeshes": 36,
+    "pbrTextureSets": 32,
+    "pbrTextureMaps": 96
+  },
+  "treeLodPairs": [
+    {
+      "lod0": "glbs/tree_black_pine_lod0.glb",
+      "lod1": "glbs/tree_black_pine_lod1.glb",
+      "recommendedSwapDistM": 24
+    },
+    {
+      "lod0": "glbs/tree_dead_gnarled_lod0.glb",
+      "lod1": "glbs/tree_dead_gnarled_lod1.glb",
+      "recommendedSwapDistM": 22
+    },
+    {
+      "lod0": "glbs/tree_twisted_moor_lod0.glb",
+      "lod1": "glbs/tree_twisted_moor_lod1.glb",
+      "recommendedSwapDistM": 24
+    }
+  ],
+  "previews": [
+    "previews/hero_diorama_day_9x16.png",
+    "previews/hero_diorama_night_9x16.png",
+    "previews/sheet_01_terrain_day_night.png",
+    "previews/sheet_02_rocks_cliffs_day_night.png",
+    "previews/sheet_03_stairs_climbables_day_night.png",
+    "previews/sheet_04_pass_walls_day_night.png",
+    "previews/sheet_05_trees_lod_day_night.png",
+    "previews/sheet_06_ruins_structures_day_night.png",
+    "previews/sheet_07_poi_landmarks_day_night.png"
+  ],
+  "assets": {
+    "terrain_vessmoor_moor": {
+      "file": "glbs/terrain_vessmoor_moor.glb",
+      "category": "terrain",
+      "zones": [
+        "Z1",
+        "Z4",
+        "Z10"
+      ],
+      "source_type": "existing_texture_new_mesh",
+      "source_ref": "Poly Haven CC0: forest_ground_04",
+      "tris": 384,
+      "size_bytes": 455316,
+      "size_kb": 444.6,
+      "dimensions_m_whd": [
+        6,
+        0.41,
+        6
+      ],
+      "pivot_min_y": 0
+    },
+    "terrain_bog_mud": {
+      "file": "glbs/terrain_bog_mud.glb",
+      "category": "terrain",
+      "zones": [
+        "Z2"
+      ],
+      "source_type": "existing_texture_new_mesh",
+      "source_ref": "Poly Haven CC0: brown_mud_03 (wet glossy bog mire)",
+      "tris": 384,
+      "size_bytes": 373848,
+      "size_kb": 365.1,
+      "dimensions_m_whd": [
+        6,
+        0.35,
+        6
+      ],
+      "pivot_min_y": 0
+    },
+    "terrain_corrick_cobble": {
+      "file": "glbs/terrain_corrick_cobble.glb",
+      "category": "terrain",
+      "zones": [
+        "Z1",
+        "Z3",
+        "Z8",
+        "Z10"
+      ],
+      "source_type": "existing_texture_new_mesh",
+      "source_ref": "Poly Haven CC0: grassy_cobblestone",
+      "tris": 384,
+      "size_bytes": 243772,
+      "size_kb": 238.1,
+      "dimensions_m_whd": [
+        6,
+        0.31,
+        6
+      ],
+      "pivot_min_y": 0
+    },
+    "terrain_burned_ash": {
+      "file": "glbs/terrain_burned_ash.glb",
+      "category": "terrain",
+      "zones": [
+        "Z3",
+        "Z8"
+      ],
+      "source_type": "existing_texture_new_mesh",
+      "source_ref": "Poly Haven CC0: burned_ground_01",
+      "tris": 384,
+      "size_bytes": 564156,
+      "size_kb": 550.9,
+      "dimensions_m_whd": [
+        6,
+        0.38,
+        6
+      ],
+      "pivot_min_y": 0
+    },
+    "terrain_highland_scree": {
+      "file": "glbs/terrain_highland_scree.glb",
+      "category": "terrain",
+      "zones": [
+        "Z2",
+        "Z4",
+        "Z9"
+      ],
+      "source_type": "existing_texture_new_mesh",
+      "source_ref": "Poly Haven CC0: rocky_terrain_02",
+      "tris": 384,
+      "size_bytes": 279724,
+      "size_kb": 273.2,
+      "dimensions_m_whd": [
+        6,
+        0.44,
+        6
+      ],
+      "pivot_min_y": 0
+    },
+    "terrain_hush_glacier": {
+      "file": "glbs/terrain_hush_glacier.glb",
+      "category": "terrain",
+      "zones": [
+        "Z5"
+      ],
+      "source_type": "existing_texture_new_mesh",
+      "source_ref": "ambientCG CC0: Ice002 (Outer Hush pale cracked glacier)",
+      "tris": 384,
+      "size_bytes": 236528,
+      "size_kb": 231,
+      "dimensions_m_whd": [
+        6,
+        0.41,
+        6
+      ],
+      "pivot_min_y": 0
+    },
+    "terrain_salt_limestone": {
+      "file": "glbs/terrain_salt_limestone.glb",
+      "category": "terrain",
+      "zones": [
+        "Z7",
+        "Z9"
+      ],
+      "source_type": "existing_texture_new_mesh",
+      "source_ref": "Poly Haven CC0: sandstone_cracks",
+      "tris": 384,
+      "size_bytes": 404256,
+      "size_kb": 394.8,
+      "dimensions_m_whd": [
+        6,
+        0.4,
+        6
+      ],
+      "pivot_min_y": 0
+    },
+    "terrain_vaelmyr_marble": {
+      "file": "glbs/terrain_vaelmyr_marble.glb",
+      "category": "terrain",
+      "zones": [
+        "Z6",
+        "Z12"
+      ],
+      "source_type": "existing_texture_new_mesh",
+      "source_ref": "ambientCG CC0: Marble012 (Vaelmyr veined white marble)",
+      "tris": 384,
+      "size_bytes": 279688,
+      "size_kb": 273.1,
+      "dimensions_m_whd": [
+        6,
+        0.3,
+        6
+      ],
+      "pivot_min_y": 0
+    },
+    "rock_boulder_mossy": {
+      "file": "glbs/rock_boulder_mossy.glb",
+      "category": "rocks_cliffs",
+      "zones": [
+        "Z1",
+        "Z2"
+      ],
+      "source_type": "existing_pack_retextured",
+      "source_ref": "Quaternius Rock_Medium_1 + Poly Haven CC0 mossy_rock",
+      "tris": 342,
+      "size_bytes": 190712,
+      "size_kb": 186.2,
+      "dimensions_m_whd": [
+        4.35,
+        3.05,
+        4.04
+      ],
+      "pivot_min_y": 0
+    },
+    "rock_boulder_dark": {
+      "file": "glbs/rock_boulder_dark.glb",
+      "category": "rocks_cliffs",
+      "zones": [
+        "Z3",
+        "Z4"
+      ],
+      "source_type": "existing_pack_retextured",
+      "source_ref": "Quaternius Rock_Medium_3 + Poly Haven CC0 dark_rock",
+      "tris": 522,
+      "size_bytes": 135936,
+      "size_kb": 132.8,
+      "dimensions_m_whd": [
+        4.96,
+        3.36,
+        5.04
+      ],
+      "pivot_min_y": 0
+    },
+    "cliff_outcrop_basalt": {
+      "file": "glbs/cliff_outcrop_basalt.glb",
+      "category": "rocks_cliffs",
+      "zones": [
+        "Z1",
+        "Z2",
+        "Z4"
+      ],
+      "source_type": "new",
+      "source_ref": "Sculpted dark basalt bluff + Poly Haven rock_face_03",
+      "tris": 320,
+      "size_bytes": 182380,
+      "size_kb": 178.1,
+      "dimensions_m_whd": [
+        5.92,
+        3.42,
+        4.94
+      ],
+      "pivot_min_y": 0
+    },
+    "sea_stack_coastal": {
+      "file": "glbs/sea_stack_coastal.glb",
+      "category": "rocks_cliffs",
+      "zones": [
+        "Z9"
+      ],
+      "source_type": "new",
+      "source_ref": "Weathered iron-rust coastal sea-stack + Poly Haven CC0 cliff_side",
+      "tris": 556,
+      "size_bytes": 177564,
+      "size_kb": 173.4,
+      "dimensions_m_whd": [
+        4.59,
+        7.5,
+        4.74
+      ],
+      "pivot_min_y": 0
+    },
+    "glacier_ice_spire": {
+      "file": "glbs/glacier_ice_spire.glb",
+      "category": "rocks_cliffs",
+      "zones": [
+        "Z5",
+        "Z6"
+      ],
+      "source_type": "new",
+      "source_ref": "Faceted glacier ice spire + ambientCG CC0 Ice002",
+      "tris": 72,
+      "size_bytes": 231844,
+      "size_kb": 226.4,
+      "dimensions_m_whd": [
+        3.74,
+        5.59,
+        2.13
+      ],
+      "pivot_min_y": 0
+    },
+    "stairs_stone_flight": {
+      "file": "glbs/stairs_stone_flight.glb",
+      "category": "stairs_climbables",
+      "zones": [
+        "Z2",
+        "Z4",
+        "Z9"
+      ],
+      "source_type": "new",
+      "source_ref": "Modular 0.32m-tread slate stairs + Poly Haven CC0 castle_wall_slates",
+      "tris": 360,
+      "size_bytes": 247892,
+      "size_kb": 242.1,
+      "dimensions_m_whd": [
+        4.68,
+        3.58,
+        4.84
+      ],
+      "pivot_min_y": 0
+    },
+    "stairs_ice_carved": {
+      "file": "glbs/stairs_ice_carved.glb",
+      "category": "stairs_climbables",
+      "zones": [
+        "Z5",
+        "Z6"
+      ],
+      "source_type": "new",
+      "source_ref": "Kethari carved blue-ice stairs + ambientCG CC0 Ice002",
+      "tris": 268,
+      "size_bytes": 242376,
+      "size_kb": 236.7,
+      "dimensions_m_whd": [
+        4.62,
+        3.75,
+        4.73
+      ],
+      "pivot_min_y": 0
+    },
+    "climbable_rock_lichen": {
+      "file": "glbs/climbable_rock_lichen.glb",
+      "category": "stairs_climbables",
+      "zones": [
+        "Z1",
+        "Z2",
+        "Z4",
+        "Z8"
+      ],
+      "source_type": "new",
+      "source_ref": "3-ledge mantle rock face with pale lichen climb cues + Poly Haven rock_face_03",
+      "tris": 432,
+      "size_bytes": 173660,
+      "size_kb": 169.6,
+      "dimensions_m_whd": [
+        4.38,
+        3.45,
+        3.78
+      ],
+      "pivot_min_y": 0
+    },
+    "climbable_ice_shelf": {
+      "file": "glbs/climbable_ice_shelf.glb",
+      "category": "stairs_climbables",
+      "zones": [
+        "Z5",
+        "Z6",
+        "Z11"
+      ],
+      "source_type": "new",
+      "source_ref": "3-ledge climbable blue-ice shelf with chipped frost footholds + Poly Haven snow_02",
+      "tris": 432,
+      "size_bytes": 217436,
+      "size_kb": 212.3,
+      "dimensions_m_whd": [
+        4.17,
+        3.6,
+        3.56
+      ],
+      "pivot_min_y": 0
+    },
+    "pass_wall_north_granite": {
+      "file": "glbs/pass_wall_north_granite.glb",
+      "category": "pass_walls",
+      "zones": [
+        "Z4"
+      ],
+      "source_type": "new",
+      "source_ref": "18m granite massif flank wall (North Pass) + Poly Haven CC0 dark_rock",
+      "tris": 588,
+      "size_bytes": 149632,
+      "size_kb": 146.1,
+      "dimensions_m_whd": [
+        12.49,
+        18.08,
+        6.51
+      ],
+      "pivot_min_y": 0
+    },
+    "pass_wall_salt_sheer": {
+      "file": "glbs/pass_wall_salt_sheer.glb",
+      "category": "pass_walls",
+      "zones": [
+        "Z7"
+      ],
+      "source_type": "new",
+      "source_ref": "16m sheer salt-limestone cliff wall (Salt Pass) + Poly Haven CC0 marble_rock_01",
+      "tris": 588,
+      "size_bytes": 197848,
+      "size_kb": 193.2,
+      "dimensions_m_whd": [
+        12.49,
+        16.08,
+        5.92
+      ],
+      "pivot_min_y": 0
+    },
+    "pass_wall_ice_break": {
+      "file": "glbs/pass_wall_ice_break.glb",
+      "category": "pass_walls",
+      "zones": [
+        "Z11"
+      ],
+      "source_type": "new",
+      "source_ref": "18m cracked deep-blue ice canyon wall (Ice-Break Road) + ambientCG CC0 Ice003",
+      "tris": 588,
+      "size_bytes": 209240,
+      "size_kb": 204.3,
+      "dimensions_m_whd": [
+        12.49,
+        18.08,
+        6.16
+      ],
+      "pivot_min_y": 0
+    },
+    "sealed_pass_barrier": {
+      "file": "glbs/sealed_pass_barrier.glb",
+      "category": "pass_walls",
+      "zones": [
+        "Z1",
+        "Z9"
+      ],
+      "source_type": "new",
+      "source_ref": "Post-60 sealed pass stone-rubble & iron barrier (Ulgrath Pass / Sea Road) + Poly Haven broken_wall & green_metal_rust",
+      "tris": 440,
+      "size_bytes": 262596,
+      "size_kb": 256.4,
+      "dimensions_m_whd": [
+        8.6,
+        5.2,
+        3.33
+      ],
+      "pivot_min_y": 0
+    },
+    "tree_black_pine_lod0": {
+      "file": "glbs/tree_black_pine_lod0.glb",
+      "category": "trees",
+      "zones": [
+        "Z1",
+        "Z2",
+        "Z4",
+        "Z10"
+      ],
+      "source_type": "existing_pack_tuned",
+      "source_ref": "Quaternius Nature Pine_5.gltf (dark-fantasy tuned)",
+      "tris": 1646,
+      "size_bytes": 801224,
+      "size_kb": 782.4,
+      "dimensions_m_whd": [
+        5.59,
+        7.6,
+        5.42
+      ],
+      "pivot_min_y": 0
+    },
+    "tree_dead_gnarled_lod0": {
+      "file": "glbs/tree_dead_gnarled_lod0.glb",
+      "category": "trees",
+      "zones": [
+        "Z2",
+        "Z3",
+        "Z4"
+      ],
+      "source_type": "existing_pack_tuned",
+      "source_ref": "Quaternius Nature DeadTree_2.gltf (dark-fantasy tuned)",
+      "tris": 1967,
+      "size_bytes": 979692,
+      "size_kb": 956.7,
+      "dimensions_m_whd": [
+        3.75,
+        6.43,
+        3.55
+      ],
+      "pivot_min_y": 0
+    },
+    "tree_twisted_moor_lod0": {
+      "file": "glbs/tree_twisted_moor_lod0.glb",
+      "category": "trees",
+      "zones": [
+        "Z1",
+        "Z2",
+        "Z8",
+        "Z9"
+      ],
+      "source_type": "existing_pack_tuned",
+      "source_ref": "Quaternius Nature TwistedTree_1.gltf (dark-fantasy tuned)",
+      "tris": 2104,
+      "size_bytes": 1059268,
+      "size_kb": 1034.4,
+      "dimensions_m_whd": [
+        5.32,
+        6.84,
+        4.56
+      ],
+      "pivot_min_y": 0
+    },
+    "tree_black_pine_lod1": {
+      "file": "glbs/tree_black_pine_lod1.glb",
+      "category": "trees",
+      "zones": [
+        "Z1",
+        "Z2",
+        "Z4",
+        "Z10"
+      ],
+      "source_type": "new",
+      "source_ref": "Real 3D distant LOD1 silhouette for tree_black_pine_lod0",
+      "tris": 92,
+      "size_bytes": 7988,
+      "size_kb": 7.8,
+      "dimensions_m_whd": [
+        3.8,
+        7.6,
+        3.71
+      ],
+      "pivot_min_y": 0
+    },
+    "tree_dead_gnarled_lod1": {
+      "file": "glbs/tree_dead_gnarled_lod1.glb",
+      "category": "trees",
+      "zones": [
+        "Z2",
+        "Z3",
+        "Z4"
+      ],
+      "source_type": "new",
+      "source_ref": "Real 3D distant LOD1 silhouette for tree_dead_gnarled_lod0",
+      "tris": 68,
+      "size_bytes": 5692,
+      "size_kb": 5.6,
+      "dimensions_m_whd": [
+        2.39,
+        5.98,
+        2.33
+      ],
+      "pivot_min_y": 0
+    },
+    "tree_twisted_moor_lod1": {
+      "file": "glbs/tree_twisted_moor_lod1.glb",
+      "category": "trees",
+      "zones": [
+        "Z1",
+        "Z2",
+        "Z8",
+        "Z9"
+      ],
+      "source_type": "new",
+      "source_ref": "Real 3D distant LOD1 silhouette for tree_twisted_moor_lod0",
+      "tris": 80,
+      "size_bytes": 9652,
+      "size_kb": 9.4,
+      "dimensions_m_whd": [
+        4.44,
+        6.3,
+        3.06
+      ],
+      "pivot_min_y": 0
+    },
+    "ruin_wall_broken": {
+      "file": "glbs/ruin_wall_broken.glb",
+      "category": "ruins_structures",
+      "zones": [
+        "Z1",
+        "Z2",
+        "Z10"
+      ],
+      "source_type": "new",
+      "source_ref": "Jagged mossy ruined wall + Poly Haven CC0 mossy_stone_wall",
+      "tris": 468,
+      "size_bytes": 179424,
+      "size_kb": 175.2,
+      "dimensions_m_whd": [
+        6,
+        3.91,
+        2.18
+      ],
+      "pivot_min_y": 0
+    },
+    "ruin_aqueduct_arch": {
+      "file": "glbs/ruin_aqueduct_arch.glb",
+      "category": "ruins_structures",
+      "zones": [
+        "Z3",
+        "Z9"
+      ],
+      "source_type": "new",
+      "source_ref": "Charred masonry aqueduct arch + Poly Haven medieval_blocks_05",
+      "tris": 168,
+      "size_bytes": 179288,
+      "size_kb": 175.1,
+      "dimensions_m_whd": [
+        8,
+        7.32,
+        2.3
+      ],
+      "pivot_min_y": 0
+    },
+    "causeway_boardwalk": {
+      "file": "glbs/causeway_boardwalk.glb",
+      "category": "ruins_structures",
+      "zones": [
+        "Z2",
+        "Z8"
+      ],
+      "source_type": "new",
+      "source_ref": "Weathered timber bog causeway / pier deck + Poly Haven weathered_planks",
+      "tris": 336,
+      "size_bytes": 84204,
+      "size_kb": 82.2,
+      "dimensions_m_whd": [
+        3.22,
+        1.65,
+        6
+      ],
+      "pivot_min_y": 0
+    },
+    "ostrand_verdigris_dome": {
+      "file": "glbs/ostrand_verdigris_dome.glb",
+      "category": "ruins_structures",
+      "zones": [
+        "Z8"
+      ],
+      "source_type": "new",
+      "source_ref": "Collapsed verdigris-bronze dome on stone drum + Poly Haven green_metal_rust & medieval_blocks_05",
+      "tris": 201,
+      "size_bytes": 208500,
+      "size_kb": 203.6,
+      "dimensions_m_whd": [
+        6.5,
+        5.37,
+        6.5
+      ],
+      "pivot_min_y": 0
+    },
+    "vaelmyr_marble_colonnade": {
+      "file": "glbs/vaelmyr_marble_colonnade.glb",
+      "category": "ruins_structures",
+      "zones": [
+        "Z6",
+        "Z12"
+      ],
+      "source_type": "new",
+      "source_ref": "Broken white-marble colonnade + ambientCG CC0 Marble012",
+      "tris": 192,
+      "size_bytes": 281096,
+      "size_kb": 274.5,
+      "dimensions_m_whd": [
+        7.4,
+        7.72,
+        2
+      ],
+      "pivot_min_y": 0
+    },
+    "poi_corrick_lantern_post": {
+      "file": "glbs/poi_corrick_lantern_post.glb",
+      "category": "poi_landmarks",
+      "zones": [
+        "Z1",
+        "Z2",
+        "Z10"
+      ],
+      "source_type": "new",
+      "source_ref": "Corrick & Causeway stone-and-iron road lantern + Poly Haven medieval_blocks_05",
+      "tris": 100,
+      "size_bytes": 175868,
+      "size_kb": 171.7,
+      "dimensions_m_whd": [
+        1.56,
+        4.5,
+        1.1
+      ],
+      "pivot_min_y": 0
+    },
+    "poi_turnback_cairn": {
+      "file": "glbs/poi_turnback_cairn.glb",
+      "category": "poi_landmarks",
+      "zones": [
+        "Z1",
+        "Z3",
+        "Z4"
+      ],
+      "source_type": "new",
+      "source_ref": "Wayfarer stacked stone cairn + iron marker staff + Poly Haven rocky_terrain_03",
+      "tris": 440,
+      "size_bytes": 406632,
+      "size_kb": 397.1,
+      "dimensions_m_whd": [
+        2.67,
+        3.69,
+        2.45
+      ],
+      "pivot_min_y": 0
+    },
+    "poi_brazen_beacon": {
+      "file": "glbs/poi_brazen_beacon.glb",
+      "category": "poi_landmarks",
+      "zones": [
+        "Z2",
+        "Z9"
+      ],
+      "source_type": "new",
+      "source_ref": "Coastal Brazen Beacon signal tower + Poly Haven broken_wall & green_metal_rust",
+      "tris": 220,
+      "size_bytes": 234660,
+      "size_kb": 229.2,
+      "dimensions_m_whd": [
+        3.7,
+        6.79,
+        3.7
+      ],
+      "pivot_min_y": 0
+    },
+    "poi_vaelmyr_crown_spire": {
+      "file": "glbs/poi_vaelmyr_crown_spire.glb",
+      "category": "poi_landmarks",
+      "zones": [
+        "Z6",
+        "Z12"
+      ],
+      "source_type": "new",
+      "source_ref": "Vaelmyr fractured white-marble spire + Poly Haven marble_01",
+      "tris": 164,
+      "size_bytes": 272528,
+      "size_kb": 266.1,
+      "dimensions_m_whd": [
+        4.4,
+        8.8,
+        4.4
+      ],
+      "pivot_min_y": 0
+    },
+    "poi_empty_throne_dais": {
+      "file": "glbs/poi_empty_throne_dais.glb",
+      "category": "poi_landmarks",
+      "zones": [
+        "Z8",
+        "Z12"
+      ],
+      "source_type": "new",
+      "source_ref": "Stepped imperial dais + empty verdigris-bronze throne + Poly Haven medieval_blocks_05 & green_metal_rust",
+      "tris": 132,
+      "size_bytes": 208212,
+      "size_kb": 203.3,
+      "dimensions_m_whd": [
+        6,
+        4.2,
+        6
+      ],
+      "pivot_min_y": 0
+    },
+    "terrain_ostrand_coast": {
+      "file": "glbs/terrain_ostrand_coast.glb",
+      "category": "terrain",
+      "zones": [
+        "Z8"
+      ],
+      "source_type": "existing_texture_new_mesh",
+      "source_ref": "Poly Haven CC0: coast_land_rocks_01 (Ostrand dark wet coastal bedrock)",
+      "tris": 384,
+      "size_bytes": 338088,
+      "size_kb": 330.2,
+      "dimensions_m_whd": [
+        6,
+        0.4,
+        6
+      ],
+      "pivot_min_y": 0
+    },
+    "terrain_cullow_headland": {
+      "file": "glbs/terrain_cullow_headland.glb",
+      "category": "terrain",
+      "zones": [
+        "Z9"
+      ],
+      "source_type": "existing_texture_new_mesh",
+      "source_ref": "Poly Haven CC0: coast_sand_rocks_02 (Cullow mossy coastal headland)",
+      "tris": 384,
+      "size_bytes": 338672,
+      "size_kb": 330.7,
+      "dimensions_m_whd": [
+        6,
+        0.43,
+        6
+      ],
+      "pivot_min_y": 0
+    },
+    "terrain_hush_deep_ice": {
+      "file": "glbs/terrain_hush_deep_ice.glb",
+      "category": "terrain",
+      "zones": [
+        "Z6",
+        "Z11"
+      ],
+      "source_type": "existing_texture_new_mesh",
+      "source_ref": "ambientCG CC0: Ice003 (Melt-Tunnels & Ice-Break deep blue glacier ice)",
+      "tris": 384,
+      "size_bytes": 183080,
+      "size_kb": 178.8,
+      "dimensions_m_whd": [
+        6,
+        0.42,
+        6
+      ],
+      "pivot_min_y": 0
+    },
+    "ruin_brick_kiln_wall": {
+      "file": "glbs/ruin_brick_kiln_wall.glb",
+      "category": "ruins_structures",
+      "zones": [
+        "Z3",
+        "Z8"
+      ],
+      "source_type": "new",
+      "source_ref": "Broken brick foundry/kiln corner ruin + Poly Haven CC0 castle_brick_broken_06",
+      "tris": 36,
+      "size_bytes": 222908,
+      "size_kb": 217.7,
+      "dimensions_m_whd": [
+        5.12,
+        5.1,
+        4.02
+      ],
+      "pivot_min_y": 0
+    },
+    "ph_rock_face_cliff": {
+      "file": "glbs/ph_rock_face_cliff.glb",
+      "category": "rocks_cliffs",
+      "zones": [
+        "Z4"
+      ],
+      "source_type": "downloaded_cc0_model",
+      "source_ref": "Poly Haven CC0 model: rock_face_01 (decimated for mobile)",
+      "tris": 1100,
+      "size_bytes": 179392,
+      "size_kb": 175.2,
+      "dimensions_m_whd": [
+        8.3,
+        6.03,
+        6.45
+      ],
+      "pivot_min_y": 0
+    },
+    "ph_stratified_cliff": {
+      "file": "glbs/ph_stratified_cliff.glb",
+      "category": "rocks_cliffs",
+      "zones": [
+        "Z7"
+      ],
+      "source_type": "downloaded_cc0_model",
+      "source_ref": "Poly Haven CC0 model: namaqualand_cliff_01 (decimated for mobile)",
+      "tris": 1415,
+      "size_bytes": 164652,
+      "size_kb": 160.8,
+      "dimensions_m_whd": [
+        10,
+        5.92,
+        5.31
+      ],
+      "pivot_min_y": 0
+    },
+    "ph_coastal_cliff": {
+      "file": "glbs/ph_coastal_cliff.glb",
+      "category": "rocks_cliffs",
+      "zones": [
+        "Z9"
+      ],
+      "source_type": "downloaded_cc0_model",
+      "source_ref": "Poly Haven CC0 model: coastal_cliff_01 (decimated for mobile)",
+      "tris": 6927,
+      "size_bytes": 298028,
+      "size_kb": 291,
+      "dimensions_m_whd": [
+        13.99,
+        1.56,
+        1.67
+      ],
+      "pivot_min_y": 0
+    },
+    "ph_mossy_boulder_cluster": {
+      "file": "glbs/ph_mossy_boulder_cluster.glb",
+      "category": "rocks_cliffs",
+      "zones": [
+        "Z1",
+        "Z2"
+      ],
+      "source_type": "downloaded_cc0_model",
+      "source_ref": "Poly Haven CC0 model: rock_moss_set_01 (decimated for mobile)",
+      "tris": 1887,
+      "size_bytes": 152172,
+      "size_kb": 148.6,
+      "dimensions_m_whd": [
+        11.69,
+        2.59,
+        10.25
+      ],
+      "pivot_min_y": 0
+    },
+    "ph_dead_tree_trunk": {
+      "file": "glbs/ph_dead_tree_trunk.glb",
+      "category": "trees",
+      "zones": [
+        "Z2",
+        "Z3",
+        "Z4"
+      ],
+      "source_type": "downloaded_cc0_model",
+      "source_ref": "Poly Haven CC0 model: dead_tree_trunk (decimated for mobile)",
+      "tris": 1527,
+      "size_bytes": 176164,
+      "size_kb": 172,
+      "dimensions_m_whd": [
+        6.49,
+        0.63,
+        0.58
+      ],
+      "pivot_min_y": 0
+    }
+  },
+  "textureLibrary": {
+    "broken_wall": {
+      "id": "broken_wall",
+      "diff_size": 512,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 76726,
+        "nor": 78908,
+        "rough": 44630
+      },
+      "ktx2_bytes": {
+        "diff": 59317,
+        "nor": 244020,
+        "rough": 44375
+      }
+    },
+    "brown_mud_02": {
+      "id": "brown_mud_02",
+      "diff_size": 1024,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 230515,
+        "nor": 97195,
+        "rough": 53604
+      },
+      "ktx2_bytes": {
+        "diff": 158238,
+        "nor": 246196,
+        "rough": 46316
+      }
+    },
+    "burned_ground_01": {
+      "id": "burned_ground_01",
+      "diff_size": 1024,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 472524,
+        "nor": 57970,
+        "rough": 30216
+      },
+      "ktx2_bytes": {
+        "diff": 179594,
+        "nor": 231866,
+        "rough": 38821
+      }
+    },
+    "forest_ground_04": {
+      "id": "forest_ground_04",
+      "diff_size": 1024,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 343256,
+        "nor": 77955,
+        "rough": 33189
+      },
+      "ktx2_bytes": {
+        "diff": 165633,
+        "nor": 241353,
+        "rough": 40543
+      }
+    },
+    "grassy_cobblestone": {
+      "id": "grassy_cobblestone",
+      "diff_size": 1024,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 161097,
+        "nor": 57175,
+        "rough": 17018
+      },
+      "ktx2_bytes": {
+        "diff": 152174,
+        "nor": 235964,
+        "rough": 27202
+      }
+    },
+    "green_metal_rust": {
+      "id": "green_metal_rust",
+      "diff_size": 512,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 15857,
+        "nor": 5484,
+        "rough": 10666
+      },
+      "ktx2_bytes": {
+        "diff": 26378,
+        "nor": 39239,
+        "rough": 15268
+      }
+    },
+    "marble_01": {
+      "id": "marble_01",
+      "diff_size": 512,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 25368,
+        "nor": 3698,
+        "rough": 13496
+      },
+      "ktx2_bytes": {
+        "diff": 41438,
+        "nor": 12293,
+        "rough": 17588
+      }
+    },
+    "medieval_blocks_05": {
+      "id": "medieval_blocks_05",
+      "diff_size": 512,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 64905,
+        "nor": 82072,
+        "rough": 22551
+      },
+      "ktx2_bytes": {
+        "diff": 58913,
+        "nor": 244897,
+        "rough": 32605
+      }
+    },
+    "rock_face_03": {
+      "id": "rock_face_03",
+      "diff_size": 512,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 55125,
+        "nor": 67881,
+        "rough": 37849
+      },
+      "ktx2_bytes": {
+        "diff": 54724,
+        "nor": 240711,
+        "rough": 42459
+      }
+    },
+    "rocky_terrain_02": {
+      "id": "rocky_terrain_02",
+      "diff_size": 1024,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 201293,
+        "nor": 51802,
+        "rough": 21547
+      },
+      "ktx2_bytes": {
+        "diff": 158396,
+        "nor": 234346,
+        "rough": 34229
+      }
+    },
+    "rocky_terrain_03": {
+      "id": "rocky_terrain_03",
+      "diff_size": 1024,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 255407,
+        "nor": 84541,
+        "rough": 28404
+      },
+      "ktx2_bytes": {
+        "diff": 175258,
+        "nor": 239367,
+        "rough": 37277
+      }
+    },
+    "sandstone_cracks": {
+      "id": "sandstone_cracks",
+      "diff_size": 1024,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 295990,
+        "nor": 72822,
+        "rough": 33609
+      },
+      "ktx2_bytes": {
+        "diff": 162034,
+        "nor": 239852,
+        "rough": 40135
+      }
+    },
+    "snow_02": {
+      "id": "snow_02",
+      "diff_size": 1024,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 128861,
+        "nor": 54397,
+        "rough": 10622
+      },
+      "ktx2_bytes": {
+        "diff": 134717,
+        "nor": 232241,
+        "rough": 15557
+      }
+    },
+    "weathered_planks": {
+      "id": "weathered_planks",
+      "diff_size": 512,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 32837,
+        "nor": 20105,
+        "rough": 6350
+      },
+      "ktx2_bytes": {
+        "diff": 46545,
+        "nor": 144386,
+        "rough": 7545
+      }
+    },
+    "brown_mud_03": {
+      "id": "brown_mud_03",
+      "diff_size": 1024,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 229735,
+        "nor": 92323,
+        "rough": 59687
+      },
+      "ktx2_bytes": {
+        "diff": 158488,
+        "nor": 243097,
+        "rough": 47190
+      }
+    },
+    "castle_brick_broken_06": {
+      "id": "castle_brick_broken_06",
+      "diff_size": 512,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 89113,
+        "nor": 83603,
+        "rough": 63708
+      },
+      "ktx2_bytes": {
+        "diff": 65178,
+        "nor": 243471,
+        "rough": 46817
+      }
+    },
+    "castle_wall_slates": {
+      "id": "castle_wall_slates",
+      "diff_size": 512,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 80223,
+        "nor": 82581,
+        "rough": 77947
+      },
+      "ktx2_bytes": {
+        "diff": 59522,
+        "nor": 242799,
+        "rough": 49461
+      }
+    },
+    "cliff_side": {
+      "id": "cliff_side",
+      "diff_size": 512,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 54338,
+        "nor": 70137,
+        "rough": 18755
+      },
+      "ktx2_bytes": {
+        "diff": 57301,
+        "nor": 240580,
+        "rough": 34599
+      }
+    },
+    "coast_land_rocks_01": {
+      "id": "coast_land_rocks_01",
+      "diff_size": 1024,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 230303,
+        "nor": 74480,
+        "rough": 28860
+      },
+      "ktx2_bytes": {
+        "diff": 167550,
+        "nor": 232350,
+        "rough": 41411
+      }
+    },
+    "coast_sand_rocks_02": {
+      "id": "coast_sand_rocks_02",
+      "diff_size": 1024,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 212757,
+        "nor": 85768,
+        "rough": 39887
+      },
+      "ktx2_bytes": {
+        "diff": 165523,
+        "nor": 238380,
+        "rough": 43912
+      }
+    },
+    "dark_rock": {
+      "id": "dark_rock",
+      "diff_size": 512,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 24594,
+        "nor": 58476,
+        "rough": 38704
+      },
+      "ktx2_bytes": {
+        "diff": 44371,
+        "nor": 234128,
+        "rough": 43402
+      }
+    },
+    "ice002": {
+      "id": "ice002",
+      "diff_size": 1024,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 183758,
+        "nor": 13288,
+        "rough": 34439
+      },
+      "ktx2_bytes": {
+        "diff": 160783,
+        "nor": 198258,
+        "rough": 42310
+      }
+    },
+    "ice003": {
+      "id": "ice003",
+      "diff_size": 1024,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 140616,
+        "nor": 6395,
+        "rough": 30798
+      },
+      "ktx2_bytes": {
+        "diff": 136255,
+        "nor": 149802,
+        "rough": 40886
+      }
+    },
+    "marble012": {
+      "id": "marble012",
+      "diff_size": 1024,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 243947,
+        "nor": 1910,
+        "rough": 30441
+      },
+      "ktx2_bytes": {
+        "diff": 152524,
+        "nor": 21533,
+        "rough": 41198
+      }
+    },
+    "marble_rock_01": {
+      "id": "marble_rock_01",
+      "diff_size": 512,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 81069,
+        "nor": 51545,
+        "rough": 36868
+      },
+      "ktx2_bytes": {
+        "diff": 57765,
+        "nor": 228475,
+        "rough": 42946
+      }
+    },
+    "mossy_rock": {
+      "id": "mossy_rock",
+      "diff_size": 512,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 82295,
+        "nor": 52424,
+        "rough": 56991
+      },
+      "ktx2_bytes": {
+        "diff": 61052,
+        "nor": 227685,
+        "rough": 46905
+      }
+    },
+    "mossy_stone_wall": {
+      "id": "mossy_stone_wall",
+      "diff_size": 512,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 62837,
+        "nor": 76283,
+        "rough": 22059
+      },
+      "ktx2_bytes": {
+        "diff": 55898,
+        "nor": 233884,
+        "rough": 37195
+      }
+    },
+    "pine_bark": {
+      "id": "pine_bark",
+      "diff_size": 512,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 53721,
+        "nor": 70945,
+        "rough": 25655
+      },
+      "ktx2_bytes": {
+        "diff": 55850,
+        "nor": 241141,
+        "rough": 39291
+      }
+    },
+    "brown_mud_rocks_01": {
+      "id": "brown_mud_rocks_01",
+      "diff_size": 1024,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 413516,
+        "nor": 102912,
+        "rough": 124904
+      },
+      "ktx2_bytes": {
+        "diff": 185316,
+        "nor": 240679,
+        "rough": 51092
+      }
+    },
+    "marble_cliff_01": {
+      "id": "marble_cliff_01",
+      "diff_size": 512,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 72247,
+        "nor": 64642,
+        "rough": 49271
+      },
+      "ktx2_bytes": {
+        "diff": 60181,
+        "nor": 243066,
+        "rough": 45958
+      }
+    },
+    "medieval_wall_01": {
+      "id": "medieval_wall_01",
+      "diff_size": 512,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 55606,
+        "nor": 58981,
+        "rough": 23659
+      },
+      "ktx2_bytes": {
+        "diff": 55808,
+        "nor": 231711,
+        "rough": 32901
+      }
+    },
+    "snow_01": {
+      "id": "snow_01",
+      "diff_size": 1024,
+      "nor_size": 512,
+      "rough_size": 512,
+      "jpg_bytes": {
+        "diff": 151888,
+        "nor": 86126,
+        "rough": 23812
+      },
+      "ktx2_bytes": {
+        "diff": 148399,
+        "nor": 240384,
+        "rough": 38148
+      }
+    }
+  },
+  "v2Counts": {
+    "revisedV2Glbs": 17,
+    "animatedAnimalGlbs": 6,
+    "v2Previews": 9
+  },
+  "v2Previews": [
+    "v2/previews/pass_corridor_day_9x16.png",
+    "v2/previews/pass_corridor_night_9x16.png",
+    "v2/previews/v2_sheet_01_pass_walls_day_night.png",
+    "v2/previews/v2_sheet_02_climbables_stairs_day_night.png",
+    "v2/previews/v2_sheet_03_trees_lod_day_night.png",
+    "v2/previews/v2_sheet_04_ruins_landmarks_day_night.png",
+    "v2/previews/v2_sheet_05_animals_day_night.png",
+    "v2/previews/v2_sheet_06_terrain_day_night.png",
+    "v2/previews/v2_sheet_07_rocks_cliffs_day_night.png"
+  ],
+  "v2Assets": {
+    "pass_wall_north_granite_v2": {
+      "file": "v2/glbs/pass_wall_north_granite_v2.glb",
+      "category": "pass_walls",
+      "zones": [
+        "Z4"
+      ],
+      "source_type": "downloaded_cc0_model_kitbash",
+      "source_ref": "Layered Poly Haven rock_face_01 granite massifs + rock_face_03 PBR (modular pass wall)",
+      "tris": 3245,
+      "size_bytes": 301148,
+      "size_kb": 294.1,
+      "dimensions_m_whd": [
+        14.68,
+        16.91,
+        6.67
+      ],
+      "pivot_min_y": 0
+    },
+    "pass_wall_salt_sheer_v2": {
+      "file": "v2/glbs/pass_wall_salt_sheer_v2.glb",
+      "category": "pass_walls",
+      "zones": [
+        "Z7"
+      ],
+      "source_type": "downloaded_cc0_model_kitbash",
+      "source_ref": "Layered Poly Haven namaqualand_cliff_01 stratified overhangs + marble_rock_01 PBR",
+      "tris": 7075,
+      "size_bytes": 492732,
+      "size_kb": 481.2,
+      "dimensions_m_whd": [
+        18.58,
+        17.38,
+        7.18
+      ],
+      "pivot_min_y": 0
+    },
+    "pass_wall_ice_break_v2": {
+      "file": "v2/glbs/pass_wall_ice_break_v2.glb",
+      "category": "pass_walls",
+      "zones": [
+        "Z11"
+      ],
+      "source_type": "downloaded_cc0_model_kitbash",
+      "source_ref": "Jagged fractured glacier canyon wall (rock_face_01 + sculpted ice crest teeth + Ice003/Ice002)",
+      "tris": 1743,
+      "size_bytes": 479044,
+      "size_kb": 467.8,
+      "dimensions_m_whd": [
+        14.12,
+        17.47,
+        6.33
+      ],
+      "pivot_min_y": 0
+    },
+    "climbable_rock_lichen_v2": {
+      "file": "v2/glbs/climbable_rock_lichen_v2.glb",
+      "category": "stairs_climbables",
+      "zones": [
+        "Z1",
+        "Z2",
+        "Z4",
+        "Z8"
+      ],
+      "source_type": "downloaded_cc0_model_kitbash",
+      "source_ref": "Natural 3-ledge stepped rock climb from Poly Haven rock_moss_set_01 (no boxes, no white strips)",
+      "tris": 3784,
+      "size_bytes": 530124,
+      "size_kb": 517.7,
+      "dimensions_m_whd": [
+        3.68,
+        2.94,
+        4.74
+      ],
+      "pivot_min_y": 0
+    },
+    "climbable_ice_shelf_v2": {
+      "file": "v2/glbs/climbable_ice_shelf_v2.glb",
+      "category": "stairs_climbables",
+      "zones": [
+        "Z5",
+        "Z6",
+        "Z11"
+      ],
+      "source_type": "downloaded_cc0_model_kitbash",
+      "source_ref": "Natural 3-ledge stepped blue-ice glacier climb from rock_face_01 + Ice002/Ice003 (no boxes, no white strips)",
+      "tris": 1796,
+      "size_bytes": 478916,
+      "size_kb": 467.7,
+      "dimensions_m_whd": [
+        3.25,
+        3.45,
+        4
+      ],
+      "pivot_min_y": 0
+    },
+    "tree_black_pine_lod0_v2": {
+      "file": "v2/glbs/tree_black_pine_lod0_v2.glb",
+      "category": "trees",
+      "zones": [
+        "Z1",
+        "Z2",
+        "Z4",
+        "Z10"
+      ],
+      "source_type": "existing_pack_tuned",
+      "source_ref": "Quaternius Nature Pine_5.gltf (LOD0)",
+      "tris": 1646,
+      "size_bytes": 801208,
+      "size_kb": 782.4,
+      "dimensions_m_whd": [
+        5.59,
+        7.6,
+        5.42
+      ],
+      "pivot_min_y": 0
+    },
+    "tree_black_pine_lod1_v2": {
+      "file": "v2/glbs/tree_black_pine_lod1_v2.glb",
+      "category": "trees",
+      "zones": [
+        "Z1",
+        "Z2",
+        "Z4",
+        "Z10"
+      ],
+      "source_type": "existing_pack_decimated_lod1",
+      "source_ref": "Quaternius Nature Pine_5.gltf (Direct decimated LOD1 <300 tris, exact silhouette & color match)",
+      "tris": 279,
+      "size_bytes": 718912,
+      "size_kb": 702.1,
+      "dimensions_m_whd": [
+        5.59,
+        7.62,
+        5.08
+      ],
+      "pivot_min_y": 0
+    },
+    "tree_dead_gnarled_lod0_v2": {
+      "file": "v2/glbs/tree_dead_gnarled_lod0_v2.glb",
+      "category": "trees",
+      "zones": [
+        "Z2",
+        "Z3",
+        "Z4"
+      ],
+      "source_type": "existing_pack_tuned",
+      "source_ref": "Quaternius Nature DeadTree_2.gltf (LOD0)",
+      "tris": 1599,
+      "size_bytes": 945256,
+      "size_kb": 923.1,
+      "dimensions_m_whd": [
+        3.87,
+        6.63,
+        3.66
+      ],
+      "pivot_min_y": 0
+    },
+    "tree_dead_gnarled_lod1_v2": {
+      "file": "v2/glbs/tree_dead_gnarled_lod1_v2.glb",
+      "category": "trees",
+      "zones": [
+        "Z2",
+        "Z3",
+        "Z4"
+      ],
+      "source_type": "existing_pack_decimated_lod1",
+      "source_ref": "Quaternius Nature DeadTree_2.gltf (Direct decimated LOD1 <300 tris, exact silhouette & color match)",
+      "tris": 426,
+      "size_bytes": 819144,
+      "size_kb": 799.9,
+      "dimensions_m_whd": [
+        3.86,
+        6.59,
+        3.61
+      ],
+      "pivot_min_y": 0
+    },
+    "tree_twisted_moor_lod0_v2": {
+      "file": "v2/glbs/tree_twisted_moor_lod0_v2.glb",
+      "category": "trees",
+      "zones": [
+        "Z1",
+        "Z2",
+        "Z8",
+        "Z9"
+      ],
+      "source_type": "existing_pack_tuned",
+      "source_ref": "Quaternius Nature CommonTree_3.gltf (dark gnarled moorland tree, LOD0)",
+      "tris": 1700,
+      "size_bytes": 890152,
+      "size_kb": 869.3,
+      "dimensions_m_whd": [
+        3.08,
+        7.1,
+        3.13
+      ],
+      "pivot_min_y": 0
+    },
+    "tree_twisted_moor_lod1_v2": {
+      "file": "v2/glbs/tree_twisted_moor_lod1_v2.glb",
+      "category": "trees",
+      "zones": [
+        "Z1",
+        "Z2",
+        "Z8",
+        "Z9"
+      ],
+      "source_type": "existing_pack_decimated_lod1",
+      "source_ref": "Quaternius Nature CommonTree_3.gltf (Direct decimated LOD1 <300 tris, exact match)",
+      "tris": 312,
+      "size_bytes": 764644,
+      "size_kb": 746.7,
+      "dimensions_m_whd": [
+        3.01,
+        7.09,
+        3.19
+      ],
+      "pivot_min_y": 0
+    },
+    "ostrand_verdigris_dome_v2": {
+      "file": "v2/glbs/ostrand_verdigris_dome_v2.glb",
+      "category": "ruins_structures",
+      "zones": [
+        "Z8"
+      ],
+      "source_type": "existing_pack_kitbash",
+      "source_ref": "Kitbashed kit.glb tower base + pillars + rubble + ribbed breached verdigris dome",
+      "tris": 3358,
+      "size_bytes": 630376,
+      "size_kb": 615.6,
+      "dimensions_m_whd": [
+        11.77,
+        6.45,
+        8.61
+      ],
+      "pivot_min_y": 0
+    },
+    "poi_brazen_beacon_v2": {
+      "file": "v2/glbs/poi_brazen_beacon_v2.glb",
+      "category": "poi_landmarks",
+      "zones": [
+        "Z2",
+        "Z9"
+      ],
+      "source_type": "existing_pack_kitbash",
+      "source_ref": "Kitbashed kit.glb stone tower + rubble + ribbed verdigris brazier cage & glowing embers",
+      "tris": 2068,
+      "size_bytes": 395632,
+      "size_kb": 386.4,
+      "dimensions_m_whd": [
+        5.61,
+        7.82,
+        4.98
+      ],
+      "pivot_min_y": 0
+    },
+    "poi_empty_throne_dais_v2": {
+      "file": "v2/glbs/poi_empty_throne_dais_v2.glb",
+      "category": "poi_landmarks",
+      "zones": [
+        "Z8",
+        "Z12"
+      ],
+      "source_type": "existing_pack_kitbash",
+      "source_ref": "Stepped dais + kit.glb broken pillars/rubble + carved Gothic verdigris imperial throne",
+      "tris": 778,
+      "size_bytes": 263108,
+      "size_kb": 256.9,
+      "dimensions_m_whd": [
+        7.3,
+        4.82,
+        6.4
+      ],
+      "pivot_min_y": 0
+    },
+    "ruin_aqueduct_arch_v2": {
+      "file": "v2/glbs/ruin_aqueduct_arch_v2.glb",
+      "category": "ruins_structures",
+      "zones": [
+        "Z3",
+        "Z9"
+      ],
+      "source_type": "existing_pack_kitbash",
+      "source_ref": "Kitbashed kit.glb h_arch + d_pillar + d_wall_broken + d_rubble_large charred stone aqueduct",
+      "tris": 1923,
+      "size_bytes": 376356,
+      "size_kb": 367.5,
+      "dimensions_m_whd": [
+        11.61,
+        7.6,
+        3.88
+      ],
+      "pivot_min_y": 0
+    },
+    "vaelmyr_marble_colonnade_v2": {
+      "file": "v2/glbs/vaelmyr_marble_colonnade_v2.glb",
+      "category": "ruins_structures",
+      "zones": [
+        "Z6",
+        "Z12"
+      ],
+      "source_type": "existing_pack_kitbash",
+      "source_ref": "Kitbashed kit.glb d_wall_arched + h_pillar + d_rubble_half in veined white Marble012",
+      "tris": 1292,
+      "size_bytes": 374308,
+      "size_kb": 365.5,
+      "dimensions_m_whd": [
+        9.1,
+        6.39,
+        3.93
+      ],
+      "pivot_min_y": 0
+    },
+    "poi_corrick_lantern_post_v2": {
+      "file": "v2/glbs/poi_corrick_lantern_post_v2.glb",
+      "category": "poi_landmarks",
+      "zones": [
+        "Z1",
+        "Z2",
+        "Z10"
+      ],
+      "source_type": "existing_pack_tuned",
+      "source_ref": "kit.glb h_post_lantern (KayKit Halloween-Bits CC0, zero bones) + warm emissive core",
+      "tris": 283,
+      "size_bytes": 26060,
+      "size_kb": 25.4,
+      "dimensions_m_whd": [
+        0.86,
+        4.45,
+        2.11
+      ],
+      "pivot_min_y": 0
+    }
+  },
+  "animals": {
+    "animal_horse": {
+      "file": "animals/animal_horse.glb",
+      "category": "animals",
+      "zones": [
+        "Z1",
+        "Z4",
+        "Z10"
+      ],
+      "source_type": "existing_pack_tuned",
+      "source_ref": "Quaternius Ultimate Animated Animals (CC0) — Horse (13 anims; upgrades animals_unused/horse.glb)",
+      "tris": 2262,
+      "size_bytes": 999720,
+      "size_kb": 976.3,
+      "target_height_m": 1.85,
+      "animations_count": 13,
+      "animations": [
+        "Attack_Headbutt_AnimalArmature",
+        "Attack_Kick_AnimalArmature",
+        "Death_AnimalArmature",
+        "Eating_AnimalArmature",
+        "Gallop_AnimalArmature",
+        "Gallop_Jump_AnimalArmature",
+        "Idle_2_AnimalArmature",
+        "Idle_AnimalArmature",
+        "Idle_Headlow_AnimalArmature",
+        "Idle_HitReact1_AnimalArmature",
+        "Idle_HitReact2_AnimalArmature",
+        "Jump_toIdle_AnimalArmature",
+        "Walk_AnimalArmature"
+      ]
+    },
+    "animal_cow": {
+      "file": "animals/animal_cow.glb",
+      "category": "animals",
+      "zones": [
+        "Z1",
+        "Z10"
+      ],
+      "source_type": "existing_pack_tuned",
+      "source_ref": "Quaternius Ultimate Animated Animals (CC0) — Cow (13 anims; upgrades animals_unused/cow.glb)",
+      "tris": 2530,
+      "size_bytes": 912896,
+      "size_kb": 891.5,
+      "target_height_m": 1.55,
+      "animations_count": 13,
+      "animations": [
+        "Attack_Headbutt_AnimalArmature",
+        "Attack_Kick_AnimalArmature",
+        "Death_AnimalArmature",
+        "Eating_AnimalArmature",
+        "Gallop_AnimalArmature",
+        "Gallop_Jump_AnimalArmature",
+        "Idle_2_AnimalArmature",
+        "Idle_AnimalArmature",
+        "Idle_Headlow_AnimalArmature",
+        "Idle_HitReact1_AnimalArmature",
+        "Idle_HitReact2_AnimalArmature",
+        "Jump_toIdle_AnimalArmature",
+        "Walk_AnimalArmature"
+      ]
+    },
+    "animal_stag": {
+      "file": "animals/animal_stag.glb",
+      "category": "animals",
+      "zones": [
+        "Z1",
+        "Z2",
+        "Z4"
+      ],
+      "source_type": "existing_pack_tuned",
+      "source_ref": "Quaternius Ultimate Animated Animals (CC0) — Stag (13 anims; upgrades animals_unused/stag.glb)",
+      "tris": 3750,
+      "size_bytes": 916352,
+      "size_kb": 894.9,
+      "target_height_m": 2.15,
+      "animations_count": 13,
+      "animations": [
+        "Attack_Headbutt_AnimalArmature",
+        "Attack_Kick_AnimalArmature",
+        "Death_AnimalArmature",
+        "Eating_AnimalArmature",
+        "Gallop_AnimalArmature",
+        "Gallop_Jump_AnimalArmature",
+        "Idle_2_AnimalArmature",
+        "Idle_AnimalArmature",
+        "Idle_Headlow_AnimalArmature",
+        "Idle_HitReact1_AnimalArmature",
+        "Idle_HitReact2_AnimalArmature",
+        "Jump_toIdle_AnimalArmature",
+        "Walk_AnimalArmature"
+      ]
+    },
+    "animal_deer": {
+      "file": "animals/animal_deer.glb",
+      "category": "animals",
+      "zones": [
+        "Z1",
+        "Z2",
+        "Z9"
+      ],
+      "source_type": "existing_pack_tuned",
+      "source_ref": "Quaternius Ultimate Animated Animals (CC0) — Deer/Doe (13 anims)",
+      "tris": 2178,
+      "size_bytes": 945784,
+      "size_kb": 923.6,
+      "target_height_m": 1.45,
+      "animations_count": 13,
+      "animations": [
+        "Attack_Headbutt_AnimalArmature",
+        "Attack_Kick_AnimalArmature",
+        "Death_AnimalArmature",
+        "Eating_AnimalArmature",
+        "Gallop_AnimalArmature",
+        "Gallop_Jump_AnimalArmature",
+        "Idle_2_AnimalArmature",
+        "Idle_AnimalArmature",
+        "Idle_Headlow_AnimalArmature",
+        "Idle_HitReact1_AnimalArmature",
+        "Idle_HitReact2_AnimalArmature",
+        "Jump_toIdle_AnimalArmature",
+        "Walk_AnimalArmature"
+      ]
+    },
+    "animal_wolf": {
+      "file": "animals/animal_wolf.glb",
+      "category": "animals",
+      "zones": [
+        "Z2",
+        "Z4",
+        "Z5"
+      ],
+      "source_type": "existing_pack_tuned",
+      "source_ref": "Quaternius Ultimate Animated Animals (CC0) — Wolf (12 anims)",
+      "tris": 2042,
+      "size_bytes": 895440,
+      "size_kb": 874.5,
+      "target_height_m": 0.95,
+      "animations_count": 12,
+      "animations": [
+        "Attack_AnimalArmature",
+        "Death_AnimalArmature",
+        "Eating_AnimalArmature",
+        "Gallop_AnimalArmature",
+        "Gallop_Jump_AnimalArmature",
+        "Idle_2_AnimalArmature",
+        "Idle_2_HeadLow_AnimalArmature",
+        "Idle_AnimalArmature",
+        "Idle_HitReact1_AnimalArmature",
+        "Idle_HitReact2_AnimalArmature",
+        "Jump_ToIdle_AnimalArmature",
+        "Walk_AnimalArmature"
+      ]
+    },
+    "animal_hound": {
+      "file": "animals/animal_hound.glb",
+      "category": "animals",
+      "zones": [
+        "Z1",
+        "Z4",
+        "Z10"
+      ],
+      "source_type": "existing_pack_tuned",
+      "source_ref": "Quaternius Ultimate Animated Animals (CC0) — Moorland Hound / Husky (12 anims)",
+      "tris": 2000,
+      "size_bytes": 857324,
+      "size_kb": 837.2,
+      "target_height_m": 0.9,
+      "animations_count": 12,
+      "animations": [
+        "Attack_AnimalArmature",
+        "Death_AnimalArmature",
+        "Eating_AnimalArmature",
+        "Gallop_AnimalArmature",
+        "Gallop_Jump_AnimalArmature",
+        "Idle_2_AnimalArmature",
+        "Idle_2_HeadLow_AnimalArmature",
+        "Idle_AnimalArmature",
+        "Idle_HitReact1_AnimalArmature",
+        "Idle_HitReact2_AnimalArmature",
+        "Jump_ToIdle_AnimalArmature",
+        "Walk_AnimalArmature"
+      ]
+    }
+  },
+  "sealedPassRule": {
+    "sealedPost60Only": [
+      "Ulgrath Pass (Z1)",
+      "The Sea Road / Choked Arch (Z9)"
+    ],
+    "alwaysOpenPasses": [
+      "North Pass (Z4)",
+      "The Salt Pass (Z7)",
+      "The Ice-Break Road (Z11)"
+    ]
+  }
+}

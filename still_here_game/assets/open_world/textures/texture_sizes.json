@@ -1,0 +1,514 @@
+{
+  "broken_wall": {
+    "id": "broken_wall",
+    "diff_size": 512,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 76726,
+      "nor": 78908,
+      "rough": 44630
+    },
+    "ktx2_bytes": {
+      "diff": 59317,
+      "nor": 244020,
+      "rough": 44375
+    }
+  },
+  "brown_mud_02": {
+    "id": "brown_mud_02",
+    "diff_size": 1024,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 230515,
+      "nor": 97195,
+      "rough": 53604
+    },
+    "ktx2_bytes": {
+      "diff": 158238,
+      "nor": 246196,
+      "rough": 46316
+    }
+  },
+  "burned_ground_01": {
+    "id": "burned_ground_01",
+    "diff_size": 1024,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 472524,
+      "nor": 57970,
+      "rough": 30216
+    },
+    "ktx2_bytes": {
+      "diff": 179594,
+      "nor": 231866,
+      "rough": 38821
+    }
+  },
+  "forest_ground_04": {
+    "id": "forest_ground_04",
+    "diff_size": 1024,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 343256,
+      "nor": 77955,
+      "rough": 33189
+    },
+    "ktx2_bytes": {
+      "diff": 165633,
+      "nor": 241353,
+      "rough": 40543
+    }
+  },
+  "grassy_cobblestone": {
+    "id": "grassy_cobblestone",
+    "diff_size": 1024,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 161097,
+      "nor": 57175,
+      "rough": 17018
+    },
+    "ktx2_bytes": {
+      "diff": 152174,
+      "nor": 235964,
+      "rough": 27202
+    }
+  },
+  "green_metal_rust": {
+    "id": "green_metal_rust",
+    "diff_size": 512,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 15857,
+      "nor": 5484,
+      "rough": 10666
+    },
+    "ktx2_bytes": {
+      "diff": 26378,
+      "nor": 39239,
+      "rough": 15268
+    }
+  },
+  "marble_01": {
+    "id": "marble_01",
+    "diff_size": 512,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 25368,
+      "nor": 3698,
+      "rough": 13496
+    },
+    "ktx2_bytes": {
+      "diff": 41438,
+      "nor": 12293,
+      "rough": 17588
+    }
+  },
+  "medieval_blocks_05": {
+    "id": "medieval_blocks_05",
+    "diff_size": 512,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 64905,
+      "nor": 82072,
+      "rough": 22551
+    },
+    "ktx2_bytes": {
+      "diff": 58913,
+      "nor": 244897,
+      "rough": 32605
+    }
+  },
+  "rock_face_03": {
+    "id": "rock_face_03",
+    "diff_size": 512,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 55125,
+      "nor": 67881,
+      "rough": 37849
+    },
+    "ktx2_bytes": {
+      "diff": 54724,
+      "nor": 240711,
+      "rough": 42459
+    }
+  },
+  "rocky_terrain_02": {
+    "id": "rocky_terrain_02",
+    "diff_size": 1024,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 201293,
+      "nor": 51802,
+      "rough": 21547
+    },
+    "ktx2_bytes": {
+      "diff": 158396,
+      "nor": 234346,
+      "rough": 34229
+    }
+  },
+  "rocky_terrain_03": {
+    "id": "rocky_terrain_03",
+    "diff_size": 1024,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 255407,
+      "nor": 84541,
+      "rough": 28404
+    },
+    "ktx2_bytes": {
+      "diff": 175258,
+      "nor": 239367,
+      "rough": 37277
+    }
+  },
+  "sandstone_cracks": {
+    "id": "sandstone_cracks",
+    "diff_size": 1024,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 295990,
+      "nor": 72822,
+      "rough": 33609
+    },
+    "ktx2_bytes": {
+      "diff": 162034,
+      "nor": 239852,
+      "rough": 40135
+    }
+  },
+  "snow_02": {
+    "id": "snow_02",
+    "diff_size": 1024,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 128861,
+      "nor": 54397,
+      "rough": 10622
+    },
+    "ktx2_bytes": {
+      "diff": 134717,
+      "nor": 232241,
+      "rough": 15557
+    }
+  },
+  "weathered_planks": {
+    "id": "weathered_planks",
+    "diff_size": 512,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 32837,
+      "nor": 20105,
+      "rough": 6350
+    },
+    "ktx2_bytes": {
+      "diff": 46545,
+      "nor": 144386,
+      "rough": 7545
+    }
+  },
+  "brown_mud_03": {
+    "id": "brown_mud_03",
+    "diff_size": 1024,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 229735,
+      "nor": 92323,
+      "rough": 59687
+    },
+    "ktx2_bytes": {
+      "diff": 158488,
+      "nor": 243097,
+      "rough": 47190
+    }
+  },
+  "castle_brick_broken_06": {
+    "id": "castle_brick_broken_06",
+    "diff_size": 512,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 89113,
+      "nor": 83603,
+      "rough": 63708
+    },
+    "ktx2_bytes": {
+      "diff": 65178,
+      "nor": 243471,
+      "rough": 46817
+    }
+  },
+  "castle_wall_slates": {
+    "id": "castle_wall_slates",
+    "diff_size": 512,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 80223,
+      "nor": 82581,
+      "rough": 77947
+    },
+    "ktx2_bytes": {
+      "diff": 59522,
+      "nor": 242799,
+      "rough": 49461
+    }
+  },
+  "cliff_side": {
+    "id": "cliff_side",
+    "diff_size": 512,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 54338,
+      "nor": 70137,
+      "rough": 18755
+    },
+    "ktx2_bytes": {
+      "diff": 57301,
+      "nor": 240580,
+      "rough": 34599
+    }
+  },
+  "coast_land_rocks_01": {
+    "id": "coast_land_rocks_01",
+    "diff_size": 1024,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 230303,
+      "nor": 74480,
+      "rough": 28860
+    },
+    "ktx2_bytes": {
+      "diff": 167550,
+      "nor": 232350,
+      "rough": 41411
+    }
+  },
+  "coast_sand_rocks_02": {
+    "id": "coast_sand_rocks_02",
+    "diff_size": 1024,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 212757,
+      "nor": 85768,
+      "rough": 39887
+    },
+    "ktx2_bytes": {
+      "diff": 165523,
+      "nor": 238380,
+      "rough": 43912
+    }
+  },
+  "dark_rock": {
+    "id": "dark_rock",
+    "diff_size": 512,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 24594,
+      "nor": 58476,
+      "rough": 38704
+    },
+    "ktx2_bytes": {
+      "diff": 44371,
+      "nor": 234128,
+      "rough": 43402
+    }
+  },
+  "ice002": {
+    "id": "ice002",
+    "diff_size": 1024,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 183758,
+      "nor": 13288,
+      "rough": 34439
+    },
+    "ktx2_bytes": {
+      "diff": 160783,
+      "nor": 198258,
+      "rough": 42310
+    }
+  },
+  "ice003": {
+    "id": "ice003",
+    "diff_size": 1024,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 140616,
+      "nor": 6395,
+      "rough": 30798
+    },
+    "ktx2_bytes": {
+      "diff": 136255,
+      "nor": 149802,
+      "rough": 40886
+    }
+  },
+  "marble012": {
+    "id": "marble012",
+    "diff_size": 1024,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 243947,
+      "nor": 1910,
+      "rough": 30441
+    },
+    "ktx2_bytes": {
+      "diff": 152524,
+      "nor": 21533,
+      "rough": 41198
+    }
+  },
+  "marble_rock_01": {
+    "id": "marble_rock_01",
+    "diff_size": 512,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 81069,
+      "nor": 51545,
+      "rough": 36868
+    },
+    "ktx2_bytes": {
+      "diff": 57765,
+      "nor": 228475,
+      "rough": 42946
+    }
+  },
+  "mossy_rock": {
+    "id": "mossy_rock",
+    "diff_size": 512,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 82295,
+      "nor": 52424,
+      "rough": 56991
+    },
+    "ktx2_bytes": {
+      "diff": 61052,
+      "nor": 227685,
+      "rough": 46905
+    }
+  },
+  "mossy_stone_wall": {
+    "id": "mossy_stone_wall",
+    "diff_size": 512,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 62837,
+      "nor": 76283,
+      "rough": 22059
+    },
+    "ktx2_bytes": {
+      "diff": 55898,
+      "nor": 233884,
+      "rough": 37195
+    }
+  },
+  "pine_bark": {
+    "id": "pine_bark",
+    "diff_size": 512,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 53721,
+      "nor": 70945,
+      "rough": 25655
+    },
+    "ktx2_bytes": {
+      "diff": 55850,
+      "nor": 241141,
+      "rough": 39291
+    }
+  },
+  "brown_mud_rocks_01": {
+    "id": "brown_mud_rocks_01",
+    "diff_size": 1024,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 413516,
+      "nor": 102912,
+      "rough": 124904
+    },
+    "ktx2_bytes": {
+      "diff": 185316,
+      "nor": 240679,
+      "rough": 51092
+    }
+  },
+  "marble_cliff_01": {
+    "id": "marble_cliff_01",
+    "diff_size": 512,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 72247,
+      "nor": 64642,
+      "rough": 49271
+    },
+    "ktx2_bytes": {
+      "diff": 60181,
+      "nor": 243066,
+      "rough": 45958
+    }
+  },
+  "medieval_wall_01": {
+    "id": "medieval_wall_01",
+    "diff_size": 512,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 55606,
+      "nor": 58981,
+      "rough": 23659
+    },
+    "ktx2_bytes": {
+      "diff": 55808,
+      "nor": 231711,
+      "rough": 32901
+    }
+  },
+  "snow_01": {
+    "id": "snow_01",
+    "diff_size": 1024,
+    "nor_size": 512,
+    "rough_size": 512,
+    "jpg_bytes": {
+      "diff": 151888,
+      "nor": 86126,
+      "rough": 23812
+    },
+    "ktx2_bytes": {
+      "diff": 148399,
+      "nor": 240384,
+      "rough": 38148
+    }
+  }
+}

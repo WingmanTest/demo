@@ -1,0 +1,218 @@
+{
+  "schema_version": "4.0-review",
+  "generated_at": "2026-12-18T03:05:00-08:00",
+  "status": "review_only_not_integrated",
+  "webgl_errors": 0,
+  "notes": [
+    "v1, v2, and v3 untouched; all v4 assets and previews live under /workspace/still_here/open_world_assets/v4/.",
+    "6 animated animals preserved unchanged in /workspace/still_here/open_world_assets/animals/.",
+    "Sealed barrier applies only to Ulgrath Pass (Z1) and Sea Road (Z9).",
+    "Distant-skybox-to-real-tree transition remains on hold.",
+    "Approved OPEN_WORLD_LAYOUT.md was not edited."
+  ],
+  "previews": [
+    "v4/previews/pass_corridor_day_9x16.png",
+    "v4/previews/pass_corridor_night_9x16.png",
+    "v4/previews/v4_sheet_01_pass_walls_3quarter.png",
+    "v4/previews/v4_sheet_02_climbables_organic.png",
+    "v4/previews/v4_sheet_03_landmarks_upgraded.png",
+    "v4/previews/v4_sheet_04_trees_lod_comparison.png"
+  ],
+  "assets": {
+    "pass_wall_north_granite_v4": {
+      "file": "v4/glbs/pass_wall_north_granite_v4.glb",
+      "category": "pass_walls",
+      "zones": [
+        "Z4"
+      ],
+      "source_type": "downloaded_cc0_model_kitbash",
+      "source_ref": "Broad jagged 28m granite cliff composed from Poly Haven namaqualand_cliff_01 + rock_face_01 (CC0)",
+      "tris": 3200,
+      "size_bytes": 307016,
+      "size_kb": 299.8,
+      "dimensions_m_whd": [
+        32.94,
+        16.42,
+        9.8
+      ],
+      "pivot_min_y": 0
+    },
+    "pass_wall_salt_sheer_v4": {
+      "file": "v4/glbs/pass_wall_salt_sheer_v4.glb",
+      "category": "pass_walls",
+      "zones": [
+        "Z7"
+      ],
+      "source_type": "downloaded_cc0_model_kitbash",
+      "source_ref": "Broad sheer 28m coastal cliff composed from Poly Haven coastal_cliff_01 + rock_face_01 (CC0)",
+      "tris": 3200,
+      "size_bytes": 301260,
+      "size_kb": 294.2,
+      "dimensions_m_whd": [
+        32.95,
+        16.4,
+        9.11
+      ],
+      "pivot_min_y": 0
+    },
+    "pass_wall_ice_break_v4": {
+      "file": "v4/glbs/pass_wall_ice_break_v4.glb",
+      "category": "pass_walls",
+      "zones": [
+        "Z11"
+      ],
+      "source_type": "downloaded_cc0_model_kitbash",
+      "source_ref": "Broad broken 28m glacier ice cliff (no cones) composed from Poly Haven namaqualand_cliff_01 + coastal_cliff_01 (CC0)",
+      "tris": 3199,
+      "size_bytes": 329812,
+      "size_kb": 322.1,
+      "dimensions_m_whd": [
+        32.97,
+        12.4,
+        7.76
+      ],
+      "pivot_min_y": 0
+    },
+    "climbable_rock_lichen_v4": {
+      "file": "v4/glbs/climbable_rock_lichen_v4.glb",
+      "category": "stairs_climbables",
+      "zones": [
+        "Z1",
+        "Z2",
+        "Z4",
+        "Z8"
+      ],
+      "source_type": "downloaded_cc0_model_kitbash",
+      "source_ref": "Irregular natural 3-tier climbable rock outcrop fused from Poly Haven rock_face_01 (CC0) + mossy_rock",
+      "tris": 1850,
+      "size_bytes": 258568,
+      "size_kb": 252.5,
+      "dimensions_m_whd": [
+        5.79,
+        2.68,
+        5.45
+      ],
+      "pivot_min_y": 0
+    },
+    "climbable_ice_shelf_v4": {
+      "file": "v4/glbs/climbable_ice_shelf_v4.glb",
+      "category": "stairs_climbables",
+      "zones": [
+        "Z5",
+        "Z6",
+        "Z11"
+      ],
+      "source_type": "downloaded_cc0_model_kitbash",
+      "source_ref": "Irregular natural 3-tier stepped glacier ice formation fused from Poly Haven namaqualand_cliff_01 (CC0) + Ice002",
+      "tris": 1850,
+      "size_bytes": 325500,
+      "size_kb": 317.9,
+      "dimensions_m_whd": [
+        5.79,
+        2.15,
+        4.63
+      ],
+      "pivot_min_y": 0
+    },
+    "poi_vaelmyr_crown_spire_v4": {
+      "file": "v4/glbs/poi_vaelmyr_crown_spire_v4.glb",
+      "category": "poi_landmarks",
+      "zones": [
+        "Z6",
+        "Z12"
+      ],
+      "source_type": "downloaded_cc0_model_kitbash",
+      "source_ref": "Vaelmyr marble monument built from 3TD FoundationRuin_01 + RomanTypeCol_01 (CC0) + Gothic crown spire & starlight core",
+      "tris": 1216,
+      "size_bytes": 361612,
+      "size_kb": 353.1,
+      "dimensions_m_whd": [
+        4.68,
+        9.35,
+        3.76
+      ],
+      "pivot_min_y": 0
+    },
+    "poi_turnback_cairn_v4": {
+      "file": "v4/glbs/poi_turnback_cairn_v4.glb",
+      "category": "poi_landmarks",
+      "zones": [
+        "Z1",
+        "Z4",
+        "Z5"
+      ],
+      "source_type": "downloaded_cc0_model_kitbash",
+      "source_ref": "Natural jagged stone cairn built from Poly Haven rock_face_01 + 3TD PillarSegment_01 (CC0) + waymarker staff",
+      "tris": 1936,
+      "size_bytes": 699428,
+      "size_kb": 683,
+      "dimensions_m_whd": [
+        2.74,
+        3.89,
+        2.06
+      ],
+      "pivot_min_y": 0
+    },
+    "poi_empty_throne_dais_v4": {
+      "file": "v4/glbs/poi_empty_throne_dais_v4.glb",
+      "category": "poi_landmarks",
+      "zones": [
+        "Z3",
+        "Z12"
+      ],
+      "source_type": "downloaded_cc0_model_kitbash",
+      "source_ref": "Empty Throne Dais built from 3TD TempleRuin_01.DAE (CC0) ruined sanctuary + sculpted Gothic tarnished-iron throne",
+      "tris": 2059,
+      "size_bytes": 708712,
+      "size_kb": 692.1,
+      "dimensions_m_whd": [
+        9.19,
+        6.34,
+        9.06
+      ],
+      "pivot_min_y": 0
+    },
+    "tree_black_pine_lod1_v4": {
+      "file": "v4/glbs/tree_black_pine_lod1_v4.glb",
+      "category": "trees",
+      "zones": [
+        "Z1",
+        "Z4",
+        "Z5",
+        "Z6"
+      ],
+      "source_type": "existing_pack_decimated_lod1",
+      "source_ref": "Quaternius Nature Pine_5.gltf LOD1 preserving dense full-silhouette pine boughs",
+      "tris": 474,
+      "size_bytes": 725864,
+      "size_kb": 708.9,
+      "dimensions_m_whd": [
+        5.43,
+        7.67,
+        6.27
+      ],
+      "pivot_min_y": 0
+    },
+    "tree_dead_gnarled_lod1_v4": {
+      "file": "v4/glbs/tree_dead_gnarled_lod1_v4.glb",
+      "category": "trees",
+      "zones": [
+        "Z2",
+        "Z3",
+        "Z9",
+        "Z10"
+      ],
+      "source_type": "existing_pack_decimated_lod1",
+      "source_ref": "Quaternius Nature DeadTree_2.gltf LOD1 preserving full gnarled branch silhouette",
+      "tris": 588,
+      "size_bytes": 812568,
+      "size_kb": 793.5,
+      "dimensions_m_whd": [
+        3.26,
+        6.61,
+        3.6
+      ],
+      "pivot_min_y": 0
+    }
+  }
+}
