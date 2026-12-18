@@ -103,11 +103,14 @@ export function armor(gfx, m) {
 
 // One backface pass shared across the armor and hammer, with variable stroke
 // width in bind space so the line does not shimmer as the camera tracks.
-export function outline(gfx, root) {
+export function outline(gfx, root, fitted = false) {
   const pieces = [];
   let source;
   root.traverse((n) => {
     if (!n.isSkinnedMesh || /Hair|Eyes/.test(n.name)) return;
+    // On the fitted kit the relief, facial features and belts share a silhouette
+    // with larger pieces. Avoid tracing individual stitches, rivets and eyelids.
+    if (fitted && /Brass|Garnet|Head|Hide/.test(n.name)) return;
     source = n;
     const g = new T.BufferGeometry();
     for (const k of ['position', 'normal', 'skinIndex', 'skinWeight'])
@@ -126,10 +129,10 @@ export function outline(gfx, root) {
       '#include <skinning_vertex>',
       `
       #include <skinning_vertex>
-      transformed+=normalize(objectNormal)*(.012+.004*sin(dot(position,vec3(12.,24.,7.))));`,
+      transformed+=normalize(objectNormal)*(${fitted ? ".0065+.002" : ".012+.004"}*sin(dot(position,vec3(12.,24.,7.))));`,
     );
   };
-  mat.customProgramCacheKey = () => 'burden-ink-1';
+  mat.customProgramCacheKey = () => fitted ? 'burden-ink-06b' : 'burden-ink-1';
   const m = new T.SkinnedMesh(geometry, mat);
   m.name = 'Burden_Ink';
   m.bind(source.skeleton, source.bindMatrix);
