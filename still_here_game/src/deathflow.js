@@ -43,7 +43,17 @@ export class DeathFlow {
       await wait(CFG.player.scriptedDeathHold);   // let the Death clip play out before the fade
       await ui.fade(1, 1.6);
       await ui.reprieve(REPRIEVE_LINES);
-      ui.endCard(() => location.reload());
+      // Smooth hand-off into the open world: no end-card menu. The Reprieve screen lifts away onto the black fade, a black
+      // cover goes up, and the open world loads with the black carried across the navigation (see index.html arrival script).
+      const cover = document.getElementById('arriveblack');
+      if (cover) { cover.style.transition = 'none'; cover.style.opacity = '1'; document.documentElement.classList.add('arriveow'); }
+      await ui.fade(1, 0.01);
+      await wait(0.35);
+      try { sessionStorage.setItem('sh_arrive_ow', '1'); } catch (e) {}
+      const u = new URL(location.href);
+      u.searchParams.set('world', '1'); u.searchParams.set('arrive', 'prologue');
+      for (const k of ['at', 'zone', 'mode']) u.searchParams.delete(k);
+      location.replace(u.toString());
       return;
     }
     await ui.fade(1, R.fadeOut, 'Again, huh?');

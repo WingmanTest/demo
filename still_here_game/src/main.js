@@ -127,7 +127,9 @@ async function boot() {
   const mp = (!isOpenWorld && CFG.net.enabled && DBG.qs.get('mp') !== '0') ? new Multiplayer({ gfx, level, camera, ui, player, foes, tele, quest, death, ctx, qs: DBG.qs, getBurden: () => burdenModel }) : null;
   if (isOpenWorld) {
     const sp = ow.getSpawn(DBG.qs.get('zone') || 'Z1');
-    player.teleport(sp.x, sp.z, Math.PI);
+    // Arriving from the prologue: southern edge of Z1, on the road north toward Corrick (z 1150), facing north.
+    if (window.__arriveFromPrologue && !DBG.qs.has('zone')) player.teleport(-650, 1580, Math.PI);
+    else player.teleport(sp.x, sp.z, Math.PI);
     ow.update(0, player.x, player.z);
     dayNight.update(0);
     const trk = document.getElementById('tracker'); if (trk) trk.style.display = 'none';
@@ -247,7 +249,9 @@ async function boot() {
     }
     const boss = foes.boss, bossOn = boss.targetable && death.state === 'alive';
     ui.bossBar(bossOn || (boss.state === 'rising'), CFG.boss.name, boss.hp / boss.maxHp);
-    if (!started) { started = true; const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 600); }
+    if (!started) { started = true;
+      if (isOpenWorld && window.__arriveFromPrologue && window.__arriveReveal) setTimeout(() => requestAnimationFrame(() => window.__arriveReveal()), 250);   // hold black briefly, then fade in gradually
+      const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 600); }
     gfx.renderer.render(gfx.scene, gfx.camera);
   }
   // v15: precompile shaders for objects that are hidden at boot (targeting rings, telegraphs, swing arc, collapse debris,
