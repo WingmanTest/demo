@@ -279,7 +279,7 @@ export function addCore(root, inst, gfx, name) {
 
 // Solid reconstructions also need a floor. Cache only the small secondary
 // outcrops. Tall primary wall sections retain their existing barriers.
-export function outcropSurface(root, inst, chunkKey) {
+export function outcropSurface(root, inst, chunkKey, ground) {
   const data = profile(cores.get(root));
   const read = data.read || (data.read = bake(data));
   const { x, y, z } = inst.position,
@@ -293,7 +293,20 @@ export function outcropSurface(root, inst, chunkKey) {
     ext: Math.hypot(data.hx, data.hz) * scale,
     name: inst.name,
     height(dx, dz) {
-      return y + scale * read((dx * c - dz * s) / scale, (dx * s + dz * c) / scale);
+      const u = (dx * c - dz * s) / scale, v = (dx * s + dz * c) / scale;
+      const top = y + scale * read(u, v);
+      const floor = ground(x + dx, z + dz);
+      // Bridge only small seams between a shelf and its adjoining slope.
+      // A high, exposed edge stays a hard stop.
+      if (top > floor + 1.1) return top;
+      let sum = 0;
+      for (let j = -2; j <= 2; j++) {
+        for (let k = -2; k <= 2; k++) {
+          const h = y + scale * read(u + j * 0.11 / scale, v + k * 0.11 / scale);
+          sum += h > floor + 1.25 ? Math.max(floor, top) : Math.max(floor, h);
+        }
+      }
+      return sum / 25;
     },
   };
 }

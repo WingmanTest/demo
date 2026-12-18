@@ -19,15 +19,38 @@ const regions = {
 
 // Worn ground is paint, not a new navigation path. Anchor it on the
 // existing approaches and pass centres. Fade it before zone boundaries.
+// Short bends around fixed landmarks keep both ends of a flight of stairs accessible.
+// Values are lateral offsets, relative to the unbent road guide in metres.
+const bends = {
+  Z1: [[1150, -1.05]],
+  Z3: [[100, -3.8]],
+  Z4: [[-920, -3.4], [-1160, 6.3], [-1620, -4.7], [-1880, 10.5]],
+  Z5: [[-2420, 8]],
+  Z6: [[-3820, 7]],
+  Z7: [[280, 5], [-40, -6.2], [-380, 6.4]],
+  Z10: [[-420, 8]],
+  Z11: [[-2580, -6.4], [-2950, 6.2], [-3380, -5]],
+  Z12: [[-4180, -12]],
+};
+function guideX(z, zone) {
+  const home = zone.passCorridor?.x ?? zone.spawn[0];
+  const turns = bends[zone.id];
+  if (turns) for (const [at, shift] of turns) {
+    const t = Math.max(0, Math.abs(z - at) - 5) / Math.max(12, Math.abs(shift) * 2.8);
+    if (t < 1) return home + shift * (1 - t * t * (3 - 2 * t));
+  }
+  return home;
+}
+export const halfWidth = zone => regions[zone.id][5];
 export function trail(x, z, zone) {
-  const [ax, az] = zone.spawn;
-  const home = zone.passCorridor?.x ?? ax;
+  const [, az] = zone.spawn;
+  const home = guideX(z, zone);
   const bend = zone.passCorridor ? 0.32 : 1;
   const u = z - az;
   const offset = bend * (2.1 * Math.sin(u * 0.126) + 0.47 * Math.sin(u * 0.323) + 3.3 * Math.sin(u * 0.047));
   const range = zone.passCorridor
     ? Math.max(zone.passCorridor.zEnd - z, z - zone.passCorridor.zStart, 0)
-    : Math.abs(u) - 130;
+    : zone.id === 'Z1' && u > 0 ? u - 405 : Math.abs(u) - 130;
   const dx = x - home - offset;
   // Fade before a signed distance from a different zone can interpolate across zero.
   return [dx, Math.max(0, Math.min(1, 1 - range / 55, (16 - Math.abs(dx)) / 7))];
@@ -43,7 +66,7 @@ export function surfaceData(geo, x0, z0) {
       zone = zoneAt(x, z),
       r = regions[zone.id] ?? regions.Z1;
     const [d, fade] = trail(x, z, zone);
-    guide.set([zone.passCorridor?.x ?? zone.spawn[0], zone.spawn[1], zone.passCorridor ? 0.32 : 1], 3 * i);
+    guide.set([guideX(z, zone), zone.spawn[1], zone.passCorridor ? 0.32 : 1], 3 * i);
     biomes.set(r.slice(0, 4), 4 * i);
     lane.set([Math.max(-16, Math.min(16, d)), fade * r[4], r[5], zone.id === 'Z7' ? 1 : 0], 4 * i);
   }

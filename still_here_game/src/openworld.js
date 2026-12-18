@@ -1,5 +1,7 @@
+import {scatterX, settle, fit} from './path105.js?v=1';
+import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import {Sight} from './sight11.js?v=1';
-import {surfaceData,terrainPaint,drawSedge} from './land10.js?v=3';
+import {surfaceData,terrainPaint,drawSedge} from './land10.js?v=4';
 // Still Here Open World runtime: chunked streaming terrain, real elevation + climbable stairs/rocks,
 // mountain pass corridors with towering walls, POIs, ruins, trees, animated animals, and open travel across Z1-Z12.
 import * as THREE from 'three';
@@ -7,7 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clamp, lerp } from 'sh/util';
 import { WORLD_BOUNDS, ZONES, SEALED_PASSES, zoneAt, zoneById } from 'sh/openworld_data';
 
-import { triangleGround, seat, walkingSurface, addCore, outcropSurface } from './grounding.js?v=25';
+import { triangleGround, seat, walkingSurface, addCore, outcropSurface } from './grounding.js?v=26';
 
 const CHUNK_SIZE = 80;
 const CHUNK_SEGS = 40; // 80m / 40 = 2m terrain triangles (was 5m), matching the prologue ground step so the bent horizon stays round
@@ -155,6 +157,14 @@ export class OpenWorldLevel {
   }
 
   moveCircle(ent, dx, dz, r, ignoreWalkable) {
+    // Test fast rolls and long frames at walking resolution too.
+    const steps = Math.ceil(Math.hypot(dx, dz) / 0.15);
+    if (steps > 1 && !ignoreWalkable) {
+      for (let i = 0; i < steps; i++) this._moveStep(ent, dx / steps, dz / steps, r, false);
+    } else this._moveStep(ent, dx, dz, r, ignoreWalkable);
+  }
+
+  _moveStep(ent, dx, dz, r, ignoreWalkable) {
     // Player motion is horizontal. Do not teleport up the back of a
     // staircase or drop through an exposed landing. Preserve axis sliding.
     const start = this.terrainY(ent.x, ent.z);
@@ -162,8 +172,7 @@ export class OpenWorldLevel {
       if (ignoreWalkable) return true;
       if (!this.walkable(x, z)) return false;
       const end = this.terrainY(x,z);
-      if (Math.abs(end-start) <= .78) return true;
-      return start <= groundY(ent.x, ent.z) && end <= groundY(x,z);
+      return Math.abs(end - start) <= 0.44;
     };
     let q = this.resolve(ent.x + dx, ent.z + dz, r);
     if (ok(q.x, q.z)) { ent.x = q.x; ent.z = q.z; return; }
@@ -209,6 +218,8 @@ export class OpenWorldBuilder {
     }
 
     this.loader = new GLTFLoader();
+    this.animalCache = new Map();
+    this.pending = new Set();
     this.modelCache = new Map(); // name -> Promise<THREE.Group|null>
     this.chunks = new Map();     // "cx,cz" -> { group, cx, cz, animals: [] }
     this.animals = [];           // active animated animal entities
@@ -242,7 +253,16 @@ export class OpenWorldBuilder {
   async _placeModelInto(group, name, x, y, z, rotY = 0, scale = 1, chunkKey = null, opts = {}) {
     const tpl = await this.loadModel(name);
     if (!tpl || !group.parent) return null;
+    if (opts.scatter) {
+      const px = scatterX(tpl, name, x, z, scale, CHUNK_SIZE);
+      if (px === null) return null;
+      y += groundY(px, z) - groundY(x, z);
+      x = px;
+    }
     const inst = tpl.clone(true);
+    if (!opts.seat && /^(poi_corrick_lantern_post|ph_mossy_boulder_cluster|rock_boulder_|cliff_outcrop_|ph_dead_tree_trunk|ph_coastal_cliff|ph_stratified_cliff|glacier_ice_spire|sea_stack_)/.test(name)) {
+      y = settle(tpl, inst, name, groundY, x, z, rotY, scale, y);
+    }
     inst.name = name;
     if (opts.seat && /^(pass_wall_|ph_rock_face_cliff|ph_coastal_cliff|ph_stratified_cliff)/.test(name)) addCore(tpl, inst, this.gfx, name);
     if (opts.climbable && name.startsWith('climbable_')) addCore(tpl,inst,this.gfx,name);
@@ -258,14 +278,16 @@ export class OpenWorldBuilder {
     group.add(inst);
 
     if (opts.secondary && name.startsWith('ph_')) {
-      this.level.addClimbable(outcropSurface(tpl,inst,chunkKey));
+      this.level.addClimbable(outcropSurface(tpl,inst,chunkKey,groundY));
     }
     if (!opts.climbable && opts.collideRadius) {
-      const r = opts.collideRadius * scale;
-      this.level.addCollider({
-        chunkKey, x, z, hx: r, hz: r,
-        c: 1, s: 0, ext: r * 1.5 + 1
-      });
+      // Preserve the existing barriers and authored collision on large ruins.
+      if (!/^(sealed_pass_|pass_wall_|ruin_cathedral|ruin_aqueduct|vaelmyr_marble|ostrand_|poi_speaking)/.test(name)) {
+        fit(this.level, tpl, name, chunkKey, x, z, rotY, scale);
+      } else {
+        const r = opts.collideRadius * scale;
+        this.level.addCollider({chunkKey, x, z, hx: r, hz: r, c: 1, s: 0, ext: r * 1.5 + 1});
+      }
     }
     this.sight?.track(inst, chunkKey);
     return inst;
@@ -313,12 +335,49 @@ export class OpenWorldBuilder {
     return mesh;
   }
 
+  _releaseAnimal(a) {
+    a.mixer.stopAllAction();
+    a.mixer.uncacheRoot(a.root);
+    a.root.traverse(o => o.skeleton?.dispose());
+    a.root.removeFromParent();
+    this.animals.splice(this.animals.indexOf(a), 1);
+  }
+
+  _fillWildlife(px, pz) {
+    // Reserve slots before starting any async loads. Give nearby chunks
+    // priority when a new strip of the map enters the streaming window.
+    const dist = ch => (ch.spawn.x - px) ** 2 + (ch.spawn.z - pz) ** 2;
+    const eligible = [...this.chunks.values()].filter(ch => ch.spawn);
+    eligible.sort((a,b) => dist(a) - dist(b));
+    for (const ch of eligible.slice(14)) {
+      this.pending.delete(ch);
+      for (const a of ch.animals) this._releaseAnimal(a);
+      ch.animals.length = 0;
+    }
+    for (const ch of eligible.slice(0,14)) {
+      if (!ch.animals.length && !this.pending.has(ch)) {
+        const {species,x,z} = ch.spawn;
+        this._spawnAnimal(ch, species, x, z);
+      }
+    }
+  }
+
   _spawnAnimal(chunk, species, x, z) {
-    const url = ANIMAL_BASE + 'animal_' + species + '.glb';
-    this.loader.loadAsync(url).then((gltf) => {
-      if (!chunk.group.parent) return;
-      const root = gltf.scene;
-      applyBendToScene(this.gfx, root);
+    this.pending.add(chunk);
+    if (!this.animalCache.has(species)) {
+      const url = ANIMAL_BASE + 'animal_' + species + '.glb';
+      this.animalCache.set(species, this.loader.loadAsync(url).then(gltf => {
+        applyBendToScene(this.gfx, gltf.scene);
+        return gltf;
+      }).catch(err => {
+        this.animalCache.delete(species);
+        console.warn('[openworld] animal failed:', species, err);
+        return null;
+      }));
+    }
+    this.animalCache.get(species).then(gltf => {
+      if (!this.pending.delete(chunk) || !gltf || !chunk.group.parent) return;
+      const root = cloneSkinned(gltf.scene);
       const y = this.level.terrainY(x, z);
       root.position.set(x, y, z);
       const scaleMap = { horse: 1.05, cow: 1.0, stag: 1.08, deer: 0.95, wolf: 0.95, hound: 0.9 };
@@ -334,7 +393,7 @@ export class OpenWorldBuilder {
       if (walkAction) walkAction.play();
 
       const ent = {
-        species, root, mixer, walkAction, idleAction,
+        elapsed: 0, species, root, mixer, walkAction, idleAction,
         x, z, homeX: x, homeZ: z,
         yaw: hash2(x, z) * Math.PI * 2,
         speed: species === 'wolf' ? 2.4 : species === 'horse' ? 2.1 : 1.35,
@@ -406,7 +465,7 @@ export class OpenWorldBuilder {
       const tName = Z.trees[Math.floor(rnd(12 + i * 3) * Z.trees.length)];
       if (!tName) continue;
       const sc = 0.85 + rnd(13 + i * 3) * 0.5;
-      this._placeModelInto(group, tName, wx, groundY(wx, wz) - 0.15, wz, rnd(14 + i * 3) * Math.PI * 2, sc, key, { collideRadius: 0.7 });
+      this._placeModelInto(group, tName, wx, groundY(wx, wz) - 0.15, wz, rnd(14 + i * 3) * Math.PI * 2, sc, key, { scatter: true, collideRadius: 0.7 });
     }
 
     // Rocks / cliffs (2-4 per chunk)
@@ -420,7 +479,7 @@ export class OpenWorldBuilder {
       const sc = 0.85 + rnd(43 + i * 3) * 0.55;
       const isClimb = rName.includes('climbable');
       this._placeModelInto(group, rName, wx, groundY(wx, wz) - 0.1, wz, rnd(44 + i * 3) * Math.PI * 2, sc, key, {
-        climbable: isClimb,
+        scatter: true, climbable: isClimb,
         seat: !isClimb && !!Z.passCorridor, collideRadius: isClimb ? 0 : 1.5
       });
     }
@@ -434,18 +493,18 @@ export class OpenWorldBuilder {
         const isStair = mName.includes('stairs') || mName.includes('causeway');
         const isClimbRock = mName.includes('climbable');
         this._placeModelInto(group, mName, wx, groundY(wx, wz), wz, rnd(73) * Math.PI * 2, 1.0, key, {
-          climbable: isStair || isClimbRock,
+          scatter: true, climbable: isStair || isClimbRock,
           collideRadius: (isStair || isClimbRock) ? 0 : 2.0
         });
       }
     }
 
     // 4. Animated wildlife (1 animal per ~2 chunks, capped globally so iPhone stays fast)
-    if (Z.animals && Z.animals.length > 0 && rnd(4) > 0.48 && this.animals.length < 14) {
+    if (Z.animals && Z.animals.length > 0 && rnd(4) > 0.48) {
       const wx = x0 + (rnd(80) - 0.5) * (CHUNK_SIZE - 16);
       const wz = z0 + (rnd(81) - 0.5) * (CHUNK_SIZE - 16);
       const sp = Z.animals[Math.floor(rnd(82) * Z.animals.length)];
-      this._spawnAnimal(chunk, sp, wx, wz);
+      chunk.spawn = {species: sp, x: wx, z: wz};
     }
   }
 
@@ -454,13 +513,12 @@ export class OpenWorldBuilder {
     if (!ch) return;
     this.sight?.forget(key);
     this.root.remove(ch.group);
-    // Template and backing meshes are shared across chunks. Only the
-    // terrain and independently loaded animals own their geometry.
+    // Geometry and materials belong to the templates, rigs to the chunks.
     ch.group.children[0].geometry.dispose();
-    for(const a of ch.animals) a.root.traverse(o=>o.geometry?.dispose());
+    this.pending.delete(ch);
+    for (const a of ch.animals) this._releaseAnimal(a);
     this.level.removeCollidersByChunk(key);
     this.level.removeClimbablesByChunk(key);
-    this.animals = this.animals.filter((a) => a.chunkKey !== key);
     this.chunks.delete(key);
   }
 
@@ -483,6 +541,7 @@ export class OpenWorldBuilder {
       for (const k of Array.from(this.chunks.keys())) {
         if (!keep.has(k)) this._unloadChunk(k);
       }
+      this._fillWildlife(px, pz);
     }
 
     // Track zone changes for atmosphere + UI
@@ -495,7 +554,11 @@ export class OpenWorldBuilder {
     // Update animated animals (gentle wandering + terrain height following)
     for (let i = 0; i < this.animals.length; i++) {
       const a = this.animals[i];
-      a.mixer.update(dt);
+      a.elapsed += dt;
+      if (a.root.visible || a.elapsed >= 0.2) {
+        a.mixer.update(a.elapsed);
+        a.elapsed = 0;
+      }
       a.timer -= dt;
       if (a.timer <= 0) {
         a.state = a.state === 'walk' ? 'idle' : 'walk';
