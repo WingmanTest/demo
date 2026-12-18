@@ -159,11 +159,24 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
 #introtap{position:absolute;left:0;right:0;bottom:calc(var(--sab) + 64px);text-align:center;font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:rgba(232,223,200,.6);opacity:0;pointer-events:none;transition:opacity .6s;text-shadow:0 1px 4px #000}
 #introtap.on{opacity:1;animation:intropulse 2.2s ease-in-out infinite}
 @keyframes intropulse{0%,100%{opacity:.75}50%{opacity:.3}}
+
+/* Open World HUD pill + zone/time drawer */
+#owbar{position:fixed;right:calc(var(--sar) + 12px);top:calc(var(--sat) + 10px);z-index:16;display:flex;align-items:center;gap:6px}
+#owbtn{padding:6px 11px;border-radius:16px;border:1px solid rgba(201,154,74,.65);background:rgba(13,14,19,.86);color:var(--bone);font-size:11px;letter-spacing:.06em;box-shadow:0 2px 10px rgba(0,0,0,.6);cursor:pointer}
+#owbtn small{display:block;font-size:9px;color:var(--amber);letter-spacing:.1em;text-transform:uppercase}
+#owdrawer{position:fixed;left:12px;right:12px;top:calc(var(--sat) + 56px);max-height:72vh;overflow-y:auto;z-index:25;display:none;padding:12px;border-radius:12px;background:rgba(12,13,18,.95);border:1px solid rgba(201,154,74,.6);box-shadow:0 8px 30px #000}
+#owdrawer.on{display:block}
+#owdrawer h5{margin:0 0 8px;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--amber)}
+.owrow{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.owchip{padding:6px 10px;border-radius:10px;border:1px solid rgba(201,154,74,.4);background:rgba(28,30,38,.85);color:var(--ink);font-size:11px;cursor:pointer;text-align:left}
+.owchip b{display:block;color:var(--bone);font-weight:600}
+.owchip span{font-size:9.5px;color:var(--dim)}
+.owchip.act{border-color:var(--amber);background:rgba(201,154,74,.2)}
 </style>
 <script type="importmap">{"imports":{
 "three":"./vendor/three/three.module.min.js?v=17",
 "sh/config":"./src/config.js?v=17","sh/util":"./src/util.js?v=17","sh/events":"./src/events.js?v=17","sh/level":"./src/level.js?v=17",
-"sh/gfx":"./src/gfx.js?v=23","sh/camera":"./src/camera.js?v=17","sh/world":"./src/world.js?v=23","sh/actor":"./src/actor.js?v=18",
+"sh/gfx":"./src/gfx.js?v=24","sh/daynight":"./src/daynight.js?v=24","sh/openworld_data":"./src/openworld_data.js?v=24","sh/openworld":"./src/openworld.js?v=24","sh/camera":"./src/camera.js?v=17","sh/world":"./src/world.js?v=23","sh/actor":"./src/actor.js?v=18",
 "sh/combat":"./src/combat.js?v=20","sh/player":"./src/player.js?v=17","sh/enemies":"./src/enemies.js?v=20","sh/input":"./src/input.js?v=17",
 "sh/targeting":"./src/targeting.js?v=20","sh/ui":"./src/ui.js?v=17","sh/quest":"./src/quest.js?v=18","sh/deathflow":"./src/deathflow.js?v=17","sh/collapse":"./src/collapse.js?v=17","sh/debug":"./src/debug.js?v=17","sh/burden":"./src/burden.js?v=21","sh/burden_loader":"./src/burden_loader.js?v=17","sh/net":"./src/net.js?v=17","sh/mp":"./src/mp.js?v=17","sh/music":"./src/music.js?v=17","sh/voice":"./src/voice.js?v=17","sh/env":"./src/env.js?v=23","sh/remote":"./src/remote.js?v=17","three/addons/":"./vendor/three/addons/"}}</script>
 </head><body>
@@ -272,7 +285,7 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
 <div id="tl"><div id="portrait"><svg viewBox="0 0 24 24"><path d="M5 5h8v6H5zM9 11v10M14 8h5"/></svg></div>
   <div class="bar"><i id="hpf"></i><span id="hpt">120 / 120</span></div></div>
 <div id="tracker"><h4 id="qt"></h4><div id="qo"></div><div class="it" id="qi"></div></div>
-<div id="tr"><div id="cmp"><svg viewBox="0 0 24 24"><path d="M12 2 L19 20 L12 16 L5 20 Z"/></svg></div><div id="cdist"></div></div>
+<div id="owbar"><button id="owbtn"></button></div><div id="owdrawer"></div><div id="tr"><div id="cmp"><svg viewBox="0 0 24 24"><path d="M12 2 L19 20 L12 16 L5 20 Z"/></svg></div><div id="cdist"></div></div>
 <div id="bossbar"><div class="nm" id="bossnm"></div><div class="bar"><i id="bossf"></i></div></div>
 <div id="lsbar"><div class="nm">Last Stand</div><div class="bar"><i id="lsf"></i></div><div class="sub" id="lss"></div></div>
 <div id="toast"></div>
@@ -284,12 +297,12 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
 <div id="fade"><b id="fadetxt"></b></div>
 <div id="reprieve" class="screen"><div class="ln"></div><div class="ln"></div><div class="ln"></div>
   <div class="tap">tap to continue</div></div>
-<div id="endcard" class="screen"><h1>Hub</h1><p>coming soon</p><button id="restart">Restart</button></div>
+<div id="endcard" class="screen"><h1>Still Here</h1><p>Pye's Bend is behind you. Vessmoor and the open world await.</p><button id="enterow" style="margin-bottom:10px;border-color:var(--amber);background:rgba(201,154,74,.22)">Enter Open World</button><button id="restart">Restart Prologue</button></div>
 <div id="netstat" class="connecting">connecting…</div>
 <div id="fps"></div>
 <div id="rotate">Rotate your phone to portrait</div>
 <div id="load"><div>Loading</div><div class="b"><i></i></div></div>
 <div id="err"></div>
 <div id="sim-island"></div>
-<script type="module" src="./src/main.js?v=17"></script>
+<script type="module" src="./src/main.js?v=24"></script>
 </body></html>

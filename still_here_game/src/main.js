@@ -21,17 +21,91 @@ import { loadBurdenModel } from 'sh/burden';
 import { Multiplayer } from 'sh/mp';
 import { initMusic } from 'sh/music';
 import { initVoice } from 'sh/voice';
+import { DayNightCycle } from 'sh/daynight';
+import { OpenWorldLevel, OpenWorldBuilder } from 'sh/openworld';
+import { ZONES } from 'sh/openworld_data';
+
+function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui) {
+  const btn = document.getElementById('owbtn');
+  const drawer = document.getElementById('owdrawer');
+  const endOw = document.getElementById('enterow');
+  if (endOw) endOw.onclick = () => { const u = new URL(location.href); u.searchParams.set('world', '1'); u.searchParams.delete('at'); location.href = u.toString(); };
+  if (!btn || !drawer) return { update() {} };
+
+  if (!isOpenWorld) {
+    btn.innerHTML = 'Open World<small>Explore Z1–Z12</small>';
+    btn.onclick = () => { const u = new URL(location.href); u.searchParams.set('world', '1'); u.searchParams.delete('at'); location.href = u.toString(); };
+    return { update() {} };
+  }
+
+  // Hide prologue compass so it doesn't overlap the Open World HUD pill
+  const tr = document.getElementById('tr');
+  if (tr) tr.style.display = 'none';
+
+  const renderDrawer = () => {
+    const curZ = ow.currentZone || ZONES[0];
+    const times = [['dawn', 'Sunrise'], ['day', 'Day'], ['sunset', 'Sunset'], ['night', 'Night']];
+    drawer.innerHTML =
+      '<h5>Time of Day (60m Flowing Cycle)</h5><div class="owrow">' +
+      times.map(([k, lbl]) => '<button class="owchip" data-time="' + k + '"><b>' + lbl + '</b></button>').join('') +
+      '</div><h5>Open World Zones (Open Travel · Lv 1–60)</h5><div class="owrow">' +
+      ZONES.map((z) => '<button class="owchip' + (z.id === curZ.id ? ' act' : '') + '" data-zone="' + z.id + '"><b>' + z.id + ' · ' + z.name + '</b><span>' + z.act + ' · Lv ' + z.levels[0] + '–' + z.levels[1] + (z.passCorridor ? ' · Mountain Pass' : '') + '</span></button>').join('') +
+      '</div><div class="owrow"><button class="owchip" data-prologue="1"><b>Return to Prologue</b><span>Pye\'s Bend (Night)</span></button><button class="owchip" data-close="1"><b>Close</b></button></div>';
+    drawer.querySelectorAll('[data-time]').forEach((el) => { el.onclick = () => { dayNight.setTime(el.dataset.time); ui.toast('Time: ' + el.textContent); drawer.classList.remove('on'); }; });
+    drawer.querySelectorAll('[data-zone]').forEach((el) => {
+      el.onclick = () => {
+        const sp = ow.getSpawn(el.dataset.zone);
+        player.teleport(sp.x, sp.z, Math.PI);
+        camera.y = level.terrainY(sp.x, sp.z);
+        ui.toast(sp.zone.name + ' (Lv ' + sp.zone.levels[0] + '–' + sp.zone.levels[1] + ')');
+        drawer.classList.remove('on');
+      };
+    });
+    const pBtn = drawer.querySelector('[data-prologue]');
+    if (pBtn) pBtn.onclick = () => { const u = new URL(location.href); u.searchParams.delete('world'); u.searchParams.delete('zone'); u.searchParams.delete('mode'); location.href = u.toString(); };
+    const cBtn = drawer.querySelector('[data-close]');
+    if (cBtn) cBtn.onclick = () => drawer.classList.remove('on');
+  };
+
+  btn.onclick = () => { if (drawer.classList.contains('on')) drawer.classList.remove('on'); else { renderDrawer(); drawer.classList.add('on'); } };
+
+  let lastZoneId = '';
+  let lastSealedT = -10;
+  return {
+    update(time, zNow, py) {
+      if (zNow && zNow.id !== lastZoneId) {
+        lastZoneId = zNow.id;
+        ui.toast(zNow.name + ' · Lv ' + zNow.levels[0] + '–' + zNow.levels[1]);
+      }
+      if (level.sealedHit && time - lastSealedT > 4) {
+        lastSealedT = time;
+        ui.toast(level.sealedHit.note);
+        level.sealedHit = null;
+      }
+      if (zNow) {
+        btn.innerHTML = zNow.id + ' · ' + zNow.name.split('&')[0].trim() + '<small>Lv ' + zNow.levels[0] + '–' + zNow.levels[1] + ' · ' + dayNight.label + ' · ' + py.toFixed(1) + 'm</small>';
+      }
+    }
+  };
+}
 
 async function boot() {
+  const isOpenWorld = DBG.qs.get('world') === '1' || DBG.qs.get('mode') === 'open_world' || DBG.qs.has('zone');
   if (DBG.safe) document.documentElement.classList.add('sim');
   const V = DBG.qs.get('v') || '1';
-  const level = await loadLevel('./levels/prologue.json?v=' + V);
+  const level = isOpenWorld ? new OpenWorldLevel() : await loadLevel('./levels/prologue.json?v=' + V);
   const gfx = createGfx(document.getElementById('stage'), DBG.qs);
   const camera = new CameraRig(gfx);
-  // free CC0 environment kit (levels/prologue_env.json). ?env=0 or any failure keeps the greybox world.
-  let env = null;
-  if (DBG.qs.get('env') !== '0') { try { env = await loadEnv(gfx, level, V, DBG.qs); } catch (e) { console.warn('[env] kit failed, greybox world:', e); env = null; } }
-  const world = buildWorld(gfx, level, env ? env.hide : null);
+  let env = null, world = null, dayNight = null, ow = null;
+  if (isOpenWorld) {
+    gfx.backdrop.visible = false;
+    dayNight = new DayNightCycle(gfx, DBG.qs);
+    ow = new OpenWorldBuilder(gfx, level, dayNight);
+  } else {
+    // free CC0 environment kit (levels/prologue_env.json). ?env=0 or any failure keeps the greybox world.
+    if (DBG.qs.get('env') !== '0') { try { env = await loadEnv(gfx, level, V, DBG.qs); } catch (e) { console.warn('[env] kit failed, greybox world:', e); env = null; } }
+    world = buildWorld(gfx, level, env ? env.hide : null);
+  }
   const ui = new UI(); ui.setProjector((x, y, z, out) => camera.worldToScreen(x, level.terrainY(x, z) + y, z, out));
   const input = new Input();
   const tele = new Telegraphs(gfx, level);
@@ -42,19 +116,27 @@ async function boot() {
   const burdenP = DBG.qs.has('nomodel') ? Promise.resolve() : loadBurdenModel(gfx, { forceJpg: DBG.qs.has('jpg'), base: DBG.qs.get('burdenbase') || undefined })
     .then((b) => { burdenModel = b; player.attachBurden(b); Object.assign(burdenInfo, { state: 'ok', texMode: b.texMode, ms: b.loadMs, scale: b.scale, naturalH: b.naturalH, parts: b.parts }); })
     .catch((e) => { burdenInfo.state = 'failed'; burdenInfo.err = String(e && e.message || e); console.warn('[burden] load failed, keeping the capsule:', e); });
-  const foes = new FoeManager(gfx, level, tele);
-  const quest = new Quest(gfx, level, player, foes, ui, camera);
+  const foes = isOpenWorld ? { list: [], boss: { targetable: false, state: 'idle', hp: 1, maxHp: 1 }, update() {}, dropAggro() {}, resetLiving() {} } : new FoeManager(gfx, level, tele);
+  const quest = isOpenWorld ? { checkpoint: { x: 0, z: 0, yaw: Math.PI }, onTap() { return false; }, update() {}, refresh() {}, setCheckpoint() {} } : new Quest(gfx, level, player, foes, ui, camera);
   const death = new DeathFlow({ player, ui, foes, quest, camera });
-  const collapse = new Collapse(gfx, level, world, player, camera, ui);
+  const collapse = isOpenWorld ? { update() {}, start() {} } : new Collapse(gfx, level, world, player, camera, ui);
   const targeting = new Targeting(gfx, level); targeting.foes = foes;
   foes.localPlayer = player;
   const ctx = { player, foes, camera, level, tele, targeting, input };
   // online multiplayer (Photon). ?mp=0 or any failure keeps the exact single-player game.
-  const mp = (CFG.net.enabled && DBG.qs.get('mp') !== '0') ? new Multiplayer({ gfx, level, camera, ui, player, foes, tele, quest, death, ctx, qs: DBG.qs, getBurden: () => burdenModel }) : null;
+  const mp = (!isOpenWorld && CFG.net.enabled && DBG.qs.get('mp') !== '0') ? new Multiplayer({ gfx, level, camera, ui, player, foes, tele, quest, death, ctx, qs: DBG.qs, getBurden: () => burdenModel }) : null;
+  if (isOpenWorld) {
+    const sp = ow.getSpawn(DBG.qs.get('zone') || 'Z1');
+    player.teleport(sp.x, sp.z, Math.PI);
+    ow.update(0, player.x, player.z);
+    dayNight.update(0);
+    const trk = document.getElementById('tracker'); if (trk) trk.style.display = 'none';
+  }
+  const owHud = setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui);
   if (!mp) { const cs = document.getElementById('netstat'); if (cs) cs.style.display = 'none'; }
   const music = initMusic(DBG.qs); // v15: ambient walking track, starts on first tap
   const voice = initVoice(music, DBG.qs); quest.voice = voice; // v16: Homesteader intro voice (shares the music context)
-  window.__game = { music, voice, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
+  window.__game = { isOpenWorld, ow, dayNight, music, voice, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
 
   // enemy bars
   const bars = new Map(); for (const f of foes.list) bars.set(f, ui.makeFoeBar(f.kind === 'boss'));
@@ -74,7 +156,7 @@ async function boot() {
   let lockedToastT = 0;
 
   // debug start positions (?at=)
-  if (DBG.at) {
+  if (!isOpenWorld && DBG.at) {
     const spots = { pocket_a: [0.4, -33, 'pocket_a'], pocket_b: [1.6, -55, 'pocket_b'], pocket_c: [0.8, -78, 'pocket_c'], arena: [0, -95, 'arena'] };
     const s = spots[DBG.at];
     if (s) { quest.accepted = true; level.gate.open = true; quest.reachedHouse = true; player.teleport(s[0], s[1], Math.PI); quest.setCheckpoint(s[0], s[1], Math.PI, true); camera.y = level.terrainY(s[0], s[1]); quest.refresh(); }
@@ -157,6 +239,7 @@ async function boot() {
     for (const id of ['c1', 'c2', 'c3', 'ult']) input.setCooldown(id, (player.skillCd[id] || 0) / CFG.skills[id].cooldown, '');
     updateFadeHoles();
     if (env) env.update(player.x, player.z);
+    if (isOpenWorld) { dayNight.update(dt); const zNow = ow.update(dt, player.x, player.z); owHud.update(time, zNow, py); }
     for (const f of foes.list) {
       const b = bars.get(f);
       if (f.targetable || f.state === 'rising') { camera.worldToScreen(f.x, level.terrainY(f.x, f.z) + f.height + 0.45, f.z, sc); b.fill.style.width = (100 * f.hp / f.maxHp) + '%'; ui.place(b.el, sc.x, sc.y, sc.vis && f.state !== 'rising'); }

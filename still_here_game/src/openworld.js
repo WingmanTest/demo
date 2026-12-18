@@ -1,0 +1,515 @@
+// Still Here Open World runtime: chunked streaming terrain, real elevation + climbable stairs/rocks,
+// mountain pass corridors with towering walls, POIs, ruins, trees, animated animals, and open travel across Z1-Z12.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clamp, lerp } from 'sh/util';
+import { WORLD_BOUNDS, ZONES, SEALED_PASSES, zoneAt, zoneById } from 'sh/openworld_data';
+
+const CHUNK_SIZE = 80;
+const CHUNK_SEGS = 16;
+const VIEW_RADIUS = 2; // 5x5 chunks (~400m x 400m streamed around the player)
+const ASSET_BASE = './assets/open_world/models/latest/';
+const ANIMAL_BASE = './assets/open_world/animals/';
+
+function hash2(x, z) {
+  let n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+function smoothNoise(x, z) {
+  const ix = Math.floor(x), iz = Math.floor(z);
+  const fx = x - ix, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
+  const a = hash2(ix, iz), b = hash2(ix + 1, iz), c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
+  return lerp(lerp(a, b, ux), lerp(c, d, ux), uz);
+}
+function fbm(x, z) {
+  return smoothNoise(x, z) * 0.58 + smoothNoise(x * 2.13 + 17.3, z * 2.13 - 9.1) * 0.28 + smoothNoise(x * 4.41 - 5.2, z * 4.41 + 21.7) * 0.14;
+}
+
+// Compute blended biome elevation + mountain pass canyon shaping
+function baseTerrainY(x, z) {
+  let wSum = 0, elev = 0, amp = 0;
+  for (const Z of ZONES) {
+    const dx = Math.max(0, Math.abs(x - Z.cx) - Z.hw * 0.72);
+    const dz = Math.max(0, Math.abs(z - Z.cz) - Z.hd * 0.72);
+    const d = Math.hypot(dx, dz);
+    const w = 1 / (1 + (d / 260) * (d / 260));
+    wSum += w;
+    elev += Z.baseElev * w;
+    amp += Z.hillAmp * w;
+  }
+  const base = elev / wSum;
+  const hill = (fbm(x * 0.0085, z * 0.0085) - 0.5) * 2.0 * (amp / wSum);
+  let y = base + hill;
+
+  // Narrow mountain passes: carve a walkable floor flanked by steep towering canyon walls
+  for (const Z of ZONES) {
+    const p = Z.passCorridor;
+    if (!p) continue;
+    const zMin = Math.min(p.zStart, p.zEnd), zMax = Math.max(p.zStart, p.zEnd);
+    if (z >= zMin - 60 && z <= zMax + 60) {
+      const endFade = clamp(Math.min((z - (zMin - 60)) / 60, ((zMax + 60) - z) / 60), 0, 1);
+      const ax = Math.abs(x - p.x);
+      if (ax < p.halfWidth) {
+        // Flatter walkable road floor through the pass with gentle grade
+        const roadFrac = 1 - ax / p.halfWidth;
+        const passGrade = base + ((zMax - z) / Math.max(1, zMax - zMin)) * 6.0;
+        y = lerp(y, passGrade, roadFrac * 0.78 * endFade);
+      } else if (ax < p.halfWidth + 70) {
+        // Huge rising mountain walls on either side
+        const wallU = clamp((ax - p.halfWidth) / 36, 0, 1);
+        const wallRise = (wallU * wallU * 26 + fbm(x * 0.05, z * 0.05) * 7) * endFade;
+        y += wallRise;
+      }
+    }
+  }
+  return y;
+}
+
+// Level adapter implementing the exact same contract as src/level.js
+export class OpenWorldLevel {
+  constructor() {
+    this.isOpenWorld = true;
+    this.bounds = WORLD_BOUNDS;
+    this.gate = { z: -99999, open: true };
+    this.colliders = [];
+    this.climbables = []; // { x, z, hx, hz, c, s, h, baseY, mode: 'ramp'|'tier' }
+    this._r = { x: 0, z: 0 };
+    this.sealedHit = null;
+    this.data = { blocks: [], triggers: [], encounters: [] };
+  }
+
+  zoneAt(x, z) { return zoneAt(x, z); }
+
+  addClimbable(c) {
+    this.climbables.push(c);
+    return c;
+  }
+
+  removeClimbablesByChunk(key) {
+    this.climbables = this.climbables.filter((c) => c.chunkKey !== key);
+  }
+
+  addCollider(c) {
+    this.colliders.push(c);
+    return c;
+  }
+
+  removeCollidersByChunk(key) {
+    this.colliders = this.colliders.filter((c) => c.chunkKey !== key);
+  }
+
+  terrainY(x, z) {
+    let y = baseTerrainY(x, z);
+    // Elevate character smoothly up climbable stairs, steps, causeways, and tiered rocks
+    for (let i = 0; i < this.climbables.length; i++) {
+      const c = this.climbables[i];
+      const dx = x - c.x, dz = z - c.z;
+      if (Math.abs(dx) > c.ext || Math.abs(dz) > c.ext) continue;
+      const lx = dx * c.c - dz * c.s;
+      const lz = dx * c.s + dz * c.c;
+      if (Math.abs(lx) <= c.hx && Math.abs(lz) <= c.hz) {
+        let lift = 0;
+        if (c.mode === 'ramp') {
+          // Smooth climbable flight of stairs along local -Z -> +Z
+          const u = clamp((c.hz - lz) / (2 * c.hz), 0, 1);
+          lift = u * c.h;
+        } else {
+          // Stepped climbable rock / ice shelf: rises toward center/back
+          const u = clamp(1 - Math.hypot(lx / c.hx, lz / c.hz) * 0.72, 0, 1);
+          const tiers = 3;
+          const stepped = Math.ceil(u * tiers) / tiers;
+          lift = lerp(u, stepped, 0.55) * c.h;
+        }
+        const topY = c.baseY + lift;
+        if (topY > y) y = topY;
+      }
+    }
+    return y;
+  }
+
+  walkable(x, z) {
+    const b = this.bounds;
+    if (x < b.minX + 12 || x > b.maxX - 12 || z < b.minZ + 12 || z > b.maxZ - 12) return false;
+    // Block only the two post-60 sealed passes
+    for (const sp of SEALED_PASSES) {
+      if (Math.hypot(x - sp.x, z - sp.z) < sp.radius) {
+        this.sealedHit = sp;
+        return false;
+      }
+    }
+    return true;
+  }
+
+  resolve(x, z, r) {
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < this.colliders.length; i++) {
+        const c = this.colliders[i];
+        const dx = x - c.x, dz = z - c.z;
+        if (Math.abs(dx) > c.ext + r || Math.abs(dz) > c.ext + r) continue;
+        const lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c;
+        const cx = clamp(lx, -c.hx, c.hx), cz = clamp(lz, -c.hz, c.hz);
+        const ox = lx - cx, oz = lz - cz;
+        const d2 = ox * ox + oz * oz;
+        if (d2 >= r * r) continue;
+        let px, pz;
+        if (d2 > 1e-8) { const d = Math.sqrt(d2); px = ox / d * (r - d); pz = oz / d * (r - d); }
+        else {
+          const ex = c.hx - Math.abs(lx), ez = c.hz - Math.abs(lz);
+          if (ex < ez) { px = (lx >= 0 ? 1 : -1) * (ex + r); pz = 0; } else { px = 0; pz = (lz >= 0 ? 1 : -1) * (ez + r); }
+        }
+        x += px * c.c + pz * c.s;
+        z += -px * c.s + pz * c.c;
+      }
+    }
+    this._r.x = x; this._r.z = z;
+    return this._r;
+  }
+
+  moveCircle(ent, dx, dz, r, ignoreWalkable) {
+    const ok = (x, z) => ignoreWalkable || this.walkable(x, z);
+    let q = this.resolve(ent.x + dx, ent.z + dz, r);
+    if (ok(q.x, q.z)) { ent.x = q.x; ent.z = q.z; return; }
+    q = this.resolve(ent.x + dx, ent.z, r);
+    if (ok(q.x, q.z)) { ent.x = q.x; ent.z = q.z; return; }
+    q = this.resolve(ent.x, ent.z + dz, r);
+    if (ok(q.x, q.z)) { ent.x = q.x; ent.z = q.z; }
+  }
+
+  block() { return null; }
+  trigger() { return null; }
+  encounter() { return null; }
+}
+
+// Helper: apply world-bend shader to every Mesh material in a loaded GLB so it curves with the horizon
+function applyBendToScene(gfx, root) {
+  root.traverse((obj) => {
+    if (!obj.isMesh) return;
+    obj.frustumCulled = false;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    const next = mats.map((m) => {
+      if (!m) return m;
+      if (m.userData && m.userData._shBent) return m;
+      const cm = m.clone();
+      cm.userData = Object.assign({}, cm.userData, { _shBent: true });
+      gfx.bend(cm, false);
+      return cm;
+    });
+    obj.material = Array.isArray(obj.material) ? next : next[0];
+  });
+}
+
+export class OpenWorldBuilder {
+  constructor(gfx, level, dayNight) {
+    this.gfx = gfx;
+    this.level = level;
+    this.dayNight = dayNight;
+    this.root = new THREE.Group();
+    this.root.name = 'open_world_root';
+    gfx.scene.add(this.root);
+
+    this.loader = new GLTFLoader();
+    this.modelCache = new Map(); // name -> Promise<THREE.Group|null>
+    this.chunks = new Map();     // "cx,cz" -> { group, cx, cz, animals: [] }
+    this.animals = [];           // active animated animal entities
+    this.lastChunkKey = '';
+    this.currentZone = null;
+
+    // Shared terrain material with vertex colors + world bend
+    this.terrainMat = gfx.lambert(0xffffff, { vertexColors: true, flatShading: true });
+    // Build static post-60 sealed pass barriers
+    this._placeSealedPasses();
+  }
+
+  loadModel(name) {
+    if (this.modelCache.has(name)) return this.modelCache.get(name);
+    const url = ASSET_BASE + name + '.glb';
+    const p = this.loader.loadAsync(url).then((gltf) => {
+      applyBendToScene(this.gfx, gltf.scene);
+      return gltf.scene;
+    }).catch((err) => {
+      console.warn('[openworld] model failed:', name, err);
+      return null;
+    });
+    this.modelCache.set(name, p);
+    return p;
+  }
+
+  async _placeModelInto(group, name, x, y, z, rotY = 0, scale = 1, chunkKey = null, opts = {}) {
+    const tpl = await this.loadModel(name);
+    if (!tpl || !group.parent) return null;
+    const inst = tpl.clone(true);
+    inst.position.set(x, y, z);
+    inst.rotation.y = rotY;
+    inst.scale.setScalar(scale);
+    group.add(inst);
+
+    if (opts.climbable) {
+      const cb = opts.climbable;
+      const hx = (cb.w * scale) * 0.5, hz = (cb.d * scale) * 0.5;
+      this.level.addClimbable({
+        chunkKey, x, z, hx, hz,
+        c: Math.cos(rotY), s: Math.sin(rotY),
+        h: cb.h * scale, baseY: y,
+        mode: cb.mode || 'ramp',
+        ext: Math.hypot(hx, hz) + 1
+      });
+    } else if (opts.collideRadius) {
+      const r = opts.collideRadius * scale;
+      this.level.addCollider({
+        chunkKey, x, z, hx: r, hz: r,
+        c: 1, s: 0, ext: r * 1.5 + 1
+      });
+    }
+    return inst;
+  }
+
+  _placeSealedPasses() {
+    for (const sp of SEALED_PASSES) {
+      const y = baseTerrainY(sp.x, sp.z);
+      this._placeModelInto(this.root, 'sealed_pass_barrier', sp.x, y, sp.z, sp.rot, 1.35, '__sealed__', { collideRadius: 6 });
+    }
+  }
+
+  _buildTerrainMesh(cx, cz) {
+    const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
+    const geo = new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SEGS, CHUNK_SEGS);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    const cols = new Float32Array(pos.count * 3);
+    const cMain = new THREE.Color(), cAcc = new THREE.Color(), cMix = new THREE.Color();
+
+    for (let i = 0; i < pos.count; i++) {
+      const wx = x0 + pos.getX(i);
+      const wz = z0 + pos.getZ(i);
+      const wy = baseTerrainY(wx, wz);
+      pos.setY(i, wy);
+
+      const Z = zoneAt(wx, wz);
+      cMain.setHex(Z.groundCol);
+      cAcc.setHex(Z.accentCol);
+      const n = fbm(wx * 0.04, wz * 0.04);
+      cMix.copy(cMain).lerp(cAcc, clamp(n, 0, 1));
+      // Subtle road brightening inside mountain pass corridors
+      if (Z.passCorridor) {
+        const ax = Math.abs(wx - Z.passCorridor.x);
+        if (ax < Z.passCorridor.halfWidth * 0.75) cMix.lerp(cAcc, 0.45);
+      }
+      cols[i * 3] = cMix.r; cols[i * 3 + 1] = cMix.g; cols[i * 3 + 2] = cMix.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, this.terrainMat);
+    mesh.position.set(x0, 0, z0);
+    mesh.frustumCulled = false;
+    return mesh;
+  }
+
+  _spawnAnimal(chunk, species, x, z) {
+    const url = ANIMAL_BASE + 'animal_' + species + '.glb';
+    this.loader.loadAsync(url).then((gltf) => {
+      if (!chunk.group.parent) return;
+      const root = gltf.scene;
+      applyBendToScene(this.gfx, root);
+      const y = this.level.terrainY(x, z);
+      root.position.set(x, y, z);
+      const scaleMap = { horse: 1.05, cow: 1.0, stag: 1.08, deer: 0.95, wolf: 0.95, hound: 0.9 };
+      root.scale.setScalar(scaleMap[species] || 1.0);
+      chunk.group.add(root);
+
+      const mixer = new THREE.AnimationMixer(root);
+      const clips = gltf.animations || [];
+      const walkClip = clips.find((c) => /walk|gallop|trot|run/i.test(c.name)) || clips[0];
+      const idleClip = clips.find((c) => /idle|eat|graze/i.test(c.name)) || clips[0];
+      const walkAction = walkClip ? mixer.clipAction(walkClip) : null;
+      const idleAction = idleClip ? mixer.clipAction(idleClip) : null;
+      if (walkAction) walkAction.play();
+
+      const ent = {
+        species, root, mixer, walkAction, idleAction,
+        x, z, homeX: x, homeZ: z,
+        yaw: hash2(x, z) * Math.PI * 2,
+        speed: species === 'wolf' ? 2.4 : species === 'horse' ? 2.1 : 1.35,
+        state: 'walk', timer: 3 + hash2(z, x) * 5,
+        chunkKey: chunk.key
+      };
+      chunk.animals.push(ent);
+      this.animals.push(ent);
+    }).catch((err) => console.warn('[openworld] animal failed:', species, err));
+  }
+
+  _populateChunk(cx, cz) {
+    const key = cx + ',' + cz;
+    const group = new THREE.Group();
+    group.name = 'chunk_' + key;
+    this.root.add(group);
+    const chunk = { key, cx, cz, group, animals: [] };
+    this.chunks.set(key, chunk);
+
+    const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
+    group.add(this._buildTerrainMesh(cx, cz));
+
+    const Z = zoneAt(x0, z0);
+
+    // 1. Place any zone POIs that fall inside this chunk
+    for (const poi of Z.pois) {
+      if (Math.abs(poi.x - x0) <= CHUNK_SIZE * 0.5 && Math.abs(poi.z - z0) <= CHUNK_SIZE * 0.5) {
+        const y = baseTerrainY(poi.x, poi.z);
+        const isClimb = !!poi.climbable;
+        this._placeModelInto(group, poi.model, poi.x, y, poi.z, 0, poi.scale || 1, key, {
+          climbable: isClimb ? Object.assign({ mode: poi.model.includes('stairs') || poi.model.includes('causeway') ? 'ramp' : 'tier' }, poi.climbable) : null,
+          collideRadius: isClimb ? 0 : 2.2
+        });
+      }
+    }
+
+    // 2. Mountain pass towering walls on BOTH sides of the narrow pass road (Z4, Z7, Z11)
+    if (Z.passCorridor) {
+      const p = Z.passCorridor;
+      const zMin = Math.min(p.zStart, p.zEnd), zMax = Math.max(p.zStart, p.zEnd);
+      if (Math.abs(x0 - p.x) <= CHUNK_SIZE && z0 + CHUNK_SIZE * 0.5 >= zMin && z0 - CHUNK_SIZE * 0.5 <= zMax) {
+        for (let dz = -CHUNK_SIZE * 0.35; dz <= CHUNK_SIZE * 0.35; dz += 26) {
+          const wz = z0 + dz;
+          if (wz < zMin || wz > zMax) continue;
+          // Left and right huge walls framing the narrow mountain pass
+          const lx = p.x - (p.halfWidth + 5.5);
+          const rx = p.x + (p.halfWidth + 5.5);
+          this._placeModelInto(group, p.wallModel, lx, baseTerrainY(lx, wz) - 1.5, wz, Math.PI * 0.5, 1.15, key, { collideRadius: 5.5 });
+          this._placeModelInto(group, p.wallModel, rx, baseTerrainY(rx, wz) - 1.5, wz, -Math.PI * 0.5, 1.15, key, { collideRadius: 5.5 });
+          // Secondary upper cliff crags behind the walls for dramatic canyon depth
+          if (p.altWall) {
+            this._placeModelInto(group, p.altWall, lx - 11, baseTerrainY(lx - 11, wz) + 2, wz + 6, Math.PI * 0.4, 1.4, key);
+            this._placeModelInto(group, p.altWall, rx + 11, baseTerrainY(rx + 11, wz) + 2, wz - 6, -Math.PI * 0.4, 1.4, key);
+          }
+        }
+      }
+    }
+
+    // 3. Deterministic biome props: trees, rocks, ruins, and climbable elevation ledges
+    const seed = cx * 73856093 ^ cz * 19349663;
+    const rnd = (i) => hash2(cx * 31 + i * 17.3, cz * 47 - i * 11.7 + (seed & 255) * 0.01);
+
+    // Trees (4-7 per chunk, kept clear of narrow pass road center)
+    const treeCount = 4 + Math.floor(rnd(1) * 4);
+    for (let i = 0; i < treeCount; i++) {
+      const wx = x0 + (rnd(10 + i * 3) - 0.5) * (CHUNK_SIZE - 8);
+      const wz = z0 + (rnd(11 + i * 3) - 0.5) * (CHUNK_SIZE - 8);
+      if (Z.passCorridor && Math.abs(wx - Z.passCorridor.x) < Z.passCorridor.halfWidth + 4) continue;
+      const tName = Z.trees[Math.floor(rnd(12 + i * 3) * Z.trees.length)];
+      if (!tName) continue;
+      const sc = 0.85 + rnd(13 + i * 3) * 0.5;
+      this._placeModelInto(group, tName, wx, baseTerrainY(wx, wz) - 0.15, wz, rnd(14 + i * 3) * Math.PI * 2, sc, key, { collideRadius: 0.7 });
+    }
+
+    // Rocks / cliffs (2-4 per chunk)
+    const rockCount = 2 + Math.floor(rnd(2) * 3);
+    for (let i = 0; i < rockCount; i++) {
+      const wx = x0 + (rnd(40 + i * 3) - 0.5) * (CHUNK_SIZE - 10);
+      const wz = z0 + (rnd(41 + i * 3) - 0.5) * (CHUNK_SIZE - 10);
+      if (Z.passCorridor && Math.abs(wx - Z.passCorridor.x) < Z.passCorridor.halfWidth + 2) continue;
+      const rName = Z.rocks[Math.floor(rnd(42 + i * 3) * Z.rocks.length)];
+      if (!rName) continue;
+      const sc = 0.85 + rnd(43 + i * 3) * 0.55;
+      const isClimb = rName.includes('climbable');
+      this._placeModelInto(group, rName, wx, baseTerrainY(wx, wz) - 0.1, wz, rnd(44 + i * 3) * Math.PI * 2, sc, key, {
+        climbable: isClimb ? { w: 5.8, d: 5.2, h: 2.5, mode: 'tier' } : null,
+        collideRadius: isClimb ? 0 : 1.5
+      });
+    }
+
+    // Occasional ruins or climbable stairs/rocks (1 per ~2 chunks)
+    if (rnd(3) > 0.42 && Z.ruins.length > 0) {
+      const wx = x0 + (rnd(70) - 0.5) * (CHUNK_SIZE - 16);
+      const wz = z0 + (rnd(71) - 0.5) * (CHUNK_SIZE - 16);
+      if (!Z.passCorridor || Math.abs(wx - Z.passCorridor.x) > Z.passCorridor.halfWidth + 6) {
+        const mName = Z.ruins[Math.floor(rnd(72) * Z.ruins.length)];
+        const isStair = mName.includes('stairs') || mName.includes('causeway');
+        const isClimbRock = mName.includes('climbable');
+        this._placeModelInto(group, mName, wx, baseTerrainY(wx, wz), wz, rnd(73) * Math.PI * 2, 1.0, key, {
+          climbable: isStair ? { w: 4.5, d: 7.2, h: 2.9, mode: 'ramp' } : isClimbRock ? { w: 5.8, d: 5.2, h: 2.6, mode: 'tier' } : null,
+          collideRadius: (isStair || isClimbRock) ? 0 : 2.0
+        });
+      }
+    }
+
+    // 4. Animated wildlife (1 animal per ~2 chunks, capped globally so iPhone stays fast)
+    if (Z.animals && Z.animals.length > 0 && rnd(4) > 0.48 && this.animals.length < 14) {
+      const wx = x0 + (rnd(80) - 0.5) * (CHUNK_SIZE - 16);
+      const wz = z0 + (rnd(81) - 0.5) * (CHUNK_SIZE - 16);
+      const sp = Z.animals[Math.floor(rnd(82) * Z.animals.length)];
+      this._spawnAnimal(chunk, sp, wx, wz);
+    }
+  }
+
+  _unloadChunk(key) {
+    const ch = this.chunks.get(key);
+    if (!ch) return;
+    this.root.remove(ch.group);
+    ch.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    this.level.removeCollidersByChunk(key);
+    this.level.removeClimbablesByChunk(key);
+    this.animals = this.animals.filter((a) => a.chunkKey !== key);
+    this.chunks.delete(key);
+  }
+
+  update(dt, px, pz) {
+    const cx = Math.round(px / CHUNK_SIZE);
+    const cz = Math.round(pz / CHUNK_SIZE);
+    const cKey = cx + ',' + cz;
+
+    if (cKey !== this.lastChunkKey) {
+      this.lastChunkKey = cKey;
+      const keep = new Set();
+      for (let dx = -VIEW_RADIUS; dx <= VIEW_RADIUS; dx++) {
+        for (let dz = -VIEW_RADIUS; dz <= VIEW_RADIUS; dz++) {
+          const k = (cx + dx) + ',' + (cz + dz);
+          keep.add(k);
+          if (!this.chunks.has(k)) this._populateChunk(cx + dx, cz + dz);
+        }
+      }
+      for (const k of Array.from(this.chunks.keys())) {
+        if (!keep.has(k)) this._unloadChunk(k);
+      }
+    }
+
+    // Track zone changes for atmosphere + UI
+    const zNow = zoneAt(px, pz);
+    if (zNow !== this.currentZone) {
+      this.currentZone = zNow;
+      if (this.dayNight) this.dayNight.setZoneAtmosphere(zNow.fogTint, zNow.fogBoost);
+    }
+
+    // Update animated animals (gentle wandering + terrain height following)
+    for (let i = 0; i < this.animals.length; i++) {
+      const a = this.animals[i];
+      a.mixer.update(dt);
+      a.timer -= dt;
+      if (a.timer <= 0) {
+        a.state = a.state === 'walk' ? 'idle' : 'walk';
+        a.timer = a.state === 'walk' ? 4 + Math.random() * 5 : 2.5 + Math.random() * 3.5;
+        // Turn gently toward home if strayed far
+        const dHome = Math.hypot(a.x - a.homeX, a.z - a.homeZ);
+        if (dHome > 24) a.yaw = Math.atan2(a.homeX - a.x, a.homeZ - a.z) + (Math.random() - 0.5) * 0.6;
+        else a.yaw += (Math.random() - 0.5) * 1.8;
+        if (a.walkAction && a.idleAction && a.walkAction !== a.idleAction) {
+          if (a.state === 'walk') { a.idleAction.fadeOut(0.3); a.walkAction.reset().fadeIn(0.3).play(); }
+          else { a.walkAction.fadeOut(0.3); a.idleAction.reset().fadeIn(0.3).play(); }
+        }
+      }
+      if (a.state === 'walk') {
+        a.x += Math.sin(a.yaw) * a.speed * dt;
+        a.z += Math.cos(a.yaw) * a.speed * dt;
+      }
+      const ay = this.level.terrainY(a.x, a.z);
+      a.root.position.set(a.x, ay, a.z);
+      a.root.rotation.y = a.yaw;
+    }
+
+    return zNow;
+  }
+
+  getSpawn(zoneId) {
+    const Z = zoneById(zoneId || 'Z1');
+    return { x: Z.spawn[0], z: Z.spawn[1], zone: Z };
+  }
+}
