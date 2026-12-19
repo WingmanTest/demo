@@ -18,6 +18,8 @@ export const TURN = {
 };
 const D2R = Math.PI / 180;
 const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// exact true cardinals: 0 = North (0), 1 = East (+PI/2), 2 = South (PI), 3 = West (-PI/2)
+const CARD_YAW = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
 
 export class CameraRig {
   constructor(gfx) {
@@ -27,6 +29,7 @@ export class CameraRig {
     this.horizonNdc = 0.8;
     // sustained-turn yaw
     this.yaw = 0; this.tpN = undefined;
+    this.cardinal = 0; this.targetCardinal = 0;   // resting heading is always an exact cardinal
     this.moveRefYaw = 0; this.latched = false;      // movement is relative to moveRefYaw (== yaw unless latched)
     this.holdT = 0; this.zone = 0;                  // zone: +1 right, -1 left, 2 down, 0 none
     this.turning = false; this.committed = false;  // committed: a turn started and its latch is still held
@@ -38,7 +41,8 @@ export class CameraRig {
   // Movement is rotated by moveRefYaw, which equals the live camera yaw except while a committed Left/Right/Down turn
   // swings the camera around (then it stays at the pre-turn yaw so the character keeps walking straight).
   rotateInput(ix, iz, out) {
-    const yaw = this.latched ? this.moveRefYaw : this.yaw;
+    // unlocked while a turn is still landing (e.g. forward pressed mid-turn): walk along the exact target cardinal
+    const yaw = this.latched ? this.moveRefYaw : (this.turning ? this.targetYaw : this.yaw);
     const c = Math.cos(yaw), s = Math.sin(yaw);
     out.x = ix * c - iz * s; out.z = ix * s + iz * c;
     return out;
@@ -78,6 +82,11 @@ export class CameraRig {
 
   _unlatch() { this.latched = false; this.committed = false; this.releaseAfterTurn = false; this.moveRefYaw = this.yaw; }
 
+  resetTurn() {
+    this.cardinal = 0; this.targetCardinal = 0; this.yaw = 0; this.moveRefYaw = 0; this.latched = false;
+    this.holdT = 0; this.zone = 0; this.committed = false; this.turning = false; this.releaseAfterTurn = false;
+  }
+
   // Only deliberate, sustained Left / Right / Down holds turn the camera, and only to exact +-90 / 180 degrees.
   // Forward (within +-55 deg of screen-up) never turns the camera and always walks straight along the camera heading.
   updateTurn(dt, ix, iz, moving) {
@@ -95,9 +104,13 @@ export class CameraRig {
     }
 
     if (forward) {
-      // forward always locks forward: stop any turn where it is, drop the latch, walk along the current camera heading
-      this.turning = false; this.holdT = 0; this.zone = 0;
-      this._unlatch();
+      // forward never moves a resting camera. Mid-turn it does NOT freeze the camera at an in-between angle: the turn keeps
+      // landing on its exact target cardinal. The latch unlocks onto that target cardinal so forward walks true N/E/S/W.
+      this.holdT = 0; this.zone = 0;
+      this.latched = false; this.committed = false; this.releaseAfterTurn = false;
+      this._advanceTurn(dt);
+      if (!this.turning) { this.cardinal = this.targetCardinal; this.yaw = CARD_YAW[this.cardinal]; }
+      this.moveRefYaw = this.turning ? this.targetYaw : this.yaw;
       return;
     }
 
@@ -105,9 +118,11 @@ export class CameraRig {
       if (!this.committed) {
         this.holdT += dt;
         if (this.holdT >= T.hold) {
-          const ref = this.yaw;
+          // always an exact true cardinal: right = next clockwise, left = next counter-clockwise, down = opposite
+          const ref = CARD_YAW[this.cardinal];
+          this.targetCardinal = (this.cardinal + (zone === 2 ? 2 : zone === 1 ? 1 : 3)) & 3;
           this.moveRefYaw = ref; this.latched = true; this.committed = true; this.releaseAfterTurn = false;
-          this._startTurn(ref + (zone === 2 ? Math.PI : zone * Math.PI / 2), ix);
+          this._startTurn(CARD_YAW[this.targetCardinal], ix);
           this.holdT = 0;
         }
       }
@@ -126,16 +141,16 @@ export class CameraRig {
     }
 
     this._advanceTurn(dt);
+    if (!this.turning) { this.cardinal = this.targetCardinal; this.yaw = CARD_YAW[this.cardinal]; } // rest exactly on the cardinal
     if (this.committed && !this.turning && this.releaseAfterTurn) this._unlatch();
-    if (!this.latched) this.moveRefYaw = this.yaw;
+    if (!this.latched) this.moveRefYaw = this.turning ? this.targetYaw : this.yaw;
   }
 
   // a teleport / respawn / zone jump returns to the original fixed view
   syncTeleport(tpN) {
     if (this.tpN === undefined) { this.tpN = tpN; return; }
     if (tpN !== this.tpN) {
-      this.tpN = tpN; this.yaw = 0; this.moveRefYaw = 0; this.latched = false;
-      this.holdT = 0; this.zone = 0; this.committed = false; this.turning = false; this.releaseAfterTurn = false;
+      this.tpN = tpN; this.resetTurn();
     }
   }
 
