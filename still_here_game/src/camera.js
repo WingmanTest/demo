@@ -1,21 +1,20 @@
 // Locked follow camera: pitch 50, FOV 47, 13.5 m, character in the lower third. Shake + projection helpers.
-// Yaw starts at 0 (the original fixed view). Sustained non-forward movement (left, right, diagonal, back) turns the yaw to that exact heading (see updateTurn).
+// Yaw starts at 0 (the original fixed view). A sustained (> 1.25 s) Left, Right or Down hold turns the yaw to exact +-90 / 180 degrees; forward never turns it (see updateTurn).
 import * as THREE from 'three';
 import { CFG } from 'sh/config';
 import { damp } from 'sh/util';
 
-// Sustained-turn feel (exact heading target + movement reference yaw latch).
-// hold / holdBack = seconds of steady non-forward input before the camera commits to a turn (back/down waits a touch longer).
-// minMag = minimum stick magnitude to count; releaseMag = below this the stick counts as released.
-// offDeg = degrees away from screen-up before input counts as non-forward; fwdDeg = within this of screen-up counts as forward.
-// steadyDeg = stick may drift this far from the hold's start angle and still count as the same steady hold.
-// changeDeg = a stick change bigger than this starts a new hold (and unlatches movement).
-// snapDeg = within this of pure right / left / down, the target snaps to exactly 90 / 90 / 180 degrees.
-// turn90 / turn180 = seconds for a 90 / 180 degree camera turn (other angles interpolated); ramp = fraction of the turn spent easing in/out.
+// Sustained-turn feel.
+// HOLD_DELAY = seconds of steady Left / Right / Down before the camera starts turning (> 1 s).
+// fwdDeg = forward cone: input within +-55 deg of screen-up never turns or latches the camera.
+// sideMin / sideMax = Left / Right zones (55..125 deg); backDeg = Down zone (|angle| >= 135 deg). 125..135 deg gaps never turn.
+// minMag = minimum stick magnitude for a turn zone; releaseMag = below this the stick counts as released.
+// turn90 / turn180 = seconds for a 90 / 180 degree camera turn; ramp = fraction of the turn spent easing in/out.
+export const HOLD_DELAY = 1.25;
 export const TURN = {
-  hold: 0.60, holdBack: 0.65, minMag: 0.35, releaseMag: 0.15,
-  offDeg: 22, fwdDeg: 25, steadyDeg: 20, changeDeg: 35, snapDeg: 12,
-  turn90: 0.62, turn180: 1.05, ramp: 0.18
+  hold: HOLD_DELAY, minMag: 0.40, releaseMag: 0.15,
+  fwdDeg: 55, sideMin: 55, sideMax: 125, backDeg: 135,
+  turn90: 0.55, turn180: 0.95, ramp: 0.18
 };
 const D2R = Math.PI / 180;
 const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -29,15 +28,17 @@ export class CameraRig {
     // sustained-turn yaw
     this.yaw = 0; this.tpN = undefined;
     this.moveRefYaw = 0; this.latched = false;      // movement is relative to moveRefYaw (== yaw unless latched)
-    this.holdT = 0; this.holdAng = 0; this.holding = false; this.committed = false;
-    this.turning = false; this.targetYaw = 0; this.turnFrom = 0; this.turnDelta = 0; this.turnT = 0; this.turnDur = 1;
+    this.holdT = 0; this.zone = 0;                  // zone: +1 right, -1 left, 2 down, 0 none
+    this.turning = false; this.committed = false;  // committed: a turn started and its latch is still held
+    this.targetYaw = 0; this.turnFrom = 0; this.turnDelta = 0; this.turnT = 0; this.turnDur = 1;
+    this.releaseAfterTurn = false;
   }
 
   // Input (ix, iz) is screen-relative: +ix = screen right, +iz = screen down (toward the camera).
-  // Rotate movement into world space by the movement reference yaw (latched during a sustained sideways/back hold,
-  // otherwise the live camera yaw). At yaw 0 this returns (ix, iz) unchanged.
+  // Movement is rotated by moveRefYaw, which equals the live camera yaw except while a committed Left/Right/Down turn
+  // swings the camera around (then it stays at the pre-turn yaw so the character keeps walking straight).
   rotateInput(ix, iz, out) {
-    const yaw = this.latched ? this.moveRefYaw : (this.turning ? this.targetYaw : this.yaw);
+    const yaw = this.latched ? this.moveRefYaw : this.yaw;
     const c = Math.cos(yaw), s = Math.sin(yaw);
     out.x = ix * c - iz * s; out.z = ix * s + iz * c;
     return out;
@@ -57,8 +58,7 @@ export class CameraRig {
     if (Math.abs(d) < 1e-6) { this.yaw = this.targetYaw; this.turning = false; return; }
     const T = TURN, a = Math.abs(d);
     this.turnFrom = this.yaw; this.turnDelta = d; this.turnT = 0;
-    this.turnDur = a <= Math.PI / 2 ? T.turn90 * a / (Math.PI / 2) + 0.12 * (1 - a / (Math.PI / 2))
-      : T.turn90 + (T.turn180 - T.turn90) * (a - Math.PI / 2) / (Math.PI / 2);
+    this.turnDur = a <= Math.PI / 2 ? T.turn90 : T.turn90 + (T.turn180 - T.turn90) * (a - Math.PI / 2) / (Math.PI / 2);
     this.turning = true;
   }
 
@@ -76,55 +76,58 @@ export class CameraRig {
     else this.yaw = wrapPi(this.turnFrom + this.turnDelta * p);
   }
 
-  // Sustained non-forward movement (left, right, diagonal, down/back):
-  //  - as soon as a steady non-forward hold starts, movement latches to the yaw at that moment, so the character walks a
-  //    straight world heading while the camera swings around behind them (no arc, no U-turn on back).
-  //  - after the hold threshold the camera commits to targetYaw = the exact world heading being walked (snapped to exact
-  //    90 / 180 when the stick is within snapDeg of a cardinal), and turns all the way there even if the stick is released
-  //    or rolled forward mid-turn.
-  //  - releasing, or rolling the thumb to forward after a turn committed, unlatches movement onto the target heading.
+  _unlatch() { this.latched = false; this.committed = false; this.releaseAfterTurn = false; this.moveRefYaw = this.yaw; }
+
+  // Only deliberate, sustained Left / Right / Down holds turn the camera, and only to exact +-90 / 180 degrees.
+  // Forward (within +-55 deg of screen-up) never turns the camera and always walks straight along the camera heading.
   updateTurn(dt, ix, iz, moving) {
     const T = TURN;
     const mag = Math.hypot(ix, iz);
-    const ang = Math.atan2(ix, -iz);            // 0 = screen up, + = right, +-PI = down
+    const deg = Math.atan2(ix, -iz) / D2R;        // 0 = screen up, + = right, +-180 = down
+    const adeg = Math.abs(deg);
     const released = mag < T.releaseMag || !moving;
-    const nonForward = !released && mag >= T.minMag && Math.abs(ang) > T.offDeg * D2R;
-    const forwardish = !released && Math.abs(ang) <= T.fwdDeg * D2R;
+    const forward = !released && adeg <= T.fwdDeg;
+    let zone = 0;
+    if (!released && mag >= T.minMag) {
+      if (deg >= T.sideMin && deg <= T.sideMax) zone = 1;
+      else if (deg <= -T.sideMin && deg >= -T.sideMax) zone = -1;
+      else if (adeg >= T.backDeg) zone = 2;
+    }
 
-    if (this.holding) {
-      const drift = Math.abs(wrapPi(ang - this.holdAng));
-      if (nonForward && drift <= T.changeDeg * D2R) {
-        if (drift <= T.steadyDeg * D2R) this.holdT += dt;
-        if (!this.committed) {
-          const back = Math.abs(this.holdAng) >= 135 * D2R;
-          if (this.holdT >= (back ? T.holdBack : T.hold)) {
-            // exact world heading the character is walking, from the latched reference
-            let a = ang;
-            if (Math.abs(a - Math.PI / 2) <= T.snapDeg * D2R) a = Math.PI / 2;
-            else if (Math.abs(a + Math.PI / 2) <= T.snapDeg * D2R) a = -Math.PI / 2;
-            else if (Math.PI - Math.abs(a) <= T.snapDeg * D2R) a = Math.PI;
-            this.committed = true;
-            this._startTurn(this.moveRefYaw + a, ix);
-          }
+    if (forward) {
+      // forward always locks forward: stop any turn where it is, drop the latch, walk along the current camera heading
+      this.turning = false; this.holdT = 0; this.zone = 0;
+      this._unlatch();
+      return;
+    }
+
+    if (zone !== 0 && zone === this.zone) {
+      if (!this.committed) {
+        this.holdT += dt;
+        if (this.holdT >= T.hold) {
+          const ref = this.yaw;
+          this.moveRefYaw = ref; this.latched = true; this.committed = true; this.releaseAfterTurn = false;
+          this._startTurn(ref + (zone === 2 ? Math.PI : zone * Math.PI / 2), ix);
+          this.holdT = 0;
         }
-      } else if (nonForward) {
-        // abrupt direction change: unlatch and begin a new hold below
-        this.holding = false; this.holdT = 0; this.latched = false;
-      } else {
-        // released, or rolled toward forward: end the hold and unlatch movement (onto the target heading if a turn committed)
-        this.holding = false; this.holdT = 0; this.latched = false;
+      }
+    } else if (zone !== 0) {
+      // entered a (new) turn zone: start counting; a finished turn's latch releases so steering is normal again
+      if (this.committed && !this.turning) this._unlatch();
+      else if (this.committed && this.turning) this.releaseAfterTurn = true; // old turn finishes, then unlock; new zone counts fresh
+      this.zone = zone; this.holdT = dt;
+    } else {
+      // released, or in a gap / weak input
+      this.zone = 0; this.holdT = 0;
+      if (this.committed) {
+        if (this.turning) this.releaseAfterTurn = true;   // let the committed turn finish, then unlock
+        else this._unlatch();
       }
     }
-    if (!this.holding && nonForward) {
-      // start a new hold; latch movement to the heading the camera is on (or heading to, if still settling)
-      this.holding = true; this.committed = false; this.holdT = dt; this.holdAng = ang;
-      this.moveRefYaw = this.turning ? this.targetYaw : this.yaw;
-      this.latched = true;
-    }
-    if (!this.latched) this.moveRefYaw = this.turning ? this.targetYaw : this.yaw;
 
     this._advanceTurn(dt);
-    if (!this.latched && !this.turning) this.moveRefYaw = this.yaw;
+    if (this.committed && !this.turning && this.releaseAfterTurn) this._unlatch();
+    if (!this.latched) this.moveRefYaw = this.yaw;
   }
 
   // a teleport / respawn / zone jump returns to the original fixed view
@@ -132,7 +135,7 @@ export class CameraRig {
     if (this.tpN === undefined) { this.tpN = tpN; return; }
     if (tpN !== this.tpN) {
       this.tpN = tpN; this.yaw = 0; this.moveRefYaw = 0; this.latched = false;
-      this.holdT = 0; this.holding = false; this.committed = false; this.turning = false;
+      this.holdT = 0; this.zone = 0; this.committed = false; this.turning = false; this.releaseAfterTurn = false;
     }
   }
 
