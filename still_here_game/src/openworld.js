@@ -1,7 +1,8 @@
-import {scatterX, settle, fit} from './path105.js?v=1';
+import {Parish} from './parish11.js?v=1';
+import {scatterX, settle, fit} from './path105.js?v=2';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
-import {Sight} from './sight11.js?v=1';
-import {surfaceData,terrainPaint,drawSedge} from './land10.js?v=4';
+import {Sight} from './sight11.js?v=2';
+import {surfaceData,terrainPaint,drawSedge} from './land10.js?v=5';
 // Still Here Open World runtime: chunked streaming terrain, real elevation + climbable stairs/rocks,
 // mountain pass corridors with towering walls, POIs, ruins, trees, animated animals, and open travel across Z1-Z12.
 import * as THREE from 'three';
@@ -233,6 +234,7 @@ export class OpenWorldBuilder {
       return ok;
     });
     // Build static post-60 sealed pass barriers
+    this.parish = new Parish(this,groundY,CHUNK_SIZE);
     this._placeSealedPasses();
   }
 
@@ -418,9 +420,14 @@ export class OpenWorldBuilder {
 
     const Z = zoneAt(x0, z0);
 
+    this.parish.populate(chunk, Z);
     // 1. Place any zone POIs that fall inside this chunk
     for (const poi of Z.pois) {
       if (owns(x0, poi.x) && owns(z0, poi.z)) {
+        if (poi.model === 'poi_corrick_lantern_post') {
+          this.parish.lamp(chunk,poi.x,poi.z);
+          continue;
+        }
         const y = groundY(poi.x, poi.z);
         const isClimb = !!poi.climbable || /^(stairs_|causeway_|climbable_)/.test(poi.model);
         this._placeModelInto(group, poi.model, poi.x, y, poi.z, 0, poi.scale || 1, key, {
@@ -492,7 +499,8 @@ export class OpenWorldBuilder {
         const mName = Z.ruins[Math.floor(rnd(72) * Z.ruins.length)];
         const isStair = mName.includes('stairs') || mName.includes('causeway');
         const isClimbRock = mName.includes('climbable');
-        this._placeModelInto(group, mName, wx, groundY(wx, wz), wz, rnd(73) * Math.PI * 2, 1.0, key, {
+        // Lamps belong to named roads, never to the random ruin scatter.
+        if (mName !== 'poi_corrick_lantern_post') this._placeModelInto(group, mName, wx, groundY(wx, wz), wz, rnd(73) * Math.PI * 2, 1.0, key, {
           scatter: true, climbable: isStair || isClimbRock,
           collideRadius: (isStair || isClimbRock) ? 0 : 2.0
         });
@@ -581,6 +589,7 @@ export class OpenWorldBuilder {
       a.root.rotation.y = a.yaw;
     }
 
+    this.parish.update(dt);
     this.sight?.update(this.chunks, this.animals);
     return zNow;
   }

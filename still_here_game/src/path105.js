@@ -1,7 +1,8 @@
+import {reserved,verge} from './lanes11.js?v=1';
 // Measurements are in GLB space. Only the transforms change per streamed instance.
 import * as T from 'three';
 import { zoneAt } from 'sh/openworld_data';
-import { trail, halfWidth } from './land10.js?v=4';
+import { trail, halfWidth } from './land10.js?v=5';
 const profiles = new WeakMap();
 function measure(tpl, name) {
   if (profiles.has(tpl)) return profiles.get(tpl);
@@ -49,6 +50,7 @@ export function scatterX(tpl, name, x, z, scale, size) {
     }
   }
   const safe = (px) =>
+    !reserved(px,z,r) && verge(px,z,zone)>r+1 &&
     Math.round(px / size) === Math.round(x / size) &&
     Math.hypot(px - zone.spawn[0], z - zone.spawn[1]) > r + 2 &&
     !zone.pois.some((p) => Math.hypot(px - p.x, z - p.z) < r + 6);

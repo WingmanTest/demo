@@ -1,3 +1,4 @@
+import {street,verge} from './lanes11.js?v=1';
 import * as T from 'three';
 import { zoneAt } from 'sh/openworld_data';
 
@@ -57,6 +58,7 @@ export function trail(x, z, zone) {
 }
 export function surfaceData(geo, x0, z0) {
   const a = geo.attributes.position;
+  const village = new Float32Array(a.count*4);
   const biomes = new Float32Array(a.count * 4),
     lane = new Float32Array(a.count * 4),
     guide = new Float32Array(a.count * 3);
@@ -66,15 +68,21 @@ export function surfaceData(geo, x0, z0) {
       zone = zoneAt(x, z),
       r = regions[zone.id] ?? regions.Z1;
     const [d, fade] = trail(x, z, zone);
+    const route=street(x,zone);
+    if(route){
+      const [mid,slope,end]=route;
+      village.set([Math.min(12,Math.max(-12,(z-mid)/Math.hypot(1,slope))),slope,end,0],i*4);
+    }else village.set([12,0,12,0],i*4);
     guide.set([guideX(z, zone), zone.spawn[1], zone.passCorridor ? 0.32 : 1], 3 * i);
     biomes.set(r.slice(0, 4), 4 * i);
     lane.set([Math.max(-16, Math.min(16, d)), fade * r[4], r[5], zone.id === 'Z7' ? 1 : 0], 4 * i);
   }
+  geo.setAttribute('district',new T.BufferAttribute(village,4));
   geo.setAttribute('landClimate', new T.BufferAttribute(biomes, 4));
   geo.setAttribute('landGuide', new T.BufferAttribute(guide, 3));
   geo.setAttribute('landTrail', new T.BufferAttribute(lane, 4));
 }
-const vary = 'varying vec2 fieldXZ; varying vec4 climate; varying vec4 way; varying vec3 guide;\n';
+const vary = 'varying vec4 ward; varying vec2 fieldXZ; varying vec4 climate; varying vec4 way; varying vec3 guide;\n';
 const layers = `
 vec2 p=fieldXZ;
 float turf=climate.x, frost=climate.y, bog=climate.z, paved=climate.w;
@@ -97,25 +105,29 @@ float line=abs(way.x+warp.g*.84);
 float margin=(line-way.z)+scatter*.74+(mh-.295)*1.35;
 // A stone belongs to the path if its centre falls inside the verge.
 vec3 shape=texture2D(bounds,track).rgb;
-float gap=abs(way.x)-way.z;
+float spur=max(abs(ward.x),ward.z)-1.36;
+float gap=min(abs(way.x)-way.z,spur);
+float route=max(way.y,1.-smoothstep(.1,.58,spur));
 float centreGap=gap;
-if(abs(gap)<.75 && way.y>.0){
+if(abs(gap)<.75 && route>.0){
  // Evaluate the same trail equation as trail() at a stable world point,
  // even when the stone straddles two triangles in a bend.
  vec2 anchor=track*3.24+(shape.gb*255.-128.)*(3.24/1024.);
  float u=anchor.y-guide.y;
  float curve=guide.z*dot(vec3(2.1,.47,3.3),sin(u*vec3(.126,.323,.047)));
- centreGap=abs(anchor.x-guide.x-curve)-way.z;
+ vec2 normal2=normalize(vec2(-ward.y,1.));
+ float other=max(abs(ward.x+dot(anchor-p,normal2)),ward.z)-1.36;
+ centreGap=min(way.y>0.?abs(anchor.x-guide.x-curve)-way.z:99.,other);
 }
 float aa=clamp(fwidth(shape.r)*.55,.045,.26);
 float footprint=smoothstep(.5-aa,.5+aa,shape.r);
 float whole=1.-step(.0,centreGap);
 float core=1.-smoothstep(-.53,-.24,gap);
 float face=whole*footprint;
-float road=way.y*max(core,face);
+float road=route*max(core,face);
 float edgeZone=smoothstep(-.54,-.30,gap);
-float edgeFace=face*edgeZone*way.y;
-float rim=whole*(1.-smoothstep(.49,.83,shape.r))*edgeZone*way.y;
+float edgeFace=face*edgeZone*route;
+float rim=whole*(1.-smoothstep(.49,.83,shape.r))*edgeZone*route;
 float joint=rim*smoothstep(.04,.43,shape.r);
 float side=smoothstep(-1.0,.26,margin)*(1.-smoothstep(.24,1.25,margin))*way.y;
 float stone=smoothstep(-.29,.27,scatter+.08-turf*.34);
@@ -152,6 +164,8 @@ soil=mix(soil,vec3(.61,.69,.764)+.36*(mh-.29)+.18*(rh-.23),snow);
 float wet=bog*smoothstep(.12,.77,1.-patchiness+warp.g);
 soil*=1.-.21*wet;
 soil*=.90+.20*patchiness-.16*side;
+soil*=1.-ward.w*(.73+.31*grass.r);
+soil+=max(0.,-ward.w)*vec3(.21,.092,.022);
 vec2 fine=mat2(.96,.28,-.28,.96)*(a.rg-.5);
 fine=mix(fine,mat2(.8,-.6,.6,.8)*(b.rg-.5),stone);
 fine=mix(fine,c.rg-.5,cobble);
@@ -194,11 +208,11 @@ export async function terrainPaint(material) {
     Object.assign(shader.uniforms, textures);
     shader.vertexShader =
       vary +
-      'attribute vec4 landClimate;attribute vec4 landTrail;attribute vec3 landGuide;\n' +
+      'attribute vec4 district;attribute vec4 landClimate;attribute vec4 landTrail;attribute vec3 landGuide;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-   fieldXZ=(modelMatrix*vec4(position,1.)).xz;climate=landClimate;way=landTrail;guide=landGuide;`,
+   ward=district;fieldXZ=(modelMatrix*vec4(position,1.)).xz;climate=landClimate;way=landTrail;guide=landGuide;`,
       );
     shader.fragmentShader =
       vary +
@@ -224,6 +238,7 @@ export async function terrainPaint(material) {
           '#include <opaque_fragment>',
           `
     outgoingLight=totalDiffuse+min(totalSpecular,vec3(.048))*(.19+.36*wet);
+    outgoingLight+=max(0.,-ward.w)*vec3(.173,.062,.014)*(.79+.41*grain);
     outgoingLight=mix(outgoingLight,fogColor,.37*mist);
     #include <opaque_fragment>`,
         );
@@ -299,7 +314,7 @@ export function drawSedge(gfx, height) {
             pz = j + rand();
           const [d, fade] = trail(px, pz, zone);
           const edge = Math.abs(d) - type[5];
-          if (fade > 0.2 && edge < 0.17) continue;
+          if ((fade > 0.2 && edge < 0.17)||verge(px,pz,zone)<.15) continue;
           if (rand() > (0.23 + wave * 0.89) * type[0] + (fade > 0.2 && edge < 0.82 ? 0.4 : 0)) continue;
           const y = height(px, pz),
             h = 0.105 + 0.13 * rand() + 0.12 * type[2] + 0.08 * wave;

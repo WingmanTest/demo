@@ -3,7 +3,7 @@
 import * as T from 'three';
 
 const eligible =
-  /^(tree_|ph_dead_tree|ph_mossy_boulder|rock_boulder|glacier_ice_spire|cliff_outcrop|sea_stack|ruin_wall)/;
+  /^(parish_|tree_|ph_dead_tree|ph_mossy_boulder|rock_boulder|glacier_ice_spire|cliff_outcrop|sea_stack|ruin_wall)/;
 
 // Reuse the model's original buffers. Collapse short connected edges only,
 // preserving UV splits, discontinuities in the normals and thin leaf cards.
@@ -224,7 +224,7 @@ export class Sight {
   }
 
   instance(part, tier) {
-    const src = part.geometry;
+    const src = tier && part.geometry.userData.distant || part.geometry;
     let levels = this.detail.get(src);
     if (!levels) {
       levels = [src];
@@ -252,6 +252,15 @@ export class Sight {
     for (const ch of chunks.values()) {
       const ground = ch.group.children[0];
       ground.visible = !this.enabled || this.terrain(ground);
+      // The rolling horizon hides the forest floor well before the tallest tips.
+      // Restrict exact branch tests to the local tiles. No foliage scene graph walk.
+      if(ch.forest){
+        const x=ground.position.x-p.x, z=ground.position.z-p.y;
+        if(this.enabled && (Math.abs(x)>115 || z>55 || z< -115))continue;
+        for(const tree of ch.forest){
+          if(!this.enabled||this.visible(tree.bounds))this.instance(tree,0);
+        }
+      }
     }
     for (const [root, r] of this.staticObjects) {
       const show = !this.enabled || this.visible(r.bounds);
