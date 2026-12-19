@@ -147,6 +147,6 @@ export class Quest {
     }
     // compass
     const tg = this.target();
-    if (tg) { const dx = tg.x - pl.x, dz = tg.z - pl.z; ui.setCompass(Math.atan2(dx, -dz), Math.hypot(dx, dz)); } else ui.setCompass(null);
+    if (tg) { const dx = tg.x - pl.x, dz = tg.z - pl.z; ui.setCompass(Math.atan2(dx, -dz) - (this.camera.yaw || 0), Math.hypot(dx, dz)); } else ui.setCompass(null);
   }
 }

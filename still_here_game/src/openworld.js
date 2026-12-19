@@ -1,7 +1,7 @@
 import {Parish} from './parish11.js?v=2';
 import {scatterX, settle, fit} from './path105.js?v=2';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
-import {Sight} from './sight11.js?v=2';
+import {Sight} from './sight11.js?v=3';
 import {surfaceData,terrainPaint,drawSedge} from './land10.js?v=5';
 // Still Here Open World runtime: chunked streaming terrain, real elevation + climbable stairs/rocks,
 // mountain pass corridors with towering walls, POIs, ruins, trees, animated animals, and open travel across Z1-Z12.

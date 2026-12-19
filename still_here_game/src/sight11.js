@@ -127,6 +127,7 @@ export class Sight {
     this.enabled = true;
     this.useLOD = true;
     this.useBatch = true;
+    this.turned = false; this.fx = 0; this.fz = -1;
   }
 
   track(root, key) {
@@ -187,6 +188,7 @@ export class Sight {
     box.min.y -= this.gfx.bendDrop(p.x + dx, p.y + dz);
     box.expandByScalar(0.18);
     if (!this.frustum.intersectsBox(box)) return false;
+    if (this.turned) return true; // camera yawed away from -Z: the -Z row walk below doesn't apply, keep frustum result
     const near = eye.z - box.max.z;
     if (near <= this.first || box.max.y >= eye.y) return true;
     const reach = Math.max(Math.abs(box.min.x - eye.x), Math.abs(box.max.x - eye.x));
@@ -247,7 +249,11 @@ export class Sight {
       this.frustum.setFromProjectionMatrix(
         this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
       );
-      this.buildRows();
+      // horizontal view direction (camera looks down its local -Z). Yaw 0 => (0, -1), exactly as before.
+      const e = cam.matrixWorld.elements, fx = -e[8], fz = -e[10], fl = Math.hypot(fx, fz) || 1;
+      this.fx = fx / fl; this.fz = fz / fl;
+      this.turned = this.fz > -0.99999;
+      if (!this.turned) this.buildRows();
     }
     for (const ch of chunks.values()) {
       const ground = ch.group.children[0];
@@ -256,7 +262,11 @@ export class Sight {
       // Restrict exact branch tests to the local tiles. No foliage scene graph walk.
       if(ch.forest){
         const x=ground.position.x-p.x, z=ground.position.z-p.y;
-        if(this.enabled && (Math.abs(x)>115 || z>55 || z< -115))continue;
+        if(this.enabled && !this.turned && (Math.abs(x)>115 || z>55 || z< -115))continue;
+        if(this.enabled && this.turned){ // same window, measured along the turned view: right = (-fz, fx), ahead = (fx, fz)
+          const fx=this.fx, fz=this.fz, side=x*-fz+z*fx, ahead=x*fx+z*fz;
+          if(Math.abs(side)>115 || ahead< -55 || ahead>115)continue;
+        }
         for(const tree of ch.forest){
           if(!this.enabled||this.visible(tree.bounds))this.instance(tree,0);
         }

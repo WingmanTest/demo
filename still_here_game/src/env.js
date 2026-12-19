@@ -76,7 +76,10 @@ export async function loadEnv(gfx, level, V, qs) {
     // show only the bands the camera can see (the camera looks toward -z; fog ends ~41 m)
     update(px, pz) {
       const f = spec.showFront || 74, b = spec.showBack || 24;
-      for (const m of meshes) { const u = m.userData; m.visible = u.zBack >= pz - f && u.zFront <= pz + b; }
+      // if the camera has turned away from -Z, keep every band within the larger reach (never hide a band now in view)
+      const turned = -gfx.camera.matrixWorld.elements[10] > -0.99999 * (Math.hypot(-gfx.camera.matrixWorld.elements[8], -gfx.camera.matrixWorld.elements[10]) || 1);
+      const ff = turned ? Math.max(f, b) : f, bb = turned ? Math.max(f, b) : b;
+      for (const m of meshes) { const u = m.userData; m.visible = u.zBack >= pz - ff && u.zFront <= pz + bb; }
     }
   };
   grow(gfx, level, spec.props);

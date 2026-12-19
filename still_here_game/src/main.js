@@ -185,6 +185,7 @@ async function boot() {
   const CAP30 = DBG.qs.get('fps30') !== '0', CAP_STEP = 1 / 30; let capAcc = 0, lastRender = performance.now(), lastRendered = performance.now();
   let last = performance.now(), fAcc = 0, fN = 0, fpsShown = 60, lowWin = 0, goodWin = 0, time = 0, started = false;
   const sc = { x: 0, y: 0, vis: false };
+  const rot = { x: 0, z: 0 };
   function frame(now) {
     requestAnimationFrame(frame);
     // v14: 30 fps cap (same accumulator approach as Quiet Hours' cinematic cap). ?fps30=0 disables it.
@@ -215,6 +216,15 @@ async function boot() {
     const dlg = ui.dialogueOpen;
     input.setEnabled(!dlg && !player.locked);
     const mv = input.poll(); const events = input.drain();
+    // sustained left/right turns the camera; movement, dodges and aim are then relative to the camera's heading
+    const rawX = mv.x, rawY = mv.y;
+    camera.syncTeleport(player.tpN || 0);
+    camera.updateTurn(dt, rawX, rawY, mv.mag > 0.12 && !dlg && !player.locked && player.alive && !player.dodging);
+    if (camera.yaw !== 0) {
+      camera.rotateInput(rawX, rawY, rot);
+      mv.x = rot.x; mv.y = rot.z;
+      for (const e of events) if (e.type === 'dodge' && (e.dx || e.dz)) { camera.rotateInput(e.dx, e.dz, rot); e.dx = rot.x; e.dz = rot.z; }
+    }
     if (mp) mp.pre(dt);
     if (!dlg) {
       if (player.hitStop > 0) { player.hitStop -= dt; dt *= 0.08; }
