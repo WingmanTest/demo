@@ -1,4 +1,4 @@
-import {Parish} from './parish11.js?v=1';
+import {Parish} from './parish11.js?v=2';
 import {scatterX, settle, fit} from './path105.js?v=2';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import {Sight} from './sight11.js?v=2';
@@ -589,8 +589,8 @@ export class OpenWorldBuilder {
       a.root.rotation.y = a.yaw;
     }
 
-    this.parish.update(dt);
     this.sight?.update(this.chunks, this.animals);
+    this.parish.update(dt);
     return zNow;
   }
 

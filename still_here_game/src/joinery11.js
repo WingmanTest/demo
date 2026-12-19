@@ -18,19 +18,38 @@ export function townMaterial(gfx, clock) {
   const base = m.onBeforeCompile;
   const grain = new T.TextureLoader().load('./assets/grove08/wood.jpg');
   grain.flipY = false;
-  m.customProgramCacheKey = () => 'paintedGables11';
+  m.customProgramCacheKey = () => 'paintedGables12';
   m.onBeforeCompile = (s) => {
     base(s);
     s.uniforms.oakSheet = { value: grain };
     s.uniforms.tick = clock;
     s.vertexShader =
-      'varying vec3 houseP;varying vec3 houseN;\n' +
+      'uniform float tick;varying vec3 houseP;varying vec3 houseN;varying float clearance;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nhouseP=position;houseN=normal;',
+        `#include <begin_vertex>
+       houseP=position;houseN=normal;
+       // Clear the roof nearest the eye from any bearing. Use the same
+       // origin for each part, so a wall cannot float above a faded roof.
+       vec4 center=vec4(0.,0.,0.,1.);
+       #ifdef USE_INSTANCING
+        center=instanceMatrix[3];
+       #endif
+       vec2 towardEye=normalize(cameraPosition.xz-uPlayer);
+       vec2 offset=(modelMatrix*center).xz-uPlayer;
+       float along=dot(offset,towardEye);
+       float across=abs(dot(offset,vec2(-towardEye.y,towardEye.x)));
+       clearance=1.-smoothstep(1.3,2.94,along)*(1.-smoothstep(1.75,3.42,across));
+       // Only the suspended discs and links extend this far past the porch.
+       if(position.z>3.23 && position.z<3.72 && position.x<-.5 && position.x> -1.51 &&
+          position.y<2.97 && position.y>1.73) {
+         float swing=.084*sin(1.91*tick)+.033*sin(3.27*tick+.28);
+         vec2 pivot=vec2(2.94,3.48);
+         transformed.yz=pivot+mat2(cos(swing),sin(swing),-sin(swing),cos(swing))*(position.yz-pivot);
+       }`,
       );
     s.fragmentShader =
-      'uniform sampler2D oakSheet;uniform float tick;varying vec3 houseP;varying vec3 houseN;\n' +
+      'uniform sampler2D oakSheet;uniform float tick;varying vec3 houseP;varying vec3 houseN;varying float clearance;\n' +
       s.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -48,7 +67,7 @@ export function townMaterial(gfx, clock) {
    totalEmissiveRadiance+=vec3(2.15,.58,.063)*fire;
    diffuseColor.rgb*=.19;
  }
- float cover=smoothstep(3.2,8.6,vFadeZ);
+ float cover=smoothstep(3.2,8.6,vFadeZ)*mix(clearance,1.,smoothstep(8.85,11.92,vFadeZ));
  if(cover<1. && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>cover)discard;
  `,
         )

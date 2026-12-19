@@ -1,5 +1,6 @@
+import { Market } from './market12.js?v=1';
 import * as T from 'three';
-import { makePiece, townMaterial } from './joinery11.js?v=1';
+import { makePiece, townMaterial } from './joinery11.js?v=2';
 import { groves } from './woods11.js?v=1';
 const pi = Math.PI;
 // World positions are independent of camera and streaming order.
@@ -16,7 +17,7 @@ const layout = [
   ['pile', -648.07, 1173.79, 0.19],
   ['rail', -655.07, 1178, 1.09],
   ['rail', -646.86, 1177, -1.34],
-  ['lamp', -648.76, 1176.64, pi],
+  ['lamp', -648.34, 1177.65, pi + 0.83],
   ['lamp', -655.25, 1175, 0],
   ['rail', -656.48, 1174.75, 1.27],
   ['houseblue', -648, 1154.15, -0.73],
@@ -64,6 +65,7 @@ export class Parish {
     this.time = { value: 0 };
     this.town = townMaterial(world.gfx, this.time);
     this.green = groves(world.gfx);
+    this.market = new Market(this,layout);
     // A single additive pass for all visible lanterns, without per-post point lights.
     const fx = world.gfx.basic(0xff9236, {
       transparent: true,
@@ -100,18 +102,23 @@ export class Parish {
     m.count = 0;
     m.name = 'Chandlery';
     this.world.root.add(m);
+    this.haloBounds = new T.Sphere(new T.Vector3(),1);
     this.glimmer = new T.Matrix4();
   }
   update(dt) {
     this.time.value += dt;
     this.green.update(dt);
+    this.market.update(this.time.value,dt);
     const p = this.world.gfx.BU.uPlayer.value;
     const m = this.glow;
     m.count = 0;
     for (const ch of this.world.chunks.values())
       for (const light of ch.lights || []) {
         const [x, y, z] = light;
-        if (Math.abs(x - p.x) > 17 || z > p.y + 2.2 || z < p.y - 33 || m.count >= 32) continue;
+        if ((x-p.x)**2+(z-p.y)**2>34**2 || m.count >= 32) continue;
+        this.haloBounds.center.set(x,y-this.world.gfx.bendDrop(x,z),z);
+        const sight=this.world.sight;
+        if(sight?.enabled&&!sight.frustum.intersectsSphere(this.haloBounds))continue;
         m.setMatrixAt(m.count++, this.glimmer.makeTranslation(x, y, z));
       }
     m.visible = m.count > 0;
@@ -202,6 +209,7 @@ export class Parish {
         );
     }
     for (const p of zone.pois) if (p.model === 'poi_corrick_lantern_post') shadow(p.x, p.z, 3.25, -0.92);
+    this.market.populate(ch,shadow);
     this.green.plant(ch, zone, this.world, this.ground, size, shadow);
   }
 }
