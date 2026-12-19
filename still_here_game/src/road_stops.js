@@ -1,0 +1,365 @@
+// Corrick south road stops (open world only): Mabry Tull (Stop 1, east verge) and Rusk (Stop 2, west verge).
+// Self-contained so Astra's Phase 18 (rigged NPC / stall replacement) and Phase 20 (HUD / inventory / vendor UI) can swap
+// the placeholder props and the DOM panels here without touching gameplay code elsewhere.
+// Placeholder props are plain primitives in the game's dark-fantasy palette, seated on level.terrainY and bent with gfx materials.
+import * as THREE from 'three';
+
+const SAVE_KEY = 'sh_road_stops_v1';   // state.copper = total copper (100 copper = 1 silver, 100 silver = 1 gold)
+// Classic MMO coin display: 12 -> 12c, 125 -> 1s 25c, 20510 -> 2g 5s 10c. Returns HTML with warm copper/silver/gold badges.
+export function formatCoin(copper) {
+  let n = Math.max(0, Math.floor(copper || 0)); const g = Math.floor(n / 10000), s = Math.floor((n % 10000) / 100), c = n % 100;
+  const out = [];
+  if (g) out.push('<b class="cg">' + g + 'g</b>');
+  if (s) out.push('<b class="cs">' + s + 's</b>');
+  if (c || !out.length) out.push('<b class="cc">' + c + 'c</b>');
+  return '<span class="coin">' + out.join(' ') + '</span>';
+}
+export function coinText(copper) { return formatCoin(copper).replace(/<[^>]+>/g, ''); }
+const ROAD_X = -650;
+export const STOPS = {
+  mabry: { x: -646.7, z: 1450, name: 'Mabry Tull' },
+  rusk: { x: -653.3, z: 1310, name: 'Rusk' },
+};
+export const FEN_RIME = [   // 5 bundles, alternating east/west ditches, z 1440..1330
+  { x: -647.0, z: 1438 }, { x: -653.1, z: 1412 }, { x: -646.9, z: 1386 }, { x: -653.2, z: 1358 }, { x: -647.1, z: 1332 },
+];
+export const SPOOLS = [     // 4 spools in the wagon ruts, z 1300..1210
+  { x: -647.6, z: 1298 }, { x: -652.6, z: 1270 }, { x: -647.4, z: 1240 }, { x: -652.5, z: 1212 },
+];
+const ITEMS = {
+  jerkin: { name: 'Patched Hide Jerkin', price: 24, slot: 'chest', hp: 12, unique: true, tip: 'Boiled moor-hide stitched over wool. Stops a stray\'s teeth; won\'t stop a spear.' },
+  boots: { name: 'Rawhide Foot-Wraps', price: 16, slot: 'feet', hp: 4, unique: true, tip: 'Keeps wet peat out of your toes for half a day.' },
+  salve: { name: 'Bitter-Root Salve', price: 6, heal: 30, tip: 'Stings going on. Closes a shallow bite fast.' },
+  kit: { name: 'Hearth-Wool & Wire Kit', price: 8, repair: true, tip: 'Tightens loose straps on your gear—or a family\'s bone-kin, if you have the stomach.' },
+  shoulders: { name: 'Wool-Lined Shoulder Wrap', slot: 'shoulders', hp: 6 },
+  wrists: { name: 'Worn Leather Wrist-Wraps', slot: 'wrists', hp: 4 },
+  broth: { name: 'Smoked Peat-Broth', heal: 25 },
+};
+const GEAR_ORDER = ['shoulders', 'chest', 'wrists', 'feet'];
+const LINES = {
+  mabryBark: 'Mud\'s too deep for my knees today. Still needs cutting, though.',
+  mabryHook: 'You\'ve got young knees and dry boots—well, drier than mine. Three houses in Corrick have fresh dead behind the curtain this week, and I\'m short on Fen-Rime. Pull five tufts from the ditch up the lane and bring \'em back. I\'ll pay you fair.',
+  mabryRemind: 'Pale-green leaves, smells like crushed pine and vinegar. Look where the ditch stays wet—five bundles will keep the curtains bearable.',
+  mabryTurn: 'Good roots on these. Thank you, Carrier. Take the shoulder-wrap—my boy outgrew it years back, and you\'re walking into Corrick in nothing but shirt-cloth.',
+  mabryDone: 'Curtains are bearable tonight, thanks to you. Mind the mud on the lane.',
+  ruskBark: 'Need hide on your ribs, or wire for the shelf? Both keep things together.',
+  ruskGreet: 'Walking out of Pye\'s Bend in plain cloth—bold, or broke. Look over the cart. I don\'t ask whose grandfather fought who on this moor.',
+  ruskHook: 'Axle cracked two hundred paces north and dumped my wire-box into the ruts. Good binding wire\'s hard to draw since Ostrand went quiet. Grab four spools on your way up and I\'ll stitch you a pair of wrist-wraps—plus a fair cut on anything off my cart.',
+  ruskRemind: 'Look in the deep wagon ruts north of here. Tarnished brass coils—mud hasn\'t swallowed them yet.',
+  ruskTurn: 'Still clean, barely bent. You\'ve got better eyes than half the garrison. Here—wrap your wrists before whatever\'s in the brush takes a piece of them.',
+  ruskBye: 'Keep the straps tight. Mud takes anything you drop.',
+};
+
+const fresh = () => ({ v: 1, copper: 0, mabry: 'new', rusk: 'new', fen: [0, 0, 0, 0, 0], spool: [0, 0, 0, 0], discount: false, gear: {}, bag: { broth: 0, salve: 0, kit: 0 }, owned: {} });
+
+export function createRoadStops({ gfx, level, player, ui, camera }) {
+  let st = fresh();
+  try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const p = JSON.parse(raw); if (p && p.v === 1) st = Object.assign(fresh(), p); } } catch (e) { /* storage blocked: session only */ }
+  const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); } catch (e) { /* ignore */ } };
+
+  const baseMaxHp = player.maxHp;
+  const gearHp = () => Object.values(st.gear).reduce((s, id) => s + (ITEMS[id] ? ITEMS[id].hp || 0 : 0), 0);
+  const applyGear = () => { const m = baseMaxHp + gearHp(); if (player.maxHp !== m) { const d = m - player.maxHp; player.maxHp = m; if (d > 0) player.hp = Math.min(m, player.hp + d); } };
+  applyGear();
+
+  // ---------- 3D props ----------
+  const root = new THREE.Group(); root.name = 'road_stops'; gfx.scene.add(root);
+  const gy = (x, z) => level.terrainY(x, z);
+  const M = {
+    stone: gfx.lambertFade(0x5d5b58), stoneDark: gfx.lambertFade(0x3f3e3d),
+    wood: gfx.lambertFade(0x4a3526), woodLight: gfx.lambertFade(0x6b4f34), canvas: gfx.lambertFade(0x6e6248),
+    wicker: gfx.lambertFade(0x7a5c36), iron: gfx.lambertFade(0x2b2b2e),
+    mabryShawl: gfx.lambertFade(0x5b5a3c), mabrySkirt: gfx.lambertFade(0x3e3428), skin: gfx.lambertFade(0xb08a6c), hair: gfx.lambertFade(0x9a948a),
+    ruskSkin: gfx.lambertFade(0x23284a), ruskCoat: gfx.lambertFade(0x2e2a36), ruskHair: gfx.lambertFade(0x14121a),
+    star: gfx.basic(0xe8eeff), glow: gfx.basic(0xffc36b),
+    herb: gfx.lambert(0x9fbf86, { emissive: 0x4f7a3a, emissiveIntensity: 0.55 }), herbStem: gfx.lambert(0x4d6238),
+    brass: gfx.lambert(0xb08a45, { emissive: 0x6a4a18, emissiveIntensity: 0.5 }),
+  };
+  const add = (parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); parent.add(m); return m; };
+  const lanterns = [];
+  function lantern(parent, x, y, z) {
+    add(parent, new THREE.BoxGeometry(0.22, 0.3, 0.22), M.glow, x, y, z);
+    add(parent, new THREE.BoxGeometry(0.27, 0.05, 0.27), M.iron, x, y + 0.17, z);
+    const l = add(parent, new THREE.SphereGeometry(0.55, 10, 8), gfx.basic(0xffb45a, { transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }), x, y, z);
+    lanterns.push(l);
+  }
+  function person(parent, kind) {
+    const g = new THREE.Group(); parent.add(g);
+    const coat = kind === 'mabry' ? M.mabryShawl : M.ruskCoat, skin = kind === 'mabry' ? M.skin : M.ruskSkin;
+    const stoop = kind === 'mabry' ? 0.16 : 0;
+    add(g, new THREE.CylinderGeometry(0.2, 0.3, 0.95, 8), kind === 'mabry' ? M.mabrySkirt : coat, 0, 0.48, 0);
+    const torso = add(g, new THREE.CylinderGeometry(0.2, 0.24, 0.55, 8), coat, 0, 1.18, stoop * 0.6); torso.rotation.x = stoop;
+    for (const s of [-1, 1]) { const a = add(g, new THREE.CylinderGeometry(0.055, 0.065, 0.55, 6), coat, s * 0.27, 1.12, 0.08); a.rotation.x = -0.35; }
+    add(g, new THREE.SphereGeometry(0.15, 10, 8), skin, 0, 1.56, stoop * 1.4);
+    if (kind === 'mabry') {   // shawl over head and shoulders, pinned
+      add(g, new THREE.SphereGeometry(0.19, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), M.mabryShawl, 0, 1.58, stoop * 1.4 - 0.01);
+      add(g, new THREE.ConeGeometry(0.34, 0.42, 8, 1, true), M.mabryShawl, 0, 1.3, 0.02);
+    } else {                  // two worn braids + faint star-marks
+      add(g, new THREE.SphereGeometry(0.165, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), M.ruskHair, 0, 1.58, -0.01);
+      for (const s of [-1, 1]) add(g, new THREE.CylinderGeometry(0.03, 0.02, 0.42, 5), M.ruskHair, s * 0.15, 1.36, -0.08);
+      for (const [sx, sy] of [[-0.05, 1.58], [0.04, 1.6], [0.0, 1.53]]) add(g, new THREE.SphereGeometry(0.012, 5, 4), M.star, sx, sy, 0.145);
+    }
+    return g;
+  }
+
+  // Stop 1: Mabry Tull, east verge, facing the road (west)
+  const mabry = new THREE.Group(); mabry.position.set(STOPS.mabry.x, gy(STOPS.mabry.x, STOPS.mabry.z), STOPS.mabry.z); root.add(mabry);
+  { const p = person(mabry, 'mabry'); p.rotation.y = -Math.PI / 2;
+    // low dry-stone culvert along the ditch, north of her
+    add(mabry, new THREE.BoxGeometry(1.3, 0.55, 0.45), M.stone, 0.2, 0.27, -1.6);
+    add(mabry, new THREE.BoxGeometry(1.4, 0.18, 0.55), M.stoneDark, 0.2, 0.62, -1.6);
+    add(mabry, new THREE.CylinderGeometry(0.2, 0.2, 0.5, 10), M.stoneDark, -0.5, 0.27, -1.6, Math.PI / 2, 0, 0);
+    // wicker herb basket with pale bundles
+    add(mabry, new THREE.CylinderGeometry(0.34, 0.26, 0.36, 10), M.wicker, -0.75, 0.18, 0.55);
+    for (let i = 0; i < 4; i++) add(mabry, new THREE.ConeGeometry(0.08, 0.3, 5), M.herb, -0.86 + i * 0.08, 0.46, 0.5 + (i % 2) * 0.1, 0.2 * i, 0, 0.3 - i * 0.15);
+    // warm lantern post, south side
+    add(mabry, new THREE.CylinderGeometry(0.05, 0.07, 3.3, 6), M.wood, 0.3, 1.65, 1.7);
+    add(mabry, new THREE.BoxGeometry(0.5, 0.05, 0.05), M.iron, 0.08, 3.25, 1.7);
+    lantern(mabry, -0.15, 3.0, 1.7);
+  }
+  // Stop 2: Rusk, west verge, facing the road (east)
+  const rusk = new THREE.Group(); rusk.position.set(STOPS.rusk.x, gy(STOPS.rusk.x, STOPS.rusk.z), STOPS.rusk.z); root.add(rusk);
+  { const p = person(rusk, 'rusk'); p.position.set(0.9, 0, 0.2); p.rotation.y = Math.PI / 2;
+    // plank-cart with waxed-canvas cover
+    add(rusk, new THREE.BoxGeometry(1.5, 0.55, 2.4), M.wood, -0.5, 0.62, 0);
+    add(rusk, new THREE.BoxGeometry(1.6, 0.08, 2.5), M.woodLight, -0.5, 0.92, 0);
+    for (const s of [-1, 1]) add(rusk, new THREE.CylinderGeometry(0.42, 0.42, 0.08, 12), M.woodLight, -0.5 + s * 0.82, 0.42, 0.7, 0, 0, Math.PI / 2);
+    for (const s of [-1, 1]) add(rusk, new THREE.BoxGeometry(0.08, 0.08, 1.1), M.wood, -0.5 + s * 0.5, 0.35, -1.7, -0.25, 0, 0);
+    for (const s of [-1, 1]) { add(rusk, new THREE.CylinderGeometry(0.04, 0.04, 1.25, 5), M.wood, -0.5 + s * 0.7, 1.55, 0); }
+    const roofL = add(rusk, new THREE.BoxGeometry(1.05, 0.05, 2.6), M.canvas, -1.0, 2.0, 0); roofL.rotation.z = 0.55;
+    const roofR = add(rusk, new THREE.BoxGeometry(1.05, 0.05, 2.6), M.canvas, 0.0, 2.0, 0); roofR.rotation.z = -0.55;
+    // snapped wheel leaning on the ground, crates and bundles, hanging lantern
+    add(rusk, new THREE.TorusGeometry(0.42, 0.05, 6, 14), M.woodLight, -0.2, 0.44, 1.75, 0.25, 0.4, 0.1);
+    add(rusk, new THREE.BoxGeometry(0.55, 0.45, 0.5), M.woodLight, 0.55, 0.22, -1.45);
+    add(rusk, new THREE.BoxGeometry(0.45, 0.38, 0.42), M.wood, 0.5, 0.64, -1.5, 0, 0.3, 0);
+    add(rusk, new THREE.CylinderGeometry(0.16, 0.16, 0.6, 8), M.canvas, -0.55, 1.1, -0.6, 0, 0, Math.PI / 2);
+    add(rusk, new THREE.CylinderGeometry(0.14, 0.14, 0.5, 8), M.mabrySkirt, -0.35, 1.08, 0.5, Math.PI / 2, 0, 0);
+    add(rusk, new THREE.CylinderGeometry(0.035, 0.035, 3.4, 6), M.iron, 0.75, 1.7, 1.55);
+    add(rusk, new THREE.BoxGeometry(0.06, 0.06, 0.6), M.iron, 0.75, 3.36, 1.3);
+    lantern(rusk, 0.75, 3.05, 1.05);
+  }
+
+  // pickups
+  const fen = FEN_RIME.map((p, i) => {
+    const g = new THREE.Group(); const y = gy(p.x, p.z); g.position.set(p.x, y, p.z); root.add(g);
+    for (let k = 0; k < 5; k++) { const a = k * 1.26; add(g, new THREE.ConeGeometry(0.11, 0.62 + (k % 2) * 0.14, 5), M.herb, Math.cos(a) * 0.17, 0.32, Math.sin(a) * 0.17, Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); }
+    const halo = add(g, new THREE.SphereGeometry(0.62, 10, 8), gfx.basic(0xbfe89a, { transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0.3, 0);
+    return { ...p, i, g, halo, y, kind: 'fen' };
+  });
+  const spool = SPOOLS.map((p, i) => {
+    const g = new THREE.Group(); const y = gy(p.x, p.z); g.position.set(p.x, y, p.z); root.add(g);
+    add(g, new THREE.CylinderGeometry(0.24, 0.24, 0.22, 12), M.brass, 0, 0.08, 0);
+    for (const s of [-1, 1]) add(g, new THREE.CylinderGeometry(0.3, 0.3, 0.03, 12), M.wood, 0, 0.11 + s * 0.115, 0);
+    const halo = add(g, new THREE.SphereGeometry(0.4, 10, 8), gfx.basic(0xffd08a, { transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0.15, 0);
+    return { ...p, i, g, halo, y, kind: 'spool' };
+  });
+  const syncPickups = () => { fen.forEach((f) => { f.g.visible = !st.fen[f.i]; }); spool.forEach((f) => { f.g.visible = !st.spool[f.i]; }); };
+  syncPickups();
+
+  // ---------- DOM ----------
+  const css = document.createElement('style');
+  css.textContent = [
+    '#rsAct{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sab) + 150px);z-index:15;display:none;min-width:132px;padding:13px 22px;border-radius:26px;border:1.5px solid rgba(201,154,74,.85);background:linear-gradient(rgba(40,32,20,.92),rgba(16,13,9,.95));color:var(--bone);font:600 14px/1 inherit;letter-spacing:.08em;text-shadow:0 1px 2px #000;box-shadow:0 4px 18px #000;touch-action:manipulation}',
+    '#rsAct small{display:block;margin-top:4px;font-size:9px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}',
+    '#rsHud{position:fixed;left:calc(var(--sal) + 12px);top:calc(var(--sat) + 58px);z-index:8;display:flex;flex-direction:column;gap:5px;align-items:flex-start;max-width:200px;font-size:11px;line-height:1.35;color:var(--bone);text-shadow:0 1px 2px #000}',
+    '#rsHud .rscoin{padding:3px 9px;border-radius:10px;background:rgba(8,9,12,.6);border:1px solid rgba(201,154,74,.45);pointer-events:none}',
+    '#rsHud .rscoin b{color:#f0c46a}',
+    '.coin b{font-weight:700;padding:0 4px;border-radius:6px;margin-right:2px}.coin .cc{color:#e8a06a;background:rgba(184,110,60,.18)}.coin .cs{color:#dfe4ea;background:rgba(190,198,210,.16)}.coin .cg{color:#f6cf5a;background:rgba(220,175,50,.18)}',
+    '#rsHud .rsq{pointer-events:none;padding:4px 9px 5px;border-left:2px solid var(--amber);background:linear-gradient(90deg,rgba(8,9,12,.62),rgba(8,9,12,0))}',
+    '#rsHud .rsq h4{margin:0 0 2px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--amber);font-weight:600}',
+    '#rsHud .rsq .done{color:#9fd39a}',
+    '#rsHud .rsuse{display:flex;gap:5px;flex-wrap:wrap}',
+    '#rsHud .rsuse button{pointer-events:auto;padding:6px 9px;border-radius:9px;border:1px solid rgba(201,154,74,.55);background:rgba(14,12,10,.82);color:var(--bone);font:11px/1.1 inherit;touch-action:manipulation}',
+    '#rsHud .rsgear{pointer-events:none;font-size:9.5px;color:var(--dim);letter-spacing:.04em}',
+    '#rsDlg{position:fixed;left:12px;right:12px;bottom:calc(var(--sab) + 14px);z-index:22;display:none;padding:12px 14px 12px;border-radius:12px;background:linear-gradient(rgba(16,17,21,.96),rgba(9,10,13,.98));border:1px solid rgba(201,154,74,.55);box-shadow:0 6px 26px #000;color:var(--ink);max-height:70vh;overflow-y:auto}',
+    '#rsDlg .who{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber);margin-bottom:6px}',
+    '#rsDlg .tx{font-size:14.5px;line-height:1.45;color:var(--bone)}',
+    '#rsDlg .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:10px}',
+    '#rsDlg button{padding:10px 16px;border-radius:9px;border:1px solid rgba(201,154,74,.7);background:rgba(201,154,74,.18);color:var(--bone);font:600 13px/1 inherit;letter-spacing:.05em;touch-action:manipulation}',
+    '#rsDlg button.sec{background:rgba(255,255,255,.04);border-color:rgba(232,223,200,.3);color:var(--dim)}',
+    '#rsDlg button:disabled{opacity:.4}',
+    '#rsDlg .shop{margin-top:8px;display:flex;flex-direction:column;gap:6px}',
+    '#rsDlg .it{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:8px;background:rgba(255,255,255,.035);border:1px solid rgba(232,223,200,.12)}',
+    '#rsDlg .it .n{flex:1}#rsDlg .it .n b{display:block;font-size:13px;color:var(--bone)}#rsDlg .it .n span{font-size:10.5px;color:var(--dim);font-style:italic}',
+    '#rsDlg .it .p{font-size:12px;color:#f0c46a;white-space:nowrap}#rsDlg .it .p s{color:var(--dim);margin-right:4px}',
+    '#rsDlg .purse{font-size:11px;color:var(--dim);margin-top:6px}#rsDlg .purse b{color:#f0c46a}',
+    '.rsnp{position:absolute;left:0;top:0;transform:translate(-50%,-100%);text-align:center;white-space:nowrap;display:none;text-shadow:0 1px 3px #000,0 0 6px #000}',
+    '.rsnp .mk{display:block;font-size:20px;font-weight:800;line-height:1;color:#f0c46a}',
+    '.rsnp .mk.turn{color:#9fd39a}.rsnp .mk.prog{color:#b9b1a4;font-size:15px}',
+    '.rsnp .nm{display:block;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--bone)}',
+  ].join('\n');
+  document.head.appendChild(css);
+  const mk = (tag, id, parent) => { const e = document.createElement(tag); if (id) e.id = id; (parent || document.body).appendChild(e); return e; };
+  const act = mk('button', 'rsAct');
+  const hud = mk('div', 'rsHud');
+  const coin = mk('div', 'rscoin', hud); const questEl = mk('div', 'rsq', hud); const useEl = mk('div', 'rsuse', hud); const gearEl = mk('div', 'rsgear', hud);
+  const dlg = mk('div', 'rsDlg');
+  const wui = document.getElementById('wui') || document.body;
+  const plates = {};
+  for (const k of ['mabry', 'rusk']) { const e = mk('div', null, wui); e.className = 'rsnp'; e.innerHTML = '<span class="mk"></span><span class="nm"></span>'; plates[k] = e; }
+  plates.mabry.querySelector('.nm').textContent = 'Mabry Tull · Herb-Cutter';
+  plates.rusk.querySelector('.nm').textContent = 'Rusk · Salvager & Trader';
+
+  let panel = null;   // null | 'mabry' | 'rusk' | 'shop'
+  const isOpen = () => panel !== null;
+  const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+  const btn = (label, fn, cls, dis) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; if (dis) b.disabled = true; b.addEventListener('pointerdown', stop); b.addEventListener('pointerup', (e) => { stop(e); if (!b.disabled) fn(); }); b.addEventListener('click', (e) => e.stopPropagation()); return b; };
+  function closePanel() { panel = null; dlg.style.display = 'none'; player.locked = false; refreshHud(); }
+  function openPanel(kind) {
+    panel = kind; player.locked = true; act.style.display = 'none'; dlg.style.display = 'block'; dlg.innerHTML = '';
+    const who = mk('div', null, dlg); who.className = 'who'; const tx = mk('div', null, dlg); tx.className = 'tx'; const row = mk('div', null, dlg); row.className = 'row';
+    const fenN = st.fen.reduce((a, b) => a + b, 0), spN = st.spool.reduce((a, b) => a + b, 0);
+    if (kind === 'mabry') {
+      who.textContent = 'Mabry Tull · Herb-Cutter';
+      if (st.mabry === 'new') {
+        tx.textContent = LINES.mabryHook;
+        row.append(btn('Accept Quest', () => { st.mabry = fenN >= 5 ? 'ready' : 'active'; save(); ui.toast(fenN ? 'Curtain-Herb accepted · Fen-Rime ' + fenN + '/5' : 'Curtain-Herb accepted'); if (fenN >= 5) openPanel('mabry'); else closePanel(); }), btn('Leave', closePanel, 'sec'));
+      } else if (st.mabry === 'active' && fenN < 5) { tx.textContent = LINES.mabryRemind + ' (' + fenN + '/5)'; row.append(btn('Leave', closePanel, 'sec')); }
+      else if (st.mabry !== 'done') { tx.textContent = LINES.mabryTurn; row.append(btn('Turn In', () => { turnInMabry(); }), btn('Leave', closePanel, 'sec')); }
+      else { tx.textContent = LINES.mabryDone; row.append(btn('Leave', closePanel, 'sec')); }
+    } else if (kind === 'rusk') {
+      who.textContent = 'Rusk · Salvager & Trader';
+      if (st.rusk === 'new') {
+        tx.textContent = LINES.ruskGreet + ' ' + LINES.ruskHook;
+        row.append(btn('Accept Quest', () => { st.rusk = spN >= 4 ? 'ready' : 'active'; save(); ui.toast(spN ? 'Dropped Spools accepted · Spools ' + spN + '/4' : 'Dropped Spools accepted'); if (spN >= 4) openPanel('rusk'); else closePanel(); }), btn('Browse Cart', () => openPanel('shop')), btn('Leave', closePanel, 'sec'));
+      } else if (st.rusk === 'active' && spN < 4) { tx.textContent = LINES.ruskRemind + ' (' + spN + '/4)'; row.append(btn('Browse Cart', () => openPanel('shop')), btn('Leave', closePanel, 'sec')); }
+      else if (st.rusk !== 'done') { tx.textContent = LINES.ruskTurn; row.append(btn('Turn In', () => { turnInRusk(); }), btn('Browse Cart', () => openPanel('shop')), btn('Leave', closePanel, 'sec')); }
+      else { tx.textContent = LINES.ruskBye + (st.discount ? ' Your cut still stands—ten off the hundred, as promised.' : ''); row.append(btn('Browse Cart', () => openPanel('shop')), btn('Leave', closePanel, 'sec')); }
+    } else if (kind === 'shop') {
+      who.textContent = 'Rusk\'s Cart' + (st.discount ? ' · 10% off' : '');
+      tx.textContent = '';
+      const shop = mk('div', null, dlg); shop.className = 'shop';
+      for (const id of ['jerkin', 'boots', 'salve', 'kit']) {
+        const it = ITEMS[id], price = st.discount ? Math.round(it.price * 0.9) : it.price, owned = it.unique && st.owned[id];
+        const r = mk('div', null, shop); r.className = 'it';
+        const n = mk('div', null, r); n.className = 'n'; n.innerHTML = '<b></b><span></span>'; n.querySelector('b').textContent = it.name; n.querySelector('span').textContent = it.tip;
+        const p = mk('div', null, r); p.className = 'p'; p.innerHTML = (st.discount ? '<s>' + coinText(it.price) + '</s>' : '') + formatCoin(price);
+        r.append(btn(owned ? 'Owned' : 'Buy', () => buy(id), owned ? 'sec' : '', owned || st.copper < price));
+      }
+      const purse = mk('div', null, dlg); purse.className = 'purse'; purse.innerHTML = 'Your coin: ' + formatCoin(st.copper);
+      row.append(btn('Back', () => openPanel('rusk'), 'sec'), btn('Leave', closePanel, 'sec'));
+    }
+  }
+
+  function equip(id) { const it = ITEMS[id]; st.gear[it.slot] = id; applyGear(); ui.toast('Equipped: ' + it.name + (it.hp ? ' (+' + it.hp + ' max HP)' : '')); }
+  function turnInMabry() {
+    st.mabry = 'done'; st.fen = [1, 1, 1, 1, 1]; st.copper += 12; st.bag.broth += 2; equip('shoulders'); save(); syncPickups();
+    ui.toast('+12 copper · 2x Smoked Peat-Broth');
+    panel = 'mabry'; dlg.innerHTML = ''; const who = mk('div', null, dlg); who.className = 'who'; who.textContent = 'Mabry Tull · Herb-Cutter';
+    const tx = mk('div', null, dlg); tx.className = 'tx'; tx.textContent = 'Curtain-Herb complete. ' + LINES.mabryDone; const row = mk('div', null, dlg); row.className = 'row'; row.append(btn('Leave', closePanel));
+    refreshHud();
+  }
+  function turnInRusk() {
+    st.rusk = 'done'; st.spool = [1, 1, 1, 1]; st.copper += 15; st.discount = true; equip('wrists'); save(); syncPickups();
+    ui.toast('+15 copper · 10% off at Rusk\'s cart');
+    openPanel('rusk');
+  }
+  function buy(id) {
+    const it = ITEMS[id]; if (it.unique && st.owned[id]) return;
+    const price = st.discount ? Math.round(it.price * 0.9) : it.price;
+    if (st.copper < price) { ui.toast('Not enough copper'); return; }
+    st.copper -= price;
+    if (it.unique) { st.owned[id] = true; equip(id); } else if (id === 'salve') st.bag.salve++; else if (id === 'kit') st.bag.kit++;
+    save(); ui.toast('Bought: ' + it.name); openPanel('shop');
+  }
+  function useItem(id) {
+    if (!st.bag[id]) return;
+    if (id === 'kit') { st.bag.kit--; save(); ui.toast('Straps tightened with the Hearth-Wool & Wire Kit'); refreshHud(); return; }
+    if (player.hp >= player.maxHp) { ui.toast('You are not injured'); return; }
+    const h = ITEMS[id].heal; st.bag[id]--; player.hp = Math.min(player.maxHp, player.hp + h); save(); ui.toast(ITEMS[id].name + ' · +' + h + ' HP'); refreshHud();
+  }
+
+  function refreshHud() {
+    coin.innerHTML = 'Coin ' + formatCoin(st.copper);
+    const fenN = st.fen.reduce((a, b) => a + b, 0), spN = st.spool.reduce((a, b) => a + b, 0);
+    const qs = [];
+    if (st.mabry === 'active' || st.mabry === 'ready') qs.push('<h4>Curtain-Herb</h4><div class="' + (fenN >= 5 ? 'done' : '') + '">' + (fenN >= 5 ? 'Return to Mabry Tull' : 'Fen-Rime bundles ' + fenN + '/5') + '</div>');
+    if (st.rusk === 'active' || st.rusk === 'ready') qs.push('<h4>Dropped Spools</h4><div class="' + (spN >= 4 ? 'done' : '') + '">' + (spN >= 4 ? 'Return to Rusk' : 'Binding wire spools ' + spN + '/4') + '</div>');
+    questEl.innerHTML = qs.join(''); questEl.style.display = qs.length ? 'block' : 'none';
+    const sig = [st.bag.broth, st.bag.salve, st.bag.kit].join(',');
+    if (useEl.dataset.sig !== sig) {
+      useEl.dataset.sig = sig; useEl.innerHTML = '';
+      for (const [id, lbl] of [['broth', 'Peat-Broth'], ['salve', 'Salve'], ['kit', 'Wire Kit']]) if (st.bag[id]) useEl.append(btn(lbl + ' ×' + st.bag[id], () => useItem(id)));
+    }
+    const g = GEAR_ORDER.filter((s) => st.gear[s]).map((s) => ITEMS[st.gear[s]].name);
+    gearEl.textContent = g.length ? 'Gear: ' + g.join(' · ') + ' (+' + gearHp() + ' HP)' : '';
+  }
+  refreshHud();
+
+  // ---------- interaction ----------
+  const dist = (a, b) => Math.hypot(a.x - player.x, a.z - player.z);
+  let target = null;
+  function findTarget() {
+    let best = null, bd = Infinity;
+    for (const k of ['mabry', 'rusk']) { const d = dist(STOPS[k]); if (d < 3.8 && d < bd) { bd = d; best = { type: k }; } }
+    for (const f of fen) if (f.g.visible) { const d = dist(f); if (d < 3.2 && d < bd) { bd = d; best = { type: 'fen', f }; } }
+    for (const f of spool) if (f.g.visible) { const d = dist(f); if (d < 3.2 && d < bd) { bd = d; best = { type: 'spool', f }; } }
+    return best;
+  }
+  function gather(t) {
+    if (t.type === 'fen') {
+      st.fen[t.f.i] = 1; const n = st.fen.reduce((a, b) => a + b, 0);
+      if (st.mabry === 'active' && n >= 5) st.mabry = 'ready';
+      ui.toast('Gathered Fen-Rime' + (st.mabry === 'new' ? ' (' + n + '/5)' : ' · ' + n + '/5') + (n >= 5 && st.mabry !== 'new' && st.mabry !== 'done' ? ' · return to Mabry Tull' : ''));
+    } else {
+      st.spool[t.f.i] = 1; const n = st.spool.reduce((a, b) => a + b, 0);
+      if (st.rusk === 'active' && n >= 4) st.rusk = 'ready';
+      ui.toast('Recovered Binding Wire spool · ' + n + '/4' + (n >= 4 && st.rusk !== 'new' && st.rusk !== 'done' ? ' · return to Rusk' : ''));
+    }
+    save(); syncPickups(); refreshHud();
+  }
+  function interact() {
+    if (isOpen() || !target || !player.alive) return;
+    if (target.type === 'mabry' || target.type === 'rusk') openPanel(target.type); else gather(target);
+  }
+  act.addEventListener('pointerdown', stop);
+  act.addEventListener('pointerup', (e) => { stop(e); interact(); });
+  act.addEventListener('click', (e) => e.stopPropagation());
+  addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (isOpen()) { if (k === 'escape') closePanel(); return; }
+    if (!target) return;
+    if (k === 'e' || k === ' ') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) interact(); }
+  }, true);
+
+  const sc = { x: 0, y: 0, vis: false };
+  function marker(k) {
+    const s = k === 'mabry' ? st.mabry : st.rusk, n = k === 'mabry' ? st.fen.reduce((a, b) => a + b, 0) : st.spool.reduce((a, b) => a + b, 0), need = k === 'mabry' ? 5 : 4;
+    if (s === 'new') return ['?', ''];
+    if (s === 'done') return k === 'rusk' ? ['¤', ''] : ['', ''];
+    if (s === 'ready' || n >= need) return ['!', 'turn'];
+    return ['…', 'prog'];
+  }
+  let hudT = 0;
+  function update(dt, time) {
+    for (const f of fen) if (f.g.visible) { f.g.position.y = f.y + 0.06 + Math.sin(time * 2.1 + f.i) * 0.06; f.g.rotation.y = time * 0.6; }
+    for (const f of spool) if (f.g.visible) { f.g.position.y = f.y + 0.02 + Math.sin(time * 2.6 + f.i) * 0.03; f.g.rotation.y = time * 0.9; }
+    for (const l of lanterns) l.material.opacity = 0.14 + 0.05 * Math.sin(time * 6.3 + l.position.x);
+    for (const k of ['mabry', 'rusk']) {
+      const s = STOPS[k], d = dist(s), el = plates[k];
+      if (d > 28 || isOpen()) { el.style.display = 'none'; continue; }
+      camera.worldToScreen(s.x, gy(s.x, s.z) + 3.9, s.z, sc);
+      if (!sc.vis) { el.style.display = 'none'; continue; }
+      const [m, cls] = marker(k); const mkEl = el.querySelector('.mk');
+      if (mkEl.textContent !== m) mkEl.textContent = m; mkEl.className = 'mk ' + cls;
+      el.style.display = 'block'; el.style.opacity = String(Math.min(1, (28 - d) / 6 + 0.15));
+      const hw = el.offsetWidth / 2 + 6; const cx = Math.max(hw, Math.min(innerWidth - hw, sc.x));
+      el.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + sc.y.toFixed(1) + 'px,0) translate(-50%,-100%)';
+    }
+    target = isOpen() ? null : findTarget();
+    if (target) {
+      const label = target.type === 'mabry' || target.type === 'rusk' ? 'Talk · ' + STOPS[target.type].name : target.type === 'fen' ? 'Gather Fen-Rime' : 'Pick Up Spool';
+      if (act.dataset.l !== label) { act.dataset.l = label; act.innerHTML = ''; act.append(document.createTextNode(label)); const sm = document.createElement('small'); sm.textContent = 'E'; act.append(sm); }
+      act.style.display = 'block';
+    } else act.style.display = 'none';
+    hudT += dt; if (hudT > 0.5) { hudT = 0; refreshHud(); }
+  }
+
+  const api = {
+    update, state: () => JSON.parse(JSON.stringify(st)), stops: STOPS, fen, spool, groups: { mabry, rusk },
+    interact, open: openPanel, close: closePanel, buy, useItem,
+    reset() { st = fresh(); save(); applyGear(); player.maxHp = baseMaxHp; player.hp = Math.min(player.hp, baseMaxHp); syncPickups(); closePanel(); refreshHud(); },
+    giveCopper(n) { st.copper += n; save(); refreshHud(); },
+  };
+  return api;
+}

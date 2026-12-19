@@ -24,6 +24,7 @@ import { initVoice } from 'sh/voice';
 import { DayNightCycle } from 'sh/daynight';
 import { OpenWorldLevel, OpenWorldBuilder } from 'sh/openworld';
 import { ZONES } from 'sh/openworld_data';
+import { createRoadStops } from 'sh/road_stops';
 
 function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui) {
   const btn = document.getElementById('owbtn');
@@ -116,7 +117,7 @@ async function boot() {
   const burdenP = DBG.qs.has('nomodel') ? Promise.resolve() : loadBurdenModel(gfx, { forceJpg: DBG.qs.has('jpg'), base: DBG.qs.get('burdenbase') || undefined })
     .then((b) => { burdenModel = b; player.attachBurden(b); Object.assign(burdenInfo, { state: 'ok', texMode: b.texMode, ms: b.loadMs, scale: b.scale, naturalH: b.naturalH, parts: b.parts }); })
     .catch((e) => { burdenInfo.state = 'failed'; burdenInfo.err = String(e && e.message || e); console.warn('[burden] load failed, keeping the capsule:', e); });
-  const foes = isOpenWorld ? { list: [], boss: { targetable: false, state: 'idle', hp: 1, maxHp: 1 }, update() {}, dropAggro() {}, resetLiving() {}, setAuthority() {} } : new FoeManager(gfx, level, tele);
+  const foes = isOpenWorld ? { list: [], boss: { targetable: false, state: 'idle', hp: 1, maxHp: 1 }, update() {}, dropAggro() {}, resetLiving() {}, setAuthority() {}, engaged() { return false; } } : new FoeManager(gfx, level, tele);
   const quest = isOpenWorld ? { checkpoint: { x: 0, z: 0, yaw: Math.PI }, onTap() { return false; }, update() {}, refresh() {}, setCheckpoint() {} } : new Quest(gfx, level, player, foes, ui, camera);
   const death = new DeathFlow({ player, ui, foes, quest, camera });
   const collapse = isOpenWorld ? { update() {}, start() {} } : new Collapse(gfx, level, world, player, camera, ui);
@@ -137,10 +138,13 @@ async function boot() {
     const trk = document.getElementById('tracker'); if (trk) trk.style.display = 'none';
   }
   const owHud = setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui);
+  // Corrick south road stops (Mabry Tull, Rusk): open world only, self-contained in road_stops.js
+  let roadStops = null;
+  if (isOpenWorld) { try { roadStops = createRoadStops({ gfx, level, player, ui, camera }); } catch (e) { console.warn('[road stops] skipped:', e); } }
   if (!mp) { const cs = document.getElementById('netstat'); if (cs) cs.style.display = 'none'; }
   const music = initMusic(DBG.qs); // v15: ambient walking track, starts on first tap
   const voice = initVoice(music, DBG.qs); quest.voice = voice; // v16: Homesteader intro voice (shares the music context)
-  window.__game = { isOpenWorld, ow, dayNight, music, voice, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
+  window.__game = { roadStops, isOpenWorld, ow, dayNight, music, voice, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
 
   // enemy bars
   const bars = new Map(); for (const f of foes.list) bars.set(f, ui.makeFoeBar(f.kind === 'boss'));
@@ -254,6 +258,7 @@ async function boot() {
     updateFadeHoles();
     if (env) env.update(player.x, player.z);
     if (isOpenWorld) { dayNight.update(dt); const zNow = ow.update(dt, player.x, player.z); owHud.update(time, zNow, py); }
+    if (roadStops) roadStops.update(dt, time);
     for (const f of foes.list) {
       const b = bars.get(f);
       if (f.targetable || f.state === 'rising') { camera.worldToScreen(f.x, level.terrainY(f.x, f.z) + f.height + 0.45, f.z, sc); b.fill.style.width = (100 * f.hp / f.maxHp) + '%'; ui.place(b.el, sc.x, sc.y, sc.vis && f.state !== 'rising'); }
