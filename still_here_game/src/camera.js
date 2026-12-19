@@ -7,13 +7,13 @@ import { damp } from 'sh/util';
 // Sustained-turn feel.
 // HOLD_DELAY = seconds of steady Left / Right / Down before the camera starts turning (> 1 s).
 // fwdDeg = forward cone: input within +-55 deg of screen-up never turns or latches the camera.
-// sideMin / sideMax = Left / Right zones (55..125 deg); backDeg = Down zone (|angle| >= 135 deg). 125..135 deg gaps never turn.
+// sideMin / sideMax = Right zone 80..100 deg, Left zone -100..-80 deg (+-10 deg around full left/right); backDeg = Down zone (|angle| >= 165 deg). Everything else never turns.
 // minMag = minimum stick magnitude for a turn zone; releaseMag = below this the stick counts as released.
 // turn90 / turn180 = seconds for a 90 / 180 degree camera turn; ramp = fraction of the turn spent easing in/out.
 export const HOLD_DELAY = 1.25;
 export const TURN = {
   hold: HOLD_DELAY, minMag: 0.40, releaseMag: 0.15,
-  fwdDeg: 55, sideMin: 55, sideMax: 125, backDeg: 135,
+  fwdDeg: 55, sideMin: 80, sideMax: 100, backDeg: 165,
   turn90: 0.55, turn180: 0.95, ramp: 0.18
 };
 const D2R = Math.PI / 180;
