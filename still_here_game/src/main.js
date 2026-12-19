@@ -216,14 +216,14 @@ async function boot() {
     const dlg = ui.dialogueOpen;
     input.setEnabled(!dlg && !player.locked);
     const mv = input.poll(); const events = input.drain();
-    // sustained left/right turns the camera; movement, dodges and aim are then relative to the camera's heading
+    // sustained non-forward movement turns the camera to that exact heading; movement, dodges and aim follow the camera's heading
     const rawX = mv.x, rawY = mv.y;
     camera.syncTeleport(player.tpN || 0);
     camera.updateTurn(dt, rawX, rawY, mv.mag > 0.12 && !dlg && !player.locked && player.alive && !player.dodging);
-    if (camera.yaw !== 0) {
+    if (camera.yaw !== 0 || camera.latched || camera.turning) {
       camera.rotateInput(rawX, rawY, rot);
       mv.x = rot.x; mv.y = rot.z;
-      for (const e of events) if (e.type === 'dodge' && (e.dx || e.dz)) { camera.rotateInput(e.dx, e.dz, rot); e.dx = rot.x; e.dz = rot.z; }
+      for (const e of events) if (e.type === 'dodge' && (e.dx || e.dz)) { camera.rotateScreen(e.dx, e.dz, rot); e.dx = rot.x; e.dz = rot.z; }
     }
     if (mp) mp.pre(dt);
     if (!dlg) {
