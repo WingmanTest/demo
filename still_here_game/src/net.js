@@ -5,12 +5,16 @@ import { CFG } from 'sh/config';
 export const EV = { PLAYER: 1, FOES: 2, MSG: 3 };   // Photon event codes
 
 export class Net {
-  constructor(qs) {
+  constructor(qs, opts) {
     const N = CFG.net;
     this.N = N; this.qs = qs;
     this.status = 'off';            // off | connecting | online | offline
     this.client = null; this.Photon = null; this.LBC = null;
-    this.roomBase = qs.get('room') || N.room; this.roomIdx = 1; this.roomName = '';
+    // Prologue rooms: ?room= or 'prologue'. Open-world rooms: 'openworld', or '<room>-ow' when ?room= is given, so a custom
+    // prologue room keeps its own shared open world and the two areas never mix.
+    const custom = qs.get('room');
+    this.openWorld = !!(opts && opts.openWorld);
+    this.roomBase = this.openWorld ? (custom ? custom + '-ow' : (N.openWorldRoom || 'openworld')) : (custom || N.room); this.roomIdx = 1; this.roomName = '';
     this.maxPlayers = Math.max(1, Math.min(4, parseInt(qs.get('maxp') || N.maxPlayers, 10) || N.maxPlayers));
     this.myNr = 0; this.masterNr = 0; this.name = '';
     this.joining = false; this.everJoined = false; this.retries = 0; this.dead = false; this.err = '';

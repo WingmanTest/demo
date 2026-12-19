@@ -24,7 +24,7 @@ export class Multiplayer {
   constructor(g) {
     Object.assign(this, g);   // gfx, level, camera, ui, player, foes, tele, quest, death, ctx, qs, getBurden
     const N = CFG.net;
-    this.net = new Net(this.qs); this.net.name = pickName(this.qs);
+    this.net = new Net(this.qs, { openWorld: !!g.openWorld }); this.net.name = pickName(this.qs);
     this.remotes = new Map(); this.foeStream = new Stream(); this.authority = true;
     this.players = [this.player]; this.ctx.players = this.players; this.ctx.pickTarget = (f) => this.pickTarget(f);
     this.sk = { n: 0, id: 'c1' }; this.lastSent = null; this.lastSendT = 0; this.lastFoeT = 0; this.sc = { x: 0, y: 0, vis: false };
@@ -70,7 +70,7 @@ export class Multiplayer {
     for (const a of net.actors()) if (a.actorNr !== net.myNr) this.addRemote(a);
     this.setAuthority(net.isMaster);
     // stand beside the others instead of inside them (only if we have not moved from the spawn yet)
-    const p = this.player, sp = this.quest.checkpoint;
+    const p = this.player, sp = this.spawnAt || this.quest.checkpoint;
     if (!this.joinedOnce && Math.hypot(p.x - sp.x, p.z - sp.z) < 0.6) {
       const slot = [...net.actors()].map((a) => a.actorNr).sort((x, y) => x - y).indexOf(net.myNr), offs = [0, 1.1, -1.1, 2.2][Math.max(0, slot) % 4];
       this.level.moveCircle(p, offs, 0, CFG.player.radius); p._ax = p.x; p._az = p.z;
@@ -86,7 +86,7 @@ export class Multiplayer {
   onActorLeave(a) { const r = this.remotes.get(a.actorNr); if (r) this.ui.toast(r.name + ' left'); this.removeRemote(a.actorNr); }
   onMasterChange(m) {
     const me = this.net.myNr === m; this.setAuthority(me);
-    if (me) { this.ui.toast('You are now hosting the enemies'); this.sendFoes(performance.now() / 1000); }
+    if (me) { if (!this.openWorld) this.ui.toast('You are now hosting the enemies'); this.sendFoes(performance.now() / 1000); }
   }
   onOffline() {
     for (const nr of [...this.remotes.keys()]) this.removeRemote(nr);

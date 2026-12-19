@@ -116,7 +116,7 @@ async function boot() {
   const burdenP = DBG.qs.has('nomodel') ? Promise.resolve() : loadBurdenModel(gfx, { forceJpg: DBG.qs.has('jpg'), base: DBG.qs.get('burdenbase') || undefined })
     .then((b) => { burdenModel = b; player.attachBurden(b); Object.assign(burdenInfo, { state: 'ok', texMode: b.texMode, ms: b.loadMs, scale: b.scale, naturalH: b.naturalH, parts: b.parts }); })
     .catch((e) => { burdenInfo.state = 'failed'; burdenInfo.err = String(e && e.message || e); console.warn('[burden] load failed, keeping the capsule:', e); });
-  const foes = isOpenWorld ? { list: [], boss: { targetable: false, state: 'idle', hp: 1, maxHp: 1 }, update() {}, dropAggro() {}, resetLiving() {} } : new FoeManager(gfx, level, tele);
+  const foes = isOpenWorld ? { list: [], boss: { targetable: false, state: 'idle', hp: 1, maxHp: 1 }, update() {}, dropAggro() {}, resetLiving() {}, setAuthority() {} } : new FoeManager(gfx, level, tele);
   const quest = isOpenWorld ? { checkpoint: { x: 0, z: 0, yaw: Math.PI }, onTap() { return false; }, update() {}, refresh() {}, setCheckpoint() {} } : new Quest(gfx, level, player, foes, ui, camera);
   const death = new DeathFlow({ player, ui, foes, quest, camera });
   const collapse = isOpenWorld ? { update() {}, start() {} } : new Collapse(gfx, level, world, player, camera, ui);
@@ -124,12 +124,14 @@ async function boot() {
   foes.localPlayer = player;
   const ctx = { player, foes, camera, level, tele, targeting, input };
   // online multiplayer (Photon). ?mp=0 or any failure keeps the exact single-player game.
-  const mp = (!isOpenWorld && CFG.net.enabled && DBG.qs.get('mp') !== '0') ? new Multiplayer({ gfx, level, camera, ui, player, foes, tele, quest, death, ctx, qs: DBG.qs, getBurden: () => burdenModel }) : null;
+  // open world is shared too: same Photon multiplayer, in its own shared open-world room (see net.js), so prologue players and open-world players stay apart
+  const mp = (CFG.net.enabled && DBG.qs.get('mp') !== '0') ? new Multiplayer({ gfx, level, camera, ui, player, foes, tele, quest, death, ctx, qs: DBG.qs, getBurden: () => burdenModel, openWorld: isOpenWorld }) : null;
   if (isOpenWorld) {
     const sp = ow.getSpawn(DBG.qs.get('zone') || 'Z1');
     // Arriving from the prologue: southern edge of Z1, on the road north toward Corrick (z 1150), facing north.
     if (window.__arriveFromPrologue && !DBG.qs.has('zone')) player.teleport(-650, 1580, Math.PI);
     else player.teleport(sp.x, sp.z, Math.PI);
+    if (mp) mp.spawnAt = { x: player.x, z: player.z };   // shared spawn: later arrivals stand beside players already here instead of inside them
     ow.update(0, player.x, player.z);
     dayNight.update(0);
     const trk = document.getElementById('tracker'); if (trk) trk.style.display = 'none';
