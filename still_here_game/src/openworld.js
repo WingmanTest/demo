@@ -1,8 +1,8 @@
-import {Parish} from './parish11.js?v=2';
-import {scatterX, settle, fit} from './path105.js?v=2';
+import {Parish} from './parish11.js?v=3';
+import {scatterX, settle, fit} from './path105.js?v=3';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
-import {Sight} from './sight11.js?v=3';
-import {surfaceData,terrainPaint,drawSedge} from './land10.js?v=5';
+import {Sight} from './sight11.js?v=4';
+import {surfaceData,terrainPaint,drawSedge} from './land10.js?v=6';
 // Still Here Open World runtime: chunked streaming terrain, real elevation + climbable stairs/rocks,
 // mountain pass corridors with towering walls, POIs, ruins, trees, animated animals, and open travel across Z1-Z12.
 import * as THREE from 'three';
@@ -17,6 +17,68 @@ const CHUNK_SEGS = 40; // 80m / 40 = 2m terrain triangles (was 5m), matching the
 const VIEW_RADIUS = 2; // 5x5 chunks (~400m x 400m streamed around the player)
 const ASSET_BASE = './assets/open_world/models/latest/';
 const ANIMAL_BASE = './assets/open_world/animals/';
+
+// Bark collars on the three standing GLBs have different local centres.
+// Hide the foot below grade, keeping the bend further up and all leaf UVs.
+const collars = {
+  tree_black_pine_lod0: [-0.196, 0.474, 0.215],
+  tree_twisted_moor_lod0: [-0.028, -0.025, 0.31],
+  tree_dead_gnarled_lod0: [-0.495, -0.254, 0.284],
+};
+const trimmed = new WeakMap();
+function trimBase(inst, name, x, y, z, yaw, scale) {
+  const collar = collars[name];
+  if (!collar) return y;
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  let contact = -Infinity;
+  const [cx, cz, r] = collar;
+  inst.traverse((m) => {
+    if (!m.isMesh) return;
+    const original = m.geometry;
+    if (!original.boundingBox) original.computeBoundingBox();
+    if (original.boundingBox.min.y > 0.85) return;
+    if (!trimmed.has(original)) {
+      const g = original.clone(),
+        pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        if (y >= 0.86) continue;
+        const dx = pos.getX(i) - cx,
+          dz = pos.getZ(i) - cz;
+        const join = THREE.MathUtils.smoothstep(y, 0.45, 0.86);
+        const k = THREE.MathUtils.lerp(
+          Math.min(1, (r + 0.025 * (1 - join)) / Math.max(0.001, Math.hypot(dx, dz))),
+          1,
+          join,
+        );
+        pos.setXYZ(i, cx + k * dx, y - 0.46 * (1 - THREE.MathUtils.smoothstep(y, 0, 0.55)), cz + k * dz);
+      }
+      g.computeVertexNormals();
+      g.computeBoundingBox();
+      g.computeBoundingSphere();
+      // Keep four actual points on the lower ring. Asset origins can lie
+      // on the other side of a sharp change in elevation from the trunk.
+      const foot = [];
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getY(i) > g.boundingBox.min.y + 0.14) continue;
+        const v = new THREE.Vector3().fromBufferAttribute(pos, i);
+        if (!foot[0] || v.x < foot[0].x) foot[0] = v;
+        if (!foot[1] || v.x > foot[1].x) foot[1] = v;
+        if (!foot[2] || v.z < foot[2].z) foot[2] = v;
+        if (!foot[3] || v.z > foot[3].z) foot[3] = v;
+      }
+      trimmed.set(original, { g, foot });
+    }
+    const { g, foot } = trimmed.get(original);
+    m.geometry = g;
+    for (const v of foot) {
+      const u = x + scale * (c * v.x + s * v.z);
+      const w = z + scale * (c * v.z - s * v.x);
+      contact = Math.max(contact, groundY(u, w) - scale * v.y);
+    }
+  });
+  return Number.isFinite(contact) ? Math.min(y, contact - 0.08) : y;
+}
 
 function hash2(x, z) {
   let n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
@@ -265,6 +327,9 @@ export class OpenWorldBuilder {
     if (!opts.seat && /^(poi_corrick_lantern_post|ph_mossy_boulder_cluster|rock_boulder_|cliff_outcrop_|ph_dead_tree_trunk|ph_coastal_cliff|ph_stratified_cliff|glacier_ice_spire|sea_stack_)/.test(name)) {
       y = settle(tpl, inst, name, groundY, x, z, rotY, scale, y);
     }
+    // Fit and scatter keep measuring the original asset, including its
+    // authored origin. Share the trimmed render surface across instances.
+    if (name.startsWith('tree_')) y = trimBase(inst, name, x, y, z, rotY, scale);
     inst.name = name;
     if (opts.seat && /^(pass_wall_|ph_rock_face_cliff|ph_coastal_cliff|ph_stratified_cliff)/.test(name)) addCore(tpl, inst, this.gfx, name);
     if (opts.climbable && name.startsWith('climbable_')) addCore(tpl,inst,this.gfx,name);

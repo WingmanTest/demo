@@ -127,7 +127,7 @@ export class Sight {
     this.enabled = true;
     this.useLOD = true;
     this.useBatch = true;
-    this.turned = false; this.fx = 0; this.fz = -1;
+    this.shift = new Float64Array(this.rows.length);
   }
 
   track(root, key) {
@@ -156,23 +156,34 @@ export class Sight {
     for (const [o, r] of this.staticObjects) if (r.key === key) this.staticObjects.delete(o);
   }
 
-  // Each row is an actual edge of the rendered grid. Store a conservative
-  // minimum slope from the camera across a 24 m strip. The bent surface
-  // interpolates linearly along that edge, so no peak can hide a valley.
+  // The ground bends at mesh vertices. Follow real 2 m edges normal
+  // to the dominant horizontal axis, including during a turn. The centre
+  // of the sampled interval follows the camera's ray across those edges.
   buildRows() {
     const eye = this.gfx.camera.position,
       step = this.step;
+    const alongX = (this.alongX = Math.abs(this.fx) > Math.abs(this.fz));
+    const forward = alongX ? this.fx : this.fz;
+    const sign = (this.sign = forward < 0 ? -1 : 1);
+    const axis = alongX ? eye.x : eye.z,
+      cross = alongX ? eye.z : eye.x;
+    const skew = (this.skew = (alongX ? this.fz : this.fx) / Math.abs(forward));
+    const start = (Math.floor((sign * axis) / step) + 5) * step;
+    this.first = start - sign * axis;
     this.half = step * 6;
-    const x0 = Math.floor(eye.x / step) * step - this.half;
-    const x1 = Math.ceil(eye.x / step) * step + this.half;
-    const z0 = Math.floor(eye.z / step) * step - 4 * step;
     for (let i = 0; i < this.rows.length; i++) {
-      const z = z0 - step * i;
+      const depth = this.first + i * step,
+        v = sign * (start + i * step);
+      const centre = Math.round((cross + depth * skew) / step) * step;
+      this.shift[i] = centre - cross - depth * skew;
       let y = Infinity;
-      for (let x = x0; x <= x1; x += step) y = Math.min(y, this.ground(x, z) - this.gfx.bendDrop(x, z));
-      this.rows[i] = (y - eye.y - 0.4) / (eye.z - z);
+      for (let u = centre - this.half; u <= centre + this.half; u += step) {
+        const x = alongX ? v : u,
+          z = alongX ? u : v;
+        y = Math.min(y, this.ground(x, z) - this.gfx.bendDrop(x, z));
+      }
+      this.rows[i] = (y - eye.y - 0.4) / depth;
     }
-    this.first = eye.z - z0;
   }
 
   visible(b) {
@@ -188,14 +199,25 @@ export class Sight {
     box.min.y -= this.gfx.bendDrop(p.x + dx, p.y + dz);
     box.expandByScalar(0.18);
     if (!this.frustum.intersectsBox(box)) return false;
-    if (this.turned) return true; // camera yawed away from -Z: the -Z row walk below doesn't apply, keep frustum result
-    const near = eye.z - box.max.z;
+    const a = this.alongX,
+      eyeA = a ? eye.x : eye.z,
+      eyeB = a ? eye.z : eye.x;
+    const lo = (a ? box.min.x : box.min.z) - eyeA,
+      hi = (a ? box.max.x : box.max.z) - eyeA;
+    const near = this.sign > 0 ? lo : -hi,
+      far = this.sign > 0 ? hi : -lo;
     if (near <= this.first || box.max.y >= eye.y) return true;
-    const reach = Math.max(Math.abs(box.min.x - eye.x), Math.abs(box.max.x - eye.x));
-    const slope = (box.max.y - eye.y) / (eye.z - box.min.z);
+    const left = (a ? box.min.z : box.min.x) - eyeB,
+      right = (a ? box.max.z : box.max.x) - eyeB;
+    // Extremal lateral slopes of all rays to this box. Discard only
+    // when every ray crosses a measured edge beneath its lowest point.
+    const low = left / (left < 0 ? near : far) - this.skew,
+      high = right / (right > 0 ? near : far) - this.skew;
+    const slope = (box.max.y - eye.y) / far;
     for (let i = 0, d = this.first; i < this.rows.length && d < near - 0.5; i++, d += this.step) {
-      if (reach * d > this.half * near) break;
-      if (slope < this.rows[i]) return false;
+      if (slope >= this.rows[i]) continue;
+      const shift = this.shift[i];
+      if (low * d >= shift - this.half && high * d <= shift + this.half) return false;
     }
     return true;
   }
@@ -252,8 +274,7 @@ export class Sight {
       // horizontal view direction (camera looks down its local -Z). Yaw 0 => (0, -1), exactly as before.
       const e = cam.matrixWorld.elements, fx = -e[8], fz = -e[10], fl = Math.hypot(fx, fz) || 1;
       this.fx = fx / fl; this.fz = fz / fl;
-      this.turned = this.fz > -0.99999;
-      if (!this.turned) this.buildRows();
+      this.buildRows();
     }
     for (const ch of chunks.values()) {
       const ground = ch.group.children[0];
@@ -262,11 +283,9 @@ export class Sight {
       // Restrict exact branch tests to the local tiles. No foliage scene graph walk.
       if(ch.forest){
         const x=ground.position.x-p.x, z=ground.position.z-p.y;
-        if(this.enabled && !this.turned && (Math.abs(x)>115 || z>55 || z< -115))continue;
-        if(this.enabled && this.turned){ // same window, measured along the turned view: right = (-fz, fx), ahead = (fx, fz)
-          const fx=this.fx, fz=this.fz, side=x*-fz+z*fx, ahead=x*fx+z*fz;
-          if(Math.abs(side)>115 || ahead< -55 || ahead>115)continue;
-        }
+        // A rotated square projects up to sqrt(2) times its half-width.
+        // The enclosing circle keeps corner trees in view on diagonals.
+        if(this.enabled && x*x+z*z > 135*135)continue;
         for(const tree of ch.forest){
           if(!this.enabled||this.visible(tree.bounds))this.instance(tree,0);
         }

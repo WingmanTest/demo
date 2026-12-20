@@ -1,10 +1,23 @@
-// Rooted, repeatable woodland cells. The forest canopy reuses a forked twig mask
+// Repeatable woodland cells. The forest canopy reuses a forked twig mask
 // on ridged boughs, not a flat tree facing the camera.
 import * as T from 'three';
 import { rng } from 'sh/util';
-import { trail, halfWidth } from './land10.js?v=5';
+import { trail, halfWidth } from './land10.js?v=6';
 import { reserved, verge } from './lanes11.js?v=1';
 import { paint } from './homestead.js?v=23';
+import { CAMPS } from 'sh/ow_combat';
+// Only the authored homes, never the live enemy positions. The clearings
+// cannot shift when a creature pursues a player or leaves a loaded chunk.
+const clearance = 4.25;
+const homes = CAMPS.flatMap(({ x, z, members }) =>
+  members.map(([, , dx, dz]) => [x + dx, z + dz]),
+);
+function clearing(x, z) {
+  for (const [u, v] of homes) {
+    if (Math.abs(x - u) < clearance && (x - u) ** 2 + (z - v) ** 2 < clearance ** 2) return true;
+  }
+  return false;
+}
 const tau = Math.PI * 2,
   vec = (...a) => new T.Vector3(...a);
 function needleMask() {
@@ -48,7 +61,7 @@ function material(gfx, wind) {
     map = needleMask(),
     grain = new T.TextureLoader().load('./assets/grove08/wood.jpg');
   grain.flipY = false;
-  m.customProgramCacheKey = () => 'blackFir11';
+  m.customProgramCacheKey = () => 'blackFir125';
   m.onBeforeCompile = (s) => {
     before(s);
     Object.assign(s.uniforms, { frond: { value: map }, bark: { value: grain }, wind });
@@ -70,7 +83,11 @@ function material(gfx, wind) {
           `
  #include <color_fragment>
  // Branches between the camera and the avatar dissolve before filling the screen.
- float cover=smoothstep(4.7,9.5,vFadeZ);
+ float cover=smoothstep(6.6,10.45,vFadeZ);
+ if(firUV.x>=0.){
+  // Clear near needles before the existing character cutout is needed.
+  cover*=smoothstep(8.25,11.9,vFadeZ);
+ }
  if(cover<1. && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>cover)discard;
  if(firUV.x>=0.){
   vec4 mask=texture2D(frond,firUV);
@@ -132,21 +149,15 @@ function tree(gfx, mat, species) {
   };
   const fir = species !== 2;
   if (fir) {
-    const r = 0.265,
+    const r = 0.274,
       h = species === 1 ? 8.4 : 10;
     beam([0, -0.6, 0], [0.12, h * 0.59, 0.04], r, 0.142, 0x513831, 8);
     beam([0.12, h * 0.59, 0.04], [-0.14, h, 0], 0.15, 0.014, 0x503e37, 6);
-    for (let i = 0; i < 6; i++) {
-      const angle = i * 2.4;
-      beam([0, 0.79, 0], [Math.cos(angle) * 0.97, -0.146, Math.sin(angle) * 0.97], 0.196, 0.07, 0x44372f, 5);
-      beam(
-        [0, 1.2 + i * 0.287, 0],
-        [Math.cos(angle) * 0.72, 1.36 + i * 0.287, Math.sin(angle) * 0.72],
-        0.066,
-        0.015,
-        0x382b26,
-        4,
-      );
+    // A narrow, continuous silhouette from the ground to the first whorl.
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.4,
+        y = 1.89 + i * 0.29;
+      beam([0.05, y, 0], [Math.cos(a) * 0.43, y + 0.172, Math.sin(a) * 0.43], 0.054, 0.012, 0x382b26, 4);
     }
     mark(-2);
     const rows = species === 1 ? 9 : 10;
@@ -155,20 +166,20 @@ function tree(gfx, mat, species) {
         const f = (i + 0.14 * R()) / rows,
           angle = (j * tau) / 8 + i * 2.39 + R() * 0.27;
         const r = (0.32 + 2.38 * (1 - f)) * (0.8 + R() * 0.28),
-          y = h * (0.3 + f * 0.72);
+          y = h * (0.346 + f * 0.674);
         const x = Math.cos(angle),
           z = Math.sin(angle);
         const anchor = vec(0.12 - 0.22 * f, y, 0.04),
-          end = vec(x * r, y - r * (0.52 + R() * 0.24) + 0.16, z * r);
+          end = vec(x * r, Math.max(1.62 + .2 * f, y - r * (0.46 + R() * 0.197) + 0.16), z * r);
         const col = [0x284439, 0x193933, 0x304c41, 0x3b5041, 0x203833, 0x294136][Math.floor(R() * 6)];
         bough(anchor, end, r * 0.48 + 0.07, col);
       }
   }
   // The low plants have their own silhouette and are rooted below the grass.
-  for (let i = 0; i < (fir ? 5 : 11); i++) {
+  for (let i = 0; i < (fir ? 0 : 7); i++) {
     const a = i * 2.39,
-      h = 0.21 + R() * 0.37,
-      L = (fir ? 0.38 : 0.08) + R() * 0.72;
+      h = 0.16 + R() * 0.26,
+      L = 0.09 + R() * 0.43;
     const origin = vec(L * Math.cos(a), -0.104, L * Math.sin(a));
     for (let j = 0; j < 6; j++) {
       const v = j * 2.4 + a,
@@ -253,6 +264,7 @@ export function groves(gfx) {
           if (
             !keep ||
             gap < 1.89 ||
+            (zone.id === 'Z1' && clearing(x, z)) ||
             reserved(x, z, 1) ||
             zone.pois.some((p) => Math.hypot(x - p.x, z - p.z) < 7.5)
           )
@@ -262,7 +274,14 @@ export function groves(gfx) {
           shadow(x, z, 3.84 * s, 0.62);
           if (i < 0 || i > 14 || j < 0 || j > 14) continue;
           add(R() < 0.55 ? 0 : 1, x, z, s, angle);
-          if (gap < 10) add(2, x + 0.82, z - 0.26, 1, angle);
+          // Break up the regimented second plant at every trunk. Leave
+          // the lane side bare. Skip steep banks where leaves would float.
+          if (gap > 3.35 && gap < 11 && R() < 0.34) {
+            const u = x + 1.1 * Math.cos(angle),
+              v = z + 1.1 * Math.sin(angle);
+            if ((zone.id !== 'Z1' || !clearing(u, v)) && Math.abs(ground(x, z) - ground(u, v)) < 0.117)
+              add(2, u, v, 0.83, angle);
+          }
         }
       if (zone.id !== 'Z1') return;
       for (const [x, z, s] of [

@@ -192,8 +192,6 @@ export function orchard(gfx, L) {
     limb(a, b, 0.43, 0.32);
     limb(b, c, 0.34, 0.27);
     limb(c, d, 0.29, 0.22);
-    for (let i = 0; i < 8; i++)
-      limb(at(0.1, 0.78, 0), at(1.35 * Math.cos(i * 0.79), 0.01, Math.sin(i * 0.79)), 0.22, 0.035);
     limb(c, at(1, 3.16, 0.1), 0.19, 0.13);
     limb(at(1, 3.16, 0.1), at(2.45, 3.38, 0), 0.14, 0.045);
     for (let j = 0; j < 7; j++) {

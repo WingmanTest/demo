@@ -1,4 +1,4 @@
-import {grow, replaced} from './grove08.js?v=8';
+import {grow, replaced} from './grove08.js?v=9';
 import {prepareStone,enabled} from './field07.js?v=8';
 // Environment kit (free CC0 KayKit pieces, see assets/env/LICENSES.md). Reads levels/prologue_env.json, merges every placed piece into a few
 // static meshes (one per material per z-band, so only a handful of draw calls) and shows only the bands near the player.

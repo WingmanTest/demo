@@ -16,7 +16,7 @@ export const woodsOn = new URLSearchParams(location.search).get('timber') !== '0
 export const replaced = (p) =>
   woodsOn && /^(h_tree_dead_|n_deadtree_|h_tree_pine_|d_trunk_medium_A$)/.test(p.a);
 
-// Parallel-transport rings let grain follow a fork or bent root without
+// Parallel-transport rings let grain follow a fork or bent limb without
 // projecting vertical stripes across horizontal limbs.
 function stream() {
   let pivot = null;
@@ -259,7 +259,7 @@ function ash(S, L) {
   const bark = { sides: 14, steps: 13, phase: 0.72, rib: 0.135, reach: 1.0, scale: 2.38, wood: 0x685043 };
   S.tube(
     [
-      v(0, -0.25, 0),
+      v(0, -0.47, 0),
       v(0.05, 0.38, 0.03),
       v(0.23, 1.23, 0.06),
       v(0.14, 1.93, 0.03),
@@ -268,38 +268,11 @@ function ash(S, L) {
       v(0.41, 3.92, 0),
       v(0.16, 4.84, -0.25),
     ],
-    [0.77, 0.54, 0.375, 0.34, 0.32, 0.27, 0.2, 0.105],
+    [0.54, 0.46, 0.375, 0.34, 0.32, 0.27, 0.2, 0.105],
     { ...bark, steps: 25, sides: 21, moss: 0.95, cut: true, broken: 0.09 },
   );
-  // Windward roots dip below the sampled terrain at their outer tips.
-  for (let i = 0; i < 8; i++) {
-    const a = (tau * i) / 8 + 0.36 * R(),
-      rad = 0.93 + 0.94 * R(),
-      h = 0.41 + R() * 0.66;
-    const foot = (s, l, y) => {
-      const X = x + s * rad * Math.cos(a) - l * Math.sin(a),
-        Z = z + s * rad * Math.sin(a) + l * Math.cos(a);
-      return V(X, L.terrainY(X, Z) + y, Z);
-    };
-    const j = (R() - 0.5) * 0.81;
-    S.tube(
-      [
-        v(0.11, h, 0.02),
-        foot(0.23, j * 0.35, 0.39),
-        foot(0.43, j, 0.081),
-        foot(0.69, j * 0.75, -0.01),
-        foot(0.83, j * 1.08, -0.064),
-        foot(1, j * 1.6, -0.181),
-      ],
-      [0.181, 0.211, 0.142, 0.094, 0.042, 0.012],
-      { ...bark, sides: 8, steps: 9, phase: i * 0.473, sink: true, moss: 1.52, reach: 0.63 },
-    );
-    S.tube(
-      [foot(0.43, j, 0.075), foot(0.65, j + 0.26, -0.024), foot(0.84, j + 0.33, -0.147)],
-      [0.084, 0.057, 0.007],
-      { sides: 6, steps: 4, phase: i * 0.47, sink: true, moss: 1.25 },
-    );
-  }
+  // Keep the original procedural sequence for the crown.
+  for (let i=0; i<32; i++) R();
   understory(S, L, x, z, 9, 7764);
   brackets(S, x + 0.348, Y + 0.47, z + 0.37, 0.118);
   // The low bough cradles the existing iron hanger at x+2.13.
@@ -442,14 +415,14 @@ function snag(S, L, x, z, h, a, R, near) {
     sides: near ? 11 : 6,
   };
   const p = [
-    at(-0.035, 0, a),
+    at(-0.064, 0, a),
     at(0.11, w * 0.38, a),
     at(0.32, w * 0.94, a),
     at(0.53, w * 0.4, a),
     at(0.76, w * 1.4, a + 2),
     at(0.91, w * 2, a + 1),
   ];
-  S.tube(p, [w * 1.58, w * 1.03, w * 0.87, w * 0.68, w * 0.47, w * 0.27], { ...o, steps: near ? 14 : 6 });
+  S.tube(p, [w * 1.14, w * 1.03, w * 0.87, w * 0.68, w * 0.47, w * 0.27], { ...o, steps: near ? 14 : 6 });
   for (let i = 0; i < (near ? 7 : 4); i++) {
     const u = a + i * 2.4,
       base = p[2 + (i % 3)],
@@ -474,17 +447,7 @@ function snag(S, L, x, z, h, a, R, near) {
         sides: 4,
         wood: 0x8a735b,
       });
-      const q = at(0.003, w * (2.28 + R() * 1.48), u);
-      q.y = L.terrainY(q.x, q.z) - 0.151;
-      S.tube([p[1], at(0.02, w * 1.72, u), q], [w * 0.63, w * 0.38, 0.016], {
-        ...o,
-        cut: false,
-        sink: true,
-        broken: 0,
-        sides: 6,
-        steps: 4,
-        reach: 0.33,
-      });
+      R(); // retain the seed sequence of subsequent branches
     }
   }
   if (near) {
@@ -625,22 +588,7 @@ function stump(S, L, x, z, r, h, R) {
     wood: 0x835e46,
     phase: R(),
   };
-  S.tube([at.clone().add(V(0, -0.13, 0)), at.clone().add(V(0, 0.22, 0)), q], [r * 1.34, r * 1.03, r], opts);
-  for (let i = 0; i < 6; i++) {
-    const end = at.clone().add(V(Math.cos(i * 1.04) * r * 1.9, -0.19, Math.sin(i * 1.04) * r * 1.9));
-    S.tube(
-      [
-        at.clone().lerp(q, 0.57),
-        at
-          .clone()
-          .lerp(end, 0.49)
-          .add(V(0, 0.19, 0)),
-        end,
-      ],
-      [r * 0.36, r * 0.34, 0.013],
-      { ...opts, sink: true, cut: false, sides: 6, steps: 5 },
-    );
-  }
+  S.tube([at.clone().add(V(0, -0.34, 0)), at.clone().add(V(0, 0.22, 0)), q], [r * 1.09, r * 1.03, r], opts);
 }
 function fence(S, L) {
   const R = rng(9612);

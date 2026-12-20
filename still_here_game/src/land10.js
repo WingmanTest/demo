@@ -264,7 +264,7 @@ export function drawSedge(gfx, height) {
   const clock = { value: 0 },
     tone = { value: 1 },
     base = mat.onBeforeCompile;
-  mat.customProgramCacheKey = () => 'sedge10';
+  mat.customProgramCacheKey = () => 'sedge125';
   mat.onBeforeCompile = (sh, renderer) => {
     base(sh, renderer);
     sh.uniforms.ripple = clock;
@@ -275,7 +275,7 @@ export function drawSedge(gfx, height) {
         '#include <begin_vertex>',
         `
     #include <begin_vertex>
-    float heightScale=1.-smoothstep(6.5,14.,distance(rootPoint.xz,uPlayer));
+    float heightScale=1.-smoothstep(6.4,11.25,distance(rootPoint.xz,uPlayer));
     transformed=mix(rootPoint,position,heightScale);
     if(gl_VertexID%3==1){
      transformed.x+=heightScale*.035*(sin(position.z*1.6+ripple)+.35*sin(position.x*3.1-ripple*2.));
@@ -302,8 +302,11 @@ export function drawSedge(gfx, height) {
     let n = 0,
       seed = 0;
     const rand = () => ((seed = (Math.imul(1664525, seed) + 1013904223) | 0) >>> 0) / 4294967296;
-    for (let i = cx - 8; i <= cx + 10; i++)
-      for (let j = cz - 15; j <= cz + 6; j++) {
+    // Stable disc about the centre of this 3 m cell. Include the half
+    // diagonal and blade lean so the outer, invisible cells can roll over.
+    for (let i=cx-13;i<=cx+15;i++)
+      for(let j=cz-13;j<=cz+15;j++){
+        if ((i-cx-1)**2+(j-cz-1)**2>14.4**2) continue;
         const zone = zoneAt(i, j),
           type = regions[zone.id] ?? regions.Z1;
         if (type[0] < 0.23) continue;
@@ -320,7 +323,7 @@ export function drawSedge(gfx, height) {
             h = 0.105 + 0.13 * rand() + 0.12 * type[2] + 0.08 * wave;
           const tint = rand(),
             glow = 0.042 + rand() * 0.131;
-          const blades = 5 + Math.floor(5 * rand());
+          const blades = 4 + Math.floor(4 * rand());
           for (let k = 0; k < blades && n < cap; k++) {
             const lean = rand() * 2 - 1,
               sx = px + lean * 0.145,

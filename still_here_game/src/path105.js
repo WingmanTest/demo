@@ -2,7 +2,7 @@ import {reserved,verge} from './lanes11.js?v=1';
 // Measurements are in GLB space. Only the transforms change per streamed instance.
 import * as T from 'three';
 import { zoneAt } from 'sh/openworld_data';
-import { trail, halfWidth } from './land10.js?v=5';
+import { trail, halfWidth } from './land10.js?v=6';
 const profiles = new WeakMap();
 function measure(tpl, name) {
   if (profiles.has(tpl)) return profiles.get(tpl);
