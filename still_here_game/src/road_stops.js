@@ -16,11 +16,11 @@ export const STOPS = {
   mabry: { x: -646.7, z: 1450, name: 'Mabry Tull' },
   rusk: { x: -653.3, z: 1310, name: 'Rusk' },
 };
-export const FEN_RIME = [   // 5 bundles clustered around Mabry's culvert (z 1461..1425), alternating east/west verges, ~3-4 m off the road
-  { x: -646.6, z: 1461 }, { x: -653.6, z: 1453 }, { x: -646.4, z: 1443 }, { x: -653.8, z: 1434 }, { x: -646.7, z: 1425 },
+export const FEN_RIME = [   // 5 bundles all NORTH of Mabry (z < 1450, "up the lane"), z 1444..1422, alternating east/west verges, ~3.3-3.8 m off the road
+  { x: -646.6, z: 1444 }, { x: -653.6, z: 1439 }, { x: -646.4, z: 1433 }, { x: -653.8, z: 1428 }, { x: -646.7, z: 1422 },
 ];
-export const SPOOLS = [     // 4 spools clustered around Rusk's cart and nearby ruts (z 1321..1289), ~2.5-4 m off the road
-  { x: -646.9, z: 1321 }, { x: -652.8, z: 1317 }, { x: -646.8, z: 1299 }, { x: -653.6, z: 1289 },
+export const SPOOLS = [     // 4 spools all NORTH of Rusk (z < 1310, "on your way up" toward Corrick), z 1304..1284, ~2.8-3.6 m off the road
+  { x: -646.9, z: 1304 }, { x: -652.9, z: 1298 }, { x: -646.8, z: 1291 }, { x: -653.6, z: 1284 },
 ];
 const ITEMS = RPG_ITEMS;   // item definitions live in the RPG engine registry (rpg.js)
 const GEAR_SLOTS = ['weapon', 'shoulders', 'chest', 'wrists', 'feet', 'trinket'];
@@ -141,7 +141,10 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg }) {
     const halo = add(g, new THREE.SphereGeometry(0.4, 10, 8), gfx.basic(0xffd08a, { transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0.15, 0);
     return { ...p, i, g, halo, y, kind: 'spool' };
   });
-  const syncPickups = () => { fen.forEach((f) => { f.g.visible = !st.fen[f.i]; }); spool.forEach((f) => { f.g.visible = !st.spool[f.i]; }); };
+  // Quest pickups exist in the world only while their quest is accepted and not yet turned in (active / ready).
+  const fenLive = () => st.mabry === 'active' || st.mabry === 'ready';
+  const spoolLive = () => st.rusk === 'active' || st.rusk === 'ready';
+  const syncPickups = () => { fen.forEach((f) => { f.g.visible = fenLive() && !st.fen[f.i]; }); spool.forEach((f) => { f.g.visible = spoolLive() && !st.spool[f.i]; }); };
   syncPickups();
 
   // ---------- DOM ----------
@@ -229,7 +232,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg }) {
       who.textContent = 'Mabry Tull · Herb-Cutter';
       if (st.mabry === 'new') {
         tx.textContent = LINES.mabryHook;
-        row.append(btn('Accept Quest', () => { st.mabry = fenN >= 5 ? 'ready' : 'active'; save(); ui.toast(fenN ? 'Curtain-Herb accepted · Fen-Rime ' + fenN + '/5' : 'Curtain-Herb accepted'); if (fenN >= 5) openPanel('mabry'); else closePanel(); }), btn('Leave', closePanel, 'sec'));
+        row.append(btn('Accept Quest', () => { st.mabry = fenN >= 5 ? 'ready' : 'active'; save(); syncPickups(); ui.toast(fenN ? 'Curtain-Herb accepted · Fen-Rime ' + fenN + '/5' : 'Curtain-Herb accepted'); if (fenN >= 5) openPanel('mabry'); else closePanel(); }), btn('Leave', closePanel, 'sec'));
       } else if (st.mabry === 'active' && fenN < 5) { tx.textContent = LINES.mabryRemind + ' (' + fenN + '/5)'; row.append(btn('Leave', closePanel, 'sec')); }
       else if (st.mabry !== 'done') { tx.textContent = LINES.mabryTurn; row.append(btn('Turn In', () => { turnInMabry(); }), btn('Leave', closePanel, 'sec')); }
       else { tx.textContent = LINES.mabryDone; row.append(btn('Leave', closePanel, 'sec')); }
@@ -237,7 +240,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg }) {
       who.textContent = 'Rusk · Salvager & Trader';
       if (st.rusk === 'new') {
         tx.textContent = LINES.ruskGreet + ' ' + LINES.ruskHook;
-        row.append(btn('Accept Quest', () => { st.rusk = spN >= 4 ? 'ready' : 'active'; save(); ui.toast(spN ? 'Dropped Spools accepted · Spools ' + spN + '/4' : 'Dropped Spools accepted'); if (spN >= 4) openPanel('rusk'); else closePanel(); }), btn('Browse Cart', () => openPanel('shop')), btn('Leave', closePanel, 'sec'));
+        row.append(btn('Accept Quest', () => { st.rusk = spN >= 4 ? 'ready' : 'active'; save(); syncPickups(); ui.toast(spN ? 'Dropped Spools accepted · Spools ' + spN + '/4' : 'Dropped Spools accepted'); if (spN >= 4) openPanel('rusk'); else closePanel(); }), btn('Browse Cart', () => openPanel('shop')), btn('Leave', closePanel, 'sec'));
       } else if (st.rusk === 'active' && spN < 4) { tx.textContent = LINES.ruskRemind + ' (' + spN + '/4)'; row.append(btn('Browse Cart', () => openPanel('shop')), btn('Leave', closePanel, 'sec')); }
       else if (st.rusk !== 'done') { tx.textContent = LINES.ruskTurn; row.append(btn('Turn In', () => { turnInRusk(); }), btn('Browse Cart', () => openPanel('shop')), btn('Leave', closePanel, 'sec')); }
       else { tx.textContent = LINES.ruskBye + (st.discount ? ' Your cut still stands—ten off the hundred, as promised.' : ''); row.append(btn('Browse Cart', () => openPanel('shop')), btn('Leave', closePanel, 'sec')); }
