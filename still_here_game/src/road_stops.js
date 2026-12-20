@@ -20,11 +20,11 @@ export const STOPS = {
   mabry: { x: -646.7, z: 1450, name: 'Mabry Tull' },
   rusk: { x: -653.3, z: 1310, name: 'Rusk' },
 };
-export const FEN_RIME = [   // 5 bundles, alternating east/west ditches, z 1440..1330
-  { x: -647.0, z: 1438 }, { x: -653.1, z: 1412 }, { x: -646.9, z: 1386 }, { x: -653.2, z: 1358 }, { x: -647.1, z: 1332 },
+export const FEN_RIME = [   // 5 bundles clustered around Mabry's culvert (z 1461..1425), alternating east/west verges, ~3-4 m off the road
+  { x: -646.6, z: 1461 }, { x: -653.6, z: 1453 }, { x: -646.4, z: 1443 }, { x: -653.8, z: 1434 }, { x: -646.7, z: 1425 },
 ];
-export const SPOOLS = [     // 4 spools in the wagon ruts, z 1300..1210
-  { x: -647.6, z: 1298 }, { x: -652.6, z: 1270 }, { x: -647.4, z: 1240 }, { x: -652.5, z: 1212 },
+export const SPOOLS = [     // 4 spools clustered around Rusk's cart and nearby ruts (z 1321..1289), ~2.5-4 m off the road
+  { x: -646.9, z: 1321 }, { x: -652.8, z: 1317 }, { x: -646.8, z: 1299 }, { x: -653.6, z: 1289 },
 ];
 const ITEMS = {
   jerkin: { name: 'Patched Hide Jerkin', price: 24, slot: 'chest', hp: 12, unique: true, tip: 'Boiled moor-hide stitched over wool. Stops a stray\'s teeth; won\'t stop a spear.' },
