@@ -11,7 +11,8 @@ export const NAME_KEY = 'sh_player_name_v1';
 export const PARTY_KEY = 'sh_party_v1';
 export const NAME_MAX = 14;
 export const CHAT_MAX = 80;
-export const CHAT_LOG_MAX = 25;
+export const CHAT_LOG_MAX = 80;   // shared by the Social drawer log and the bottom-left expanded chat
+export const CHAT_PEEK_S = 5.5;   // transient bottom-left chat lines stay visible this long, then fade
 export const PARTY_MAX = 4;
 export const HEARTBEAT_S = 2;
 export const BUBBLE_S = 4.5;
@@ -99,6 +100,35 @@ const CSS = [
   '#mmoInvite button{flex:1;min-height:42px;border-radius:11px;font:600 13px/1 inherit;touch-action:manipulation}',
   '#mmoInvite .yes{border:1px solid #4ade80;background:rgba(20,60,36,.95);color:#bbf7d0}',
   '#mmoInvite .no{border:1px solid rgba(220,110,90,.8);background:rgba(50,18,14,.92);color:#ffd2c8}',
+  // Social button sits directly under Bag / Stats in the top-left HUD stack
+  '#mmoSocialRow{display:flex;gap:6px;align-items:center}',
+  // bottom-left transient chat (pointer-events none: never steals touches) + Chat tab + expanded chat log
+  '#mmoChatPeek{position:fixed;left:calc(var(--sal) + 12px);bottom:calc(var(--sab) + 84px);z-index:7;pointer-events:none;width:min(200px,52vw);display:flex;flex-direction:column;gap:3px;align-items:flex-start}',
+  '#mmoChatPeek .ln{max-width:100%;padding:3px 8px;border-radius:9px;background:rgba(8,9,12,.42);color:var(--bone);font-size:11px;line-height:1.3;text-shadow:0 1px 2px #000;word-break:break-word;opacity:0;transform:translateY(4px);transition:opacity .45s,transform .45s}',
+  '#mmoChatPeek .ln.in{opacity:1;transform:none}',
+  '#mmoChatPeek .ln.out{opacity:0}',
+  '#mmoChatPeek .ln b{font-weight:600;color:#f0c46a;margin-right:4px}',
+  '#mmoChatPeek .ln b.me{color:#9fd39a}#mmoChatPeek .ln b.pt{color:#7fd6ff}',
+  '#mmoChatPeek .ln.sys{font-style:italic;color:rgba(232,223,200,.75);font-size:10px}',
+  '#mmoChatTab{position:fixed;left:calc(var(--sal) + 12px);bottom:calc(var(--sab) + 52px);z-index:8;min-height:26px;padding:4px 11px;border-radius:13px;border:1px solid rgba(120,190,255,.45);background:rgba(8,12,20,.5);color:rgba(214,236,255,.85);font:600 10.5px/1 inherit;letter-spacing:.08em;touch-action:manipulation;display:flex;align-items:center;gap:5px}',
+  '#mmoChatTab .dot{display:none;width:7px;height:7px;border-radius:50%;background:#f0c46a;box-shadow:0 0 5px rgba(240,196,106,.8)}',
+  '#mmoChatTab.unread .dot{display:block}',
+  '#mmoChatTab.open{border-color:#4cc9ff;color:#d6f1ff}',
+  '#mmoChatFull{position:fixed;left:calc(var(--sal) + 12px);bottom:calc(var(--sab) + 84px);z-index:22;display:none;flex-direction:column;width:200px;max-height:min(330px,46vh);border-radius:12px;border:1px solid rgba(120,190,255,.5);background:rgba(8,11,18,.86);box-shadow:0 6px 22px #000;color:var(--ink);font-size:11.5px;overflow:hidden}',
+  '#mmoChatFull.on{display:flex}',
+  '#mmoChatFull .hd{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 4px 10px;border-bottom:1px solid rgba(120,190,255,.25)}',
+  '#mmoChatFull .hd b{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#8fd0ff}',
+  '#mmoChatFull .x{width:30px;height:30px;border-radius:50%;border:1px solid rgba(120,190,255,.5);background:rgba(10,16,26,.9);color:var(--bone);font-size:17px;line-height:1;touch-action:manipulation}',
+  '#mmoChatFull .list{flex:1;min-height:60px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:6px 10px}',
+  '#mmoChatFull .list div{padding:2px 0;line-height:1.35;word-break:break-word}',
+  '#mmoChatFull .t{color:var(--dim);font-size:9.5px;margin-right:5px}',
+  '#mmoChatFull .w{color:#f0c46a;font-weight:600;margin-right:4px}',
+  '#mmoChatFull .w.me{color:#9fd39a}#mmoChatFull .w.pt{color:#7fd6ff}',
+  '#mmoChatFull .sys,#mmoChatFull .empty{color:var(--dim);font-style:italic}',
+  '#mmoChatFull .send{display:flex;gap:6px;padding:6px 8px 8px;border-top:1px solid rgba(120,190,255,.2)}',
+  '#mmoChatFull input{flex:1;min-width:0;min-height:34px;padding:6px 9px;border-radius:9px;border:1px solid rgba(201,154,74,.5);background:rgba(6,7,10,.85);color:var(--bone);font:16px/1.2 inherit;outline:none;-webkit-user-select:text;user-select:text}',
+  '#mmoChatFull .send button{flex:none;min-height:34px;padding:0 12px;border-radius:9px;border:1px solid #4cc9ff;background:rgba(12,40,64,.92);color:#d6f1ff;font:600 12px/1 inherit;touch-action:manipulation}',
+  'body:has(#nmMap.on) #mmoChatPeek,body:has(#nmMap.on) #mmoChatTab,body:has(#socialSheet.on) #mmoChatPeek,body:has(#socialSheet.on) #mmoChatTab,body:has(#rsDrawer.on) #mmoChatPeek,body:has(#rsDrawer.on) #mmoChatTab{visibility:hidden}',
 ].join('\n');
 
 export function createSocial({ mp, player, camera, level, rpg, skills, navMap, ui }) {
@@ -153,7 +183,8 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   const coinRow = hud ? hud.querySelector('#rsrow, .rsrow') : null;
   const btn = document.createElement('button'); btn.id = 'mmoBtn'; btn.type = 'button'; btn.setAttribute('aria-label', 'Social and party');
   btn.innerHTML = 'Social<span class="bdg"></span>';
-  if (coinRow) coinRow.appendChild(btn); else if (hud) hud.appendChild(btn); else document.body.appendChild(btn);
+  if (coinRow && hud) { const srow = document.createElement('div'); srow.id = 'mmoSocialRow'; srow.appendChild(btn); coinRow.insertAdjacentElement('afterend', srow); }
+  else if (hud) hud.appendChild(btn); else document.body.appendChild(btn);
   for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend']) btn.addEventListener(ev, (e) => e.stopPropagation());
 
   const sheet = mk('div', 'socialSheet'); sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Social and party');
@@ -200,6 +231,52 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   inviteEl.querySelector('.yes').addEventListener('click', () => acceptInvite());
   inviteEl.querySelector('.no').addEventListener('click', () => declineInvite());
 
+  // ---------- bottom-left chat: transient peek + Chat tab + expanded full log ----------
+  const peek = mk('div', 'mmoChatPeek');
+  const chatTab = mk('button', 'mmoChatTab'); chatTab.type = 'button'; chatTab.setAttribute('aria-label', 'Open chat');
+  chatTab.innerHTML = 'Chat<span class="dot"></span>';
+  for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend']) chatTab.addEventListener(ev, (e) => e.stopPropagation());
+  const full = mk('div', 'mmoChatFull'); full.setAttribute('role', 'dialog'); full.setAttribute('aria-label', 'Chat history');
+  full.innerHTML = '<div class="hd"><b>Chat</b><button class="x" type="button" aria-label="Close chat">\u00d7</button></div><div class="list" id="mmoChatList"></div>' +
+    '<div class="send"><input type="text" maxlength="' + CHAT_MAX + '" placeholder="Say something\u2026" autocomplete="off" aria-label="Chat message"><button type="button">Send</button></div>';
+  for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchmove', 'touchend']) full.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+  const fullList = full.querySelector('.list'), fullIn = full.querySelector('input');
+  let fullOpen = false, unread = 0;
+  function lineNode(e, withTime) {
+    const d = document.createElement('div');
+    if (withTime) { const t = document.createElement('span'); t.className = 't'; t.textContent = hhmm(e.t); d.appendChild(t); }
+    if (e.sys) { d.classList.add('sys'); const sp = document.createElement('span'); sp.className = 'sys'; sp.textContent = e.text; d.appendChild(sp); }
+    else {
+      const w = document.createElement('b'); w.className = 'w' + (e.me ? ' me' : isPartyNr(e.from) ? ' pt' : ''); w.textContent = e.name + ':';
+      d.append(w, document.createTextNode(e.text));
+    }
+    return d;
+  }
+  function renderFull() {
+    if (!fullOpen) return;
+    fullList.innerHTML = '';
+    if (!chatLog.length) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'No messages yet.'; fullList.appendChild(d); }
+    for (const e of chatLog) fullList.appendChild(lineNode(e, true));
+    fullList.scrollTop = fullList.scrollHeight;
+  }
+  function openFull() { fullOpen = true; unread = 0; chatTab.classList.remove('unread'); chatTab.classList.add('open'); full.classList.add('on'); peek.style.visibility = 'hidden'; renderFull(); }
+  function closeFull() { fullOpen = false; chatTab.classList.remove('open'); full.classList.remove('on'); peek.style.visibility = ''; try { fullIn.blur(); } catch (e) {} }
+  chatTab.addEventListener('click', (e) => { e.stopPropagation(); if (fullOpen) closeFull(); else openFull(); });
+  full.querySelector('.x').addEventListener('click', closeFull);
+  function fullSend() { const t = clean(fullIn.value, CHAT_MAX); if (!t) return false; fullIn.value = ''; return sendChat(t, ''); }
+  full.querySelector('.send button').addEventListener('click', fullSend);
+  fullIn.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') fullSend(); });
+  fullIn.addEventListener('keyup', (e) => e.stopPropagation());
+  function peekLine(e) {
+    if (fullOpen) return;
+    const d = lineNode(e, false); d.className = (d.className ? d.className + ' ' : '') + 'ln';
+    peek.appendChild(d);
+    while (peek.children.length > 4) peek.firstChild.remove();
+    requestAnimationFrame(() => d.classList.add('in'));
+    setTimeout(() => d.classList.add('out'), CHAT_PEEK_S * 1000);
+    setTimeout(() => d.remove(), (CHAT_PEEK_S + 0.6) * 1000);
+  }
+
   const plates = new Map();   // nr -> { el, hpEl }
   function plateFor(nr) {
     let p = plates.get(nr);
@@ -217,6 +294,8 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   function pushLog(entry) {
     chatLog.push(entry); while (chatLog.length > CHAT_LOG_MAX) chatLog.shift();
     renderLog();
+    peekLine(entry); renderFull();
+    if (!entry.me && !fullOpen) { unread++; chatTab.classList.add('unread'); }
   }
   function renderLog() {
     logEl.innerHTML = '';
@@ -496,11 +575,12 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       remotes: [...remotes().entries()].map(([nr, r]) => { const m = meta.get(nr) || {}; const p = plates.get(nr); return { nr, name: nameOf(nr), level: m.level || null, partyId: m.partyId || '', party: isPartyNr(nr), x: +r.x.toFixed(1), z: +r.z.toFixed(1), dist: Math.round(Math.hypot(r.x - player.x, r.z - player.z)), plate: p && p.el.style.display !== 'none' ? p.tx.textContent : null, plateParty: !!(p && p.el.classList.contains('party')), defaultLabelHidden: !r.lbl || r.lbl.style.display === 'none' }; }),
       party: partyMembers().map(({ nr, r, m }) => ({ nr, name: nameOf(nr), level: m.level, hp: m.hp, maxHp: m.maxHp, dist: Math.round(Math.hypot(r.x - player.x, r.z - player.z)) })),
       inviteIn: inviteIn ? { nr: inviteIn.nr, name: inviteIn.name } : null,
+      chatOpen: fullOpen, unread, peekLines: [...peek.children].map((d) => ({ text: d.textContent, fading: d.classList.contains('out') })),
       chat: chatLog.map((e) => ({ ...e })),
       bubbles: [...bubbles.entries()].filter(([, b]) => b.until > performance.now() / 1000 && b.el.style.display !== 'none').map(([k, b]) => ({ who: k, text: b.text })),
       mapPlayers: mapPlayers(),
     }),
     rename: (n) => { nmIn.value = n; return doRename(); }, sendChat, invite, acceptInvite, declineInvite, leaveParty, trackMember,
-    openSheet, closeSheet, NAME_KEY, PARTY_KEY,
+    openSheet, closeSheet, openChat: openFull, closeChat: closeFull, NAME_KEY, PARTY_KEY,
   };
 }
