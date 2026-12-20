@@ -457,10 +457,12 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   act.addEventListener('pointerdown', stop);
   act.addEventListener('pointerup', (e) => { stop(e); interact(); });
   act.addEventListener('click', (e) => e.stopPropagation());
+  // No desktop Bag/Character hotkeys (I / B): Still Here is an iPhone game, and those keys fired while typing in chat.
+  const isTyping = (e) => { const t = e.target; return !!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)); };
   addEventListener('keydown', (e) => {
+    if (isTyping(e)) return;
     const k = e.key.toLowerCase();
-    if (drawerOpen) { if (k === 'escape' || k === 'i' || k === 'b') closeDrawer(); return; }
-    if (k === 'i' || k === 'b') { toggleDrawer(); return; }
+    if (drawerOpen) { if (k === 'escape') closeDrawer(); return; }
     if (isOpen()) { if (k === 'escape') closePanel(); return; }
     if (!target) return;
     if (k === 'e' || k === ' ') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) interact(); }

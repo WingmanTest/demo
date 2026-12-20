@@ -94,7 +94,9 @@ export class Input {
   }
 
   bindKeys() {
+    const isTyping = (e) => { const t = e.target; return !!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)); };
     addEventListener('keydown', (e) => {
+      if (isTyping(e)) return;   // typing in chat / rename fields never triggers attack, skills or dodge
       const k = e.key.toLowerCase(); if (this.keys[k]) return; this.keys[k] = 1;
       if (k === 'j' || k === ' ') this.events.push({ type: 'attack' });
       if (k === '1' || k === '2' || k === '3') this.events.push({ type: 'skill', id: 'c' + k });

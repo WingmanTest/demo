@@ -195,6 +195,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     '<h5>Nearby players</h5><div class="plist"></div><div class="row prow"></div>' +
     '<h5>Room chat</h5><div class="log"></div><div class="row"><input type="text" class="chIn" maxlength="' + CHAT_MAX + '" placeholder="Say something\u2026" autocomplete="off" aria-label="Chat message"><button type="button" class="act blue chSend">Send</button></div>';
   for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchmove', 'touchend']) sheet.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+  sheet.addEventListener('click', (e) => e.stopPropagation());
   const nmIn = sheet.querySelector('.nmIn'), plistEl = sheet.querySelector('.plist'), prowEl = sheet.querySelector('.prow');
   const logEl = sheet.querySelector('.log'), chIn = sheet.querySelector('.chIn'), netEl = sheet.querySelector('.net'), quickEl = sheet.querySelector('.quick');
   nmIn.value = myName;
@@ -213,15 +214,19 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     return true;
   }
   sheet.querySelector('.nmSave').addEventListener('click', doRename);
-  nmIn.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { doRename(); nmIn.blur(); } });
+  const guardTyping = (inp, onEnter) => {
+    inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); onEnter(); } else if (e.key === 'Escape') inp.blur(); });
+    inp.addEventListener('keyup', (e) => e.stopPropagation());
+    inp.addEventListener('keypress', (e) => e.stopPropagation());
+  };
+  guardTyping(nmIn, () => { doRename(); nmIn.blur(); });
 
   function doSendCustom() {
     const t = clean(chIn.value, CHAT_MAX); if (!t) return false;
     chIn.value = ''; sendChat(t, ''); return true;
   }
   sheet.querySelector('.chSend').addEventListener('click', doSendCustom);
-  chIn.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { doSendCustom(); } });
-  for (const inp of [nmIn, chIn]) inp.addEventListener('keyup', (e) => e.stopPropagation());
+  guardTyping(chIn, () => { doSendCustom(); });
 
   const partyEl = mk('div', 'mmoParty');
   for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend']) partyEl.addEventListener(ev, (e) => e.stopPropagation());
@@ -240,6 +245,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   full.innerHTML = '<div class="hd"><b>Chat</b><button class="x" type="button" aria-label="Close chat">\u00d7</button></div><div class="list" id="mmoChatList"></div>' +
     '<div class="send"><input type="text" maxlength="' + CHAT_MAX + '" placeholder="Say something\u2026" autocomplete="off" aria-label="Chat message"><button type="button">Send</button></div>';
   for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchmove', 'touchend']) full.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+  full.addEventListener('click', (e) => e.stopPropagation());
   const fullList = full.querySelector('.list'), fullIn = full.querySelector('input');
   let fullOpen = false, unread = 0;
   function lineNode(e, withTime) {
@@ -265,8 +271,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   full.querySelector('.x').addEventListener('click', closeFull);
   function fullSend() { const t = clean(fullIn.value, CHAT_MAX); if (!t) return false; fullIn.value = ''; return sendChat(t, ''); }
   full.querySelector('.send button').addEventListener('click', fullSend);
-  fullIn.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') fullSend(); });
-  fullIn.addEventListener('keyup', (e) => e.stopPropagation());
+  guardTyping(fullIn, () => { fullSend(); });
   function peekLine(e) {
     if (fullOpen) return;
     const d = lineNode(e, false); d.className = (d.className ? d.className + ' ' : '') + 'ln';
