@@ -48,6 +48,9 @@ export class Multiplayer {
 
   get active() { return this.net.online; }
 
+  // open-world social layer hook (mmo_social.js): chat, identity, party messages over the same EV.MSG channel
+  sendSocial(msg, to) { this.net.send(EV.MSG, msg, to); }
+
   start() { this.net.start(); }
 
   // ---------------------------------------------------------------- lifecycle
@@ -139,7 +142,7 @@ export class Multiplayer {
           break;
         case 'hurt': this.player.takeHit(+data.d || 0, +data.x, +data.z, +data.n); break;
         case 'fh': if (f && data.b !== this.net.myNr) dmgNumber(f.x, f.height + 0.1, f.z, String(data.d), 'foe'); break;
-        default: break;
+        default: if (typeof data.k === 'string' && data.k.indexOf('soc_') === 0 && this.socialOut) this.socialOut(data, nr); break;   // open-world social layer (mmo_social.js)
       }
     }
   }

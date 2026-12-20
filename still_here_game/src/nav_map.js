@@ -100,6 +100,7 @@ export function createNavMap({ player, camera, ui }) {
     '#nmMap .chips button b{display:block;color:var(--bone);font-weight:600}',
     '#nmMap .chips button span{font-size:9.5px;color:var(--dim)}',
     '#nmMap .chips button.town{border-color:rgba(240,196,106,.75)}',
+    '#nmMap .chips button.party{border-color:#4cc9ff;background:rgba(16,50,80,.85)}#nmMap .chips button.party b{color:#bfeeff}',
     '#nmMap .chips button.act{background:rgba(201,154,74,.25);border-color:var(--amber)}',
   ].join('\n');
   document.head.appendChild(css);
@@ -134,7 +135,10 @@ export function createNavMap({ player, camera, ui }) {
   let mapOpen = false, zoom = 0;
   let viewX = player.x, viewZ = player.z, panned = false;
   let lastAngle = 0, mode = 'map', lastTargetName = '';
-  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && isFinite(s.x) && isFinite(s.z)) track = { name: String(s.name || 'Destination'), x: +s.x, z: +s.z }; } catch (e) {}
+  // MMO social hook (mmo_social.js): () => [{ nr, name, level, x, z, party }]. Null = no multiplayer layer.
+  let playerSource = null;
+  const mapPlayers = () => { try { return playerSource ? (playerSource() || []) : []; } catch (e) { return []; } };
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && isFinite(s.x) && isFinite(s.z)) { track = { name: String(s.name || 'Destination'), x: +s.x, z: +s.z }; if (s.partyNr != null) track.partyNr = s.partyNr; } } catch (e) {}
   const saveTrack = () => { try { if (track) localStorage.setItem(SAVE_KEY, JSON.stringify(track)); else localStorage.removeItem(SAVE_KEY); } catch (e) {} };
 
   const camYaw = () => (camera && isFinite(camera.yaw)) ? camera.yaw : 0;
@@ -206,6 +210,7 @@ export function createNavMap({ player, camera, ui }) {
   function setTrack(dest) {
     if (!dest || !isFinite(dest.x) || !isFinite(dest.z)) return false;
     track = { name: String(dest.name || 'Destination'), x: +dest.x, z: +dest.z };
+    if (dest.partyNr != null) track.partyNr = dest.partyNr;
     saveTrack();
     if (dist2(player.x, player.z, track.x, track.z) <= ARRIVE_RADIUS) { arrive(); return true; }
     refreshButton();
@@ -292,6 +297,22 @@ export function createNavMap({ player, camera, ui }) {
     }
     // selected pin
     if (selected && !(track && track.x === selected.x && track.z === selected.z)) { const [sx, sy] = toScreen(selected.x, selected.z, w, h, mpp); drawPin(g, sx, sy, '#ffd98a'); }
+    // other players in the room: party members = bright cyan dots with names at every zoom; others = pale dots inside the view
+    const others = mapPlayers();
+    g.textAlign = 'center';
+    for (const q of others.filter((q) => !q.party)) {
+      const [sx, sy] = toScreen(q.x, q.z, w, h, mpp); if (sx < -10 || sy < -10 || sx > w + 10 || sy > h + 10) continue;
+      g.fillStyle = 'rgba(226,232,240,.6)'; g.beginPath(); g.arc(sx, sy, 3.5, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; g.stroke();
+    }
+    for (const q of others.filter((q) => q.party)) {
+      const [sx, sy] = toScreen(q.x, q.z, w, h, mpp);
+      g.fillStyle = 'rgba(76,201,255,.22)'; g.beginPath(); g.arc(sx, sy, 11, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#3cc8ff'; g.beginPath(); g.arc(sx, sy, 5.5, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#e6f9ff'; g.lineWidth = 1.6; g.stroke();
+      g.font = '700 11px -apple-system, sans-serif'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)';
+      g.strokeText(q.name, sx, sy + 18); g.fillStyle = '#bfeeff'; g.fillText(q.name, sx, sy + 18);
+    }
     // player marker (centre unless panned), pointing where the player faces
     const [px, py] = toScreen(player.x, player.z, w, h, mpp);
     g.save(); g.translate(px, py);
@@ -321,17 +342,19 @@ export function createNavMap({ player, camera, ui }) {
       const d = dist2(player.x, player.z, selected.x, selected.z);
       selEl.innerHTML = '<span><b></b> <small></small></span><span class="d"></span>';
       selEl.querySelector('b').textContent = selected.name;
-      selEl.querySelector('small').textContent = selected.type === 'town' ? '· town' : selected.type === 'waypoint' ? '· waypoint' : '';
+      selEl.querySelector('small').textContent = selected.type === 'town' ? '· town' : selected.type === 'waypoint' ? '· waypoint' : selected.type === 'party' ? '· party member' : '';
       selEl.querySelector('.d').textContent = Math.round(d) + ' m';
     } else {
       selEl.innerHTML = '<small></small>';
       selEl.querySelector('small').textContent = track ? 'Tracking ' + track.name + ' · ' + Math.round(dist2(player.x, player.z, track.x, track.z)) + ' m' : 'Tap a town, a place, or anywhere to pick a destination';
     }
-    const isSelTracked = !!(track && selected && track.x === selected.x && track.z === selected.z);
+    if (selected && selected.partyNr != null) { const m = mapPlayers().find((q) => q.nr === selected.partyNr); if (m) { selected.x = m.x; selected.z = m.z; selected.name = m.name; } }
+    const isSelTracked = !!(track && selected && ((selected.partyNr != null && track.partyNr === selected.partyNr) || (selected.partyNr == null && track.partyNr == null && track.x === selected.x && track.z === selected.z)));
     btnTrack.disabled = !selected || isSelTracked;
     btnTrack.textContent = isSelTracked ? 'Tracking' : 'Track';
     btnClear.disabled = !track;
     // quick list: towns first (by distance), then nearest areas
+    const partyItems = mapPlayers().filter((q) => q.party).map((q) => ({ name: q.name, x: q.x, z: q.z, type: 'party', partyNr: q.nr, level: q.level }));
     const items = [
       ...TOWNS.map((t) => ({ ...t })),
       ...AREAS.map((a) => ({ ...a })),
@@ -339,13 +362,13 @@ export function createNavMap({ player, camera, ui }) {
     const towns = items.filter((i) => i.type === 'town').sort((a, b) => a.dist - b.dist);
     const rest = items.filter((i) => i.type !== 'town').sort((a, b) => a.dist - b.dist).slice(0, 8);
     chipsEl.innerHTML = '';
-    for (const it of [...towns, ...rest]) {
-      const b = document.createElement('button'); b.type = 'button'; if (it.type === 'town') b.className = 'town';
-      if (selected && selected.x === it.x && selected.z === it.z) b.classList.add('act');
+    for (const it of [...partyItems.map((q) => ({ ...q, dist: dist2(player.x, player.z, q.x, q.z) })), ...towns, ...rest]) {
+      const b = document.createElement('button'); b.type = 'button'; if (it.type === 'town') b.className = 'town'; if (it.type === 'party') b.className = 'party';
+      if (selected && ((it.partyNr != null && selected.partyNr === it.partyNr) || (it.partyNr == null && selected.partyNr == null && selected.x === it.x && selected.z === it.z))) b.classList.add('act');
       const bb = document.createElement('b'); bb.textContent = it.name; const ss = document.createElement('span');
-      ss.textContent = (it.type === 'town' ? it.kind + ' · ' : it.type === 'stop' ? 'road stop · ' : '') + (it.dist >= 1000 ? (it.dist / 1000).toFixed(1) + ' km' : Math.round(it.dist) + ' m');
+      ss.textContent = (it.type === 'party' ? '★ party' + (it.level ? ' · Lv ' + it.level : '') + ' · ' : it.type === 'town' ? it.kind + ' · ' : it.type === 'stop' ? 'road stop · ' : '') + (it.dist >= 1000 ? (it.dist / 1000).toFixed(1) + ' km' : Math.round(it.dist) + ' m');
       b.append(bb, ss);
-      b.addEventListener('click', () => { selected = { name: it.name, x: it.x, z: it.z, type: it.type }; renderFooter(); drawMap(); });
+      b.addEventListener('click', () => { selected = { name: it.name, x: it.x, z: it.z, type: it.type }; if (it.partyNr != null) selected.partyNr = it.partyNr; renderFooter(); drawMap(); });
       chipsEl.appendChild(b);
     }
   }
@@ -372,12 +395,17 @@ export function createNavMap({ player, camera, ui }) {
     const r = mapCv.getBoundingClientRect(), { w, h } = mapSize(), mpp = metresPerPx();
     const sx = cx - r.left, sy = cy - r.top;
     let best = null, bestD = 24;
+    for (const q of mapPlayers().filter((q) => q.party)) {
+      const [mx, my] = toScreen(q.x, q.z, w, h, mpp);
+      const d = Math.hypot(mx - sx, my - sy) - 6;
+      if (d < bestD) { bestD = d; best = { name: q.name, x: q.x, z: q.z, type: 'party', partyNr: q.nr }; }
+    }
     for (const it of [...TOWNS, ...AREAS]) {
       const [mx, my] = toScreen(it.x, it.z, w, h, mpp);
       const d = Math.hypot(mx - sx, my - sy) - (it.type === 'town' ? 4 : 0);
       if (d < bestD) { bestD = d; best = it; }
     }
-    if (best) selected = { name: best.name, x: best.x, z: best.z, type: best.type };
+    if (best) { selected = { name: best.name, x: best.x, z: best.z, type: best.type }; if (best.partyNr != null) selected.partyNr = best.partyNr; }
     else { const [wx, wz] = toWorld(sx, sy, w, h, mpp); selected = { name: 'Waypoint', x: Math.round(wx), z: Math.round(wz), type: 'waypoint' }; }
     renderFooter(); drawMap();
   }
@@ -401,6 +429,8 @@ export function createNavMap({ player, camera, ui }) {
   function closeMap() { mapOpen = false; modal.classList.remove('on'); }
 
   function update() {
+    // tracking a party member follows them live as they move
+    if (track && track.partyNr != null) { const m = mapPlayers().find((q) => q.nr === track.partyNr); if (m) { track.x = m.x; track.z = m.z; if (m.name) track.name = m.name; } }
     if (track && dist2(player.x, player.z, track.x, track.z) <= ARRIVE_RADIUS) arrive();
     refreshButton();
     if (mapOpen) drawMap();
@@ -412,6 +442,8 @@ export function createNavMap({ player, camera, ui }) {
     return {
       mode, tracking: track ? { ...track } : null, mapOpen, zoom, zoomLabel: ZOOM_LABELS[zoom], panned,
       selected: selected ? { ...selected } : null,
+      players: mapPlayers().map((q) => ({ nr: q.nr, name: q.name, party: !!q.party, x: Math.round(q.x), z: Math.round(q.z) })),
+      partyDots: mapPlayers().filter((q) => q.party).map((q) => { const { w, h } = mapSize(); const [sx, sy] = toScreen(q.x, q.z, w, h, metresPerPx()); return { nr: q.nr, name: q.name, sx: Math.round(sx), sy: Math.round(sy), inView: sx >= 0 && sy >= 0 && sx <= w && sy <= h }; }),
       target: t ? { name: t.name, x: t.x, z: t.z, kind: t.kind, dist: Math.round(dist2(player.x, player.z, t.x, t.z)) } : null,
       arrowAngleDeg: Math.round(lastAngle * 180 / Math.PI * 10) / 10,
       cameraYawDeg: Math.round(camYaw() * 180 / Math.PI * 10) / 10,
@@ -423,7 +455,7 @@ export function createNavMap({ player, camera, ui }) {
 
   update();
   return {
-    update, getState, setTrack, clearTrack: () => clearTrack(true), openMap, closeMap, setZoom,
+    update, getState, setTrack, setPlayerSource: (fn) => { playerSource = typeof fn === 'function' ? fn : null; }, clearTrack: () => clearTrack(true), openMap, closeMap, setZoom,
     getNearestTown: (x = player.x, z = player.z, radius = NEAR_TOWN_RADIUS) => { const n = pickNearbyTown(x, z, radius); return n.town ? { ...n.town, dist: Math.round(n.town.dist), candidates: n.candidates.map((c) => c.name) } : null; },
     towns: TOWNS, areas: AREAS, NEAR_TOWN_RADIUS, ARRIVE_RADIUS,
   };

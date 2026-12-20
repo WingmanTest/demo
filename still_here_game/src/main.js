@@ -28,6 +28,7 @@ import { createRoadStops } from 'sh/road_stops';
 import { createRpg } from 'sh/rpg';
 import { createSkills } from 'sh/skills';
 import { createNavMap } from 'sh/nav_map';
+import { createSocial } from 'sh/mmo_social';
 
 function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui) {
   const btn = document.getElementById('owbtn');
@@ -152,10 +153,13 @@ async function boot() {
   // Top-left town compass arrow + zoomable travel map: open world only, self-contained in nav_map.js (prologue untouched).
   let navMap = null;
   if (isOpenWorld) { try { navMap = createNavMap({ player, camera, ui }); } catch (e) { console.warn('[nav map] skipped:', e); } }
+  // MMO social layer (player nameplates, quick-chat/emotes, party, party dots on the map): open world only, in mmo_social.js.
+  let social = null;
+  if (isOpenWorld) { try { social = createSocial({ mp, player, camera, level, rpg, skills, navMap, ui }); } catch (e) { console.warn('[social] skipped:', e); } }
   if (!mp) { const cs = document.getElementById('netstat'); if (cs) cs.style.display = 'none'; }
   const music = initMusic(DBG.qs); // v15: ambient walking track, starts on first tap
   const voice = initVoice(music, DBG.qs); quest.voice = voice; // v16: Homesteader intro voice (shares the music context)
-  window.__game = { rpg, skills, roadStops, navMap, isOpenWorld, ow, dayNight, music, voice, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
+  window.__game = { social, rpg, skills, roadStops, navMap, isOpenWorld, ow, dayNight, music, voice, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
 
   // enemy bars
   const bars = new Map(); for (const f of foes.list) bars.set(f, ui.makeFoeBar(f.kind === 'boss'));
@@ -272,6 +276,7 @@ async function boot() {
     if (roadStops) roadStops.update(dt, time);
     if (skills) skills.tick(dt);
     if (navMap) navMap.update();
+    if (social) social.update();
     for (const f of foes.list) {
       const b = bars.get(f);
       if (f.targetable || f.state === 'rising') { camera.worldToScreen(f.x, level.terrainY(f.x, f.z) + f.height + 0.45, f.z, sc); b.fill.style.width = (100 * f.hp / f.maxHp) + '%'; ui.place(b.el, sc.x, sc.y, sc.vis && f.state !== 'rising'); }
