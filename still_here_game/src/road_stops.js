@@ -166,7 +166,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     '#rsHud .rsxpt{font-size:9px;color:var(--dim);white-space:nowrap}',
     '#rsHud .rsrow{display:flex;gap:6px;align-items:center}',
     '#rsBag{pointer-events:auto;min-height:32px;padding:7px 11px;border-radius:10px;border:1px solid rgba(201,154,74,.7);background:rgba(20,16,11,.85);color:var(--bone);font:600 11px/1 inherit;letter-spacing:.05em;touch-action:manipulation}',
-    '#rsDrawer{position:fixed;left:0;right:0;bottom:0;z-index:24;display:none;max-height:78vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 14px calc(var(--sab) + 16px);border-radius:16px 16px 0 0;background:linear-gradient(rgba(18,19,24,.98),rgba(9,10,13,.99));border-top:1px solid rgba(201,154,74,.6);box-shadow:0 -8px 30px #000;color:var(--ink);font-size:12px}',
+    '#rsDrawer{position:fixed;left:0;right:0;bottom:0;z-index:24;display:none;max-height:78vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:10px 14px calc(var(--sab) + 16px);border-radius:16px 16px 0 0;background:linear-gradient(rgba(18,19,24,.98),rgba(9,10,13,.99));border-top:1px solid rgba(201,154,74,.6);box-shadow:0 -8px 30px #000;color:var(--ink);font-size:12px}',
     '#rsDrawer .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}',
     '#rsDrawer .hd b{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber)}',
     '#rsDrawer h5{margin:10px 0 4px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);font-weight:600}',
@@ -187,7 +187,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     '#rsDrawer .tabs{display:flex;gap:6px;margin:2px 0 6px}',
     '#rsDrawer .tabs button{flex:1;min-height:34px}',
     '#rsDrawer .tabs button.on{background:rgba(201,154,74,.38);border-color:rgba(240,196,106,.95);color:#f6e7c4}',
-    '#rsDrawer .chips{display:flex;gap:5px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:2px 0 4px}',
+    '#rsDrawer .chips{display:flex;flex-wrap:wrap;gap:5px;overflow:visible;padding:2px 0 4px;touch-action:pan-y}',
     '#rsDrawer .chips button{flex:none;min-height:30px;padding:6px 10px;font-size:11px;background:rgba(255,255,255,.04);border-color:rgba(232,223,200,.28);color:var(--dim)}',
     '#rsDrawer .chips button.on{background:rgba(201,154,74,.3);border-color:rgba(240,196,106,.9);color:#f6e7c4}',
     '#rsDrawer .skcard{padding:8px 9px;margin-top:6px;border-radius:9px;background:rgba(255,255,255,.035);border:1px solid rgba(232,223,200,.12)}',
@@ -201,7 +201,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     '#rsDrawer .skcard .ef{margin-top:3px;font-size:10.5px;line-height:1.35}',
     '#rsDrawer .skcard .ef.deb{color:#e39a8a}#rsDrawer .skcard .ef.buf{color:#9fd39a}',
     '#rsDrawer .note{font-size:10.5px;color:var(--dim);line-height:1.35;margin-top:4px}',
-    '#rsDlg{position:fixed;left:12px;right:12px;bottom:calc(var(--sab) + 14px);z-index:22;display:none;padding:12px 14px 12px;border-radius:12px;background:linear-gradient(rgba(16,17,21,.96),rgba(9,10,13,.98));border:1px solid rgba(201,154,74,.55);box-shadow:0 6px 26px #000;color:var(--ink);max-height:70vh;overflow-y:auto}',
+    '#rsDlg{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:fixed;left:12px;right:12px;bottom:calc(var(--sab) + 14px);z-index:22;display:none;padding:12px 14px 12px;border-radius:12px;background:linear-gradient(rgba(16,17,21,.96),rgba(9,10,13,.98));border:1px solid rgba(201,154,74,.55);box-shadow:0 6px 26px #000;color:var(--ink);max-height:70vh;overflow-y:auto}',
     '#rsDlg .who{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber);margin-bottom:6px}',
     '#rsDlg .tx{font-size:14.5px;line-height:1.45;color:var(--bone)}',
     '#rsDlg .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:10px}',
@@ -424,7 +424,8 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   bagBtn.addEventListener('pointerdown', stop);
   bagBtn.addEventListener('pointerup', (e) => { stop(e); toggleDrawer(); });
   bagBtn.addEventListener('click', (e) => e.stopPropagation());
-  for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend']) drawer.addEventListener(ev, (e) => e.stopPropagation());
+  // Keep overlay touches away from the game's zone/joystick handlers, but never cancel them (cancelling freezes iOS scrolling).
+  for (const el of [drawer, dlg]) for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend']) el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
   rpg.onChange(() => refreshHud());
 
   // ---------- interaction ----------

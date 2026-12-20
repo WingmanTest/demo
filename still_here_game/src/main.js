@@ -27,6 +27,7 @@ import { ZONES } from 'sh/openworld_data';
 import { createRoadStops } from 'sh/road_stops';
 import { createRpg } from 'sh/rpg';
 import { createSkills } from 'sh/skills';
+import { createNavMap } from 'sh/nav_map';
 
 function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui) {
   const btn = document.getElementById('owbtn');
@@ -148,10 +149,13 @@ async function boot() {
   let skills = null;
   if (isOpenWorld && rpg) { try { skills = createSkills({ rpg, player }); } catch (e) { console.warn('[skills] skipped:', e); } }
   if (isOpenWorld && rpg) { try { roadStops = createRoadStops({ gfx, level, player, ui, camera, rpg, skills }); } catch (e) { console.warn('[road stops] skipped:', e); } }
+  // Top-left town compass arrow + zoomable travel map: open world only, self-contained in nav_map.js (prologue untouched).
+  let navMap = null;
+  if (isOpenWorld) { try { navMap = createNavMap({ player, camera, ui }); } catch (e) { console.warn('[nav map] skipped:', e); } }
   if (!mp) { const cs = document.getElementById('netstat'); if (cs) cs.style.display = 'none'; }
   const music = initMusic(DBG.qs); // v15: ambient walking track, starts on first tap
   const voice = initVoice(music, DBG.qs); quest.voice = voice; // v16: Homesteader intro voice (shares the music context)
-  window.__game = { rpg, skills, roadStops, isOpenWorld, ow, dayNight, music, voice, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
+  window.__game = { rpg, skills, roadStops, navMap, isOpenWorld, ow, dayNight, music, voice, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
 
   // enemy bars
   const bars = new Map(); for (const f of foes.list) bars.set(f, ui.makeFoeBar(f.kind === 'boss'));
@@ -267,6 +271,7 @@ async function boot() {
     if (isOpenWorld) { dayNight.update(dt); const zNow = ow.update(dt, player.x, player.z); owHud.update(time, zNow, py); }
     if (roadStops) roadStops.update(dt, time);
     if (skills) skills.tick(dt);
+    if (navMap) navMap.update();
     for (const f of foes.list) {
       const b = bars.get(f);
       if (f.targetable || f.state === 'rising') { camera.worldToScreen(f.x, level.terrainY(f.x, f.z) + f.height + 0.45, f.z, sc); b.fill.style.width = (100 * f.hp / f.maxHp) + '%'; ui.place(b.el, sc.x, sc.y, sc.vis && f.state !== 'rising'); }

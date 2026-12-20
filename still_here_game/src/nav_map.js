@@ -1,0 +1,430 @@
+// Still Here: top-left town compass arrow + zoomable travel map (open world only).
+// Self-contained in nav_map.js so Astra's Phase 20 HUD can reskin it later without touching ui.js or the prologue.
+//
+// Top-left button (replaces the placeholder portrait circle in the open world only):
+//   - not tracking: 3D arrow points to the nearby town (within NEAR_TOWN_RADIUS); 2+ nearby towns -> largest first (tie: nearest);
+//     no nearby town -> small map icon instead.
+//   - tracking: always the 3D arrow, bright green, pointing at the tracked destination, with a distance badge.
+//   - tracking ends automatically within ARRIVE_RADIUS (40 m) of the destination.
+// Tap the button -> map centred on the player, default 200 m x 200 m view, zoom steps, pan + recenter, tap to select, Track / Clear Track.
+import { ZONES, WORLD_BOUNDS, SEALED_PASSES, zoneAt } from 'sh/openworld_data';
+
+export const NEAR_TOWN_RADIUS = 500;   // m: a town within this distance counts as "near"
+export const ARRIVE_RADIUS = 40;      // m: tracking switches off within this distance of the destination
+export const ZOOM_SPANS = [200, 600, 1500, 0];   // metres across the map's shorter side; 0 = full world
+export const ZOOM_LABELS = ['200 m view', '600 m view', '1500 m view', 'Full world'];
+
+// Towns / settlements from the approved Rev 4 layout, placed at their real POI coordinates in openworld_data.js.
+// tier: 5 capital/city, 4 hub town, 3 settlement, 2 camp/outpost. Larger tier wins when two towns are near.
+function poi(name) {
+  for (const z of ZONES) for (const p of z.pois) if (p.name === name) return p;
+  return null;
+}
+const TOWN_DEFS = [
+  { name: 'Corrick', poi: 'Corrick', tier: 4, kind: 'Hub town' },
+  { name: 'Old Colony Garrison', poi: 'Old Colony Garrison', tier: 3, kind: 'Garrison' },
+  { name: 'Burned Capital', poi: 'Ash-Market', tier: 5, kind: 'Ruined capital' },
+  { name: 'Hobble', poi: 'Hobble Camp', tier: 2, kind: 'Settlement' },
+  { name: 'Ruined Ostrand', poi: 'Ostrand Verdigris Dome', tier: 4, kind: 'Ruined city' },
+  { name: 'Cullow', poi: 'Cullow Headland', tier: 3, kind: 'Cliff settlement' },
+];
+export const TOWNS = TOWN_DEFS.map((t) => { const p = poi(t.poi); return { name: t.name, x: p ? p.x : 0, z: p ? p.z : 0, tier: t.tier, kind: t.kind, type: 'town' }; });
+
+// Selectable travel areas: every zone POI that is not itself a town, plus the two Corrick south road stops.
+const TOWN_POIS = new Set(TOWN_DEFS.map((t) => t.poi));
+export const AREAS = [];
+for (const z of ZONES) for (const p of z.pois) if (!TOWN_POIS.has(p.name)) AREAS.push({ name: p.name, x: p.x, z: p.z, zone: z.id, type: 'area' });
+for (const s of SEALED_PASSES) AREAS.push({ name: s.name, x: s.x, z: s.z, zone: '', type: 'sealed' });
+AREAS.push({ name: 'Mabry Tull', x: -646.7, z: 1450, zone: 'Z1', type: 'stop' });
+AREAS.push({ name: 'Rusk', x: -653.3, z: 1310, zone: 'Z1', type: 'stop' });
+
+// Named travel routes from the Rev 4 route matrix (drawn as roads on the map).
+export const ROUTES = [
+  [[-650, 1620], [-650, 1150]],                                   // Pye's Bend -> Corrick (southern Vessmoor road)
+  [[-650, 1150], [-300, 1150], [380, 1080], [720, 1120], [1120, 920]],   // Corrick -> Half-Mile Causeway -> Old Colony Garrison
+  [[-650, 1150], [-600, 600], [-550, 100]],                       // Corrick -> Burned Capital (north moor road)
+  [[-550, 100], [-550, -920], [-550, -1900]],                     // Burned Capital -> Hobble -> North Pass
+  [[1120, 920], [1350, 280], [1350, -380], [1560, -1180]],        // Garrison -> Salt Pass -> Ostrand
+  [[1560, -1180], [1680, -1680], [2080, -2420]],                  // Ostrand -> Cullow
+  [[-550, -1900], [-550, -2850], [-450, -3820], [-450, -4460]],   // North Pass -> Hush -> Vaelmyr
+  [[850, -2580], [850, -3380], [850, -4450]],                     // Ice-Break Road
+  [[-650, 1150], [-1290, 1100]],                                   // Corrick -> Ulgrath Pass (sealed)
+  [[2080, -2420], [2680, -2920]],                                 // Cullow -> Sea Road (sealed)
+];
+
+const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+const SAVE_KEY = 'sh_nav_track_v1';
+
+export function pickNearbyTown(x, z, radius = NEAR_TOWN_RADIUS) {
+  const near = TOWNS.map((t) => ({ ...t, dist: dist2(x, z, t.x, t.z) })).filter((t) => t.dist <= radius);
+  near.sort((a, b) => (b.tier - a.tier) || (a.dist - b.dist));
+  return { town: near[0] || null, candidates: near };
+}
+
+export function createNavMap({ player, camera, ui }) {
+  // ---------- DOM ----------
+  const css = document.createElement('style');
+  css.textContent = [
+    '#tl.nmOn #portrait{display:none}',
+    '#nmBtn{pointer-events:auto;position:relative;flex:none;width:48px;height:48px;border-radius:50%;padding:0;border:2px solid var(--amber);background:radial-gradient(circle at 40% 32%,#2b2d35,#0d0e12 75%);box-shadow:0 2px 6px #000,inset 0 1px 0 rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;touch-action:manipulation;cursor:pointer;transition:border-color .25s,box-shadow .25s}',
+    '#nmBtn.track{border-color:#4ade80;box-shadow:0 0 12px rgba(74,222,128,.55),0 2px 6px #000,inset 0 0 8px rgba(74,222,128,.18)}',
+    '#nmBtn canvas{width:40px;height:40px;display:block}',
+    '#nmBtn .nmMapIco{width:26px;height:26px;display:none}',
+    '#nmBtn.map canvas{display:none}#nmBtn.map .nmMapIco{display:block}',
+    '#nmDist{position:absolute;left:50%;top:47px;transform:translateX(-50%);display:none;padding:1px 6px;border-radius:7px;background:rgba(6,20,12,.85);border:1px solid rgba(74,222,128,.7);color:#86efac;font:700 9px/12px inherit;letter-spacing:.04em;white-space:nowrap;text-shadow:0 1px 2px #000}',
+    '#nmBtn.track #nmDist{display:block}',
+    'body.nmWorld #rsHud{top:calc(var(--sat) + 84px)!important}',
+    '#nmMap{position:fixed;inset:0;z-index:34;display:none;background:rgba(4,5,8,.72);touch-action:none}',
+    '#nmMap.on{display:flex;flex-direction:column;padding:calc(var(--sat) + 8px) 8px calc(var(--sab) + 8px)}',
+    '#nmMap .hd{display:flex;align-items:center;gap:8px;padding:2px 4px 8px}',
+    '#nmMap .hd h3{margin:0;flex:1;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--amber);font-weight:600}',
+    '#nmMap .hd .zl{font-size:11px;color:var(--bone);letter-spacing:.06em}',
+    '#nmMap .x{width:38px;height:38px;border-radius:50%;border:1px solid rgba(201,154,74,.7);background:rgba(20,16,11,.9);color:var(--bone);font-size:20px;line-height:1;touch-action:manipulation}',
+    '#nmMap .wrap{position:relative;flex:1;min-height:0;border-radius:12px;overflow:hidden;border:1px solid rgba(201,154,74,.55);box-shadow:0 6px 24px #000}',
+    '#nmMap canvas.mc{display:block;width:100%;height:100%;touch-action:none}',
+    '#nmMap .zc{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}',
+    '#nmMap .zc button{width:42px;height:42px;border-radius:50%;border:1px solid rgba(201,154,74,.75);background:rgba(12,12,16,.85);color:var(--bone);font-size:22px;line-height:1;touch-action:manipulation;box-shadow:0 2px 8px #000}',
+    '#nmMap .zc button.rc{font-size:16px}',
+    '#nmMap .zc button:disabled{opacity:.35}',
+    '#nmMap .north{position:absolute;left:10px;top:8px;font-size:11px;color:var(--bone);letter-spacing:.1em;text-shadow:0 1px 2px #000;pointer-events:none}',
+    '#nmMap .ft{padding:8px 2px 0}',
+    '#nmMap .sel{min-height:34px;padding:6px 10px;border-radius:10px;background:rgba(12,13,18,.9);border:1px solid rgba(201,154,74,.4);font-size:12px;color:var(--bone);display:flex;align-items:center;gap:8px}',
+    '#nmMap .sel .d{margin-left:auto;color:#f0c46a;white-space:nowrap}',
+    '#nmMap .sel small{color:var(--dim);font-size:10px}',
+    '#nmMap .btns{display:flex;gap:8px;margin-top:8px}',
+    '#nmMap .btns button{flex:1;min-height:42px;border-radius:12px;border:1px solid rgba(201,154,74,.7);background:rgba(28,24,16,.92);color:var(--bone);font:600 13px/1 inherit;letter-spacing:.06em;touch-action:manipulation}',
+    '#nmMap .btns button.go{border-color:#4ade80;background:rgba(20,60,36,.92);color:#bbf7d0}',
+    '#nmMap .btns button:disabled{opacity:.4}',
+    '#nmMap .chips{display:flex;flex-wrap:wrap;gap:6px;max-height:78px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-top:8px;padding-bottom:2px;touch-action:pan-y}',
+    '#nmMap .chips button{flex:none;min-height:32px;padding:5px 10px;border-radius:10px;border:1px solid rgba(201,154,74,.4);background:rgba(28,30,38,.85);color:var(--ink);font-size:11px;text-align:left;touch-action:manipulation}',
+    '#nmMap .chips button b{display:block;color:var(--bone);font-weight:600}',
+    '#nmMap .chips button span{font-size:9.5px;color:var(--dim)}',
+    '#nmMap .chips button.town{border-color:rgba(240,196,106,.75)}',
+    '#nmMap .chips button.act{background:rgba(201,154,74,.25);border-color:var(--amber)}',
+  ].join('\n');
+  document.head.appendChild(css);
+  document.body.classList.add('nmWorld');
+
+  const mk = (tag, id, parent, cls) => { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; (parent || document.body).appendChild(e); return e; };
+  const tl = document.getElementById('tl');
+  const btn = document.createElement('button'); btn.id = 'nmBtn'; btn.type = 'button'; btn.setAttribute('aria-label', 'Compass and map');
+  btn.innerHTML = '<canvas width="120" height="120"></canvas>' +
+    '<svg class="nmMapIco" viewBox="0 0 24 24" fill="none" stroke="#e8dfc8" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>' +
+    '<span id="nmDist"></span>';
+  if (tl) { tl.classList.add('nmOn'); tl.insertBefore(btn, tl.firstChild); } else document.body.appendChild(btn);
+  const arrowCv = btn.querySelector('canvas'), distEl = btn.querySelector('#nmDist');
+  for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend']) btn.addEventListener(ev, (e) => e.stopPropagation());
+  btn.addEventListener('click', (e) => { e.stopPropagation(); openMap(); });
+
+  const modal = mk('div', 'nmMap');
+  modal.innerHTML =
+    '<div class="hd"><h3>Map</h3><span class="zl"></span><button class="x" type="button" aria-label="Close map">×</button></div>' +
+    '<div class="wrap"><canvas class="mc"></canvas><div class="north">▲ N</div>' +
+    '<div class="zc"><button type="button" class="zi" aria-label="Zoom in">+</button><button type="button" class="zo" aria-label="Zoom out">−</button><button type="button" class="rc" aria-label="Recenter">◎</button></div></div>' +
+    '<div class="ft"><div class="sel"></div><div class="btns"><button type="button" class="go">Track</button><button type="button" class="clr">Clear Track</button></div><div class="chips"></div></div>';
+  for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchmove', 'touchend']) modal.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+  const mapCv = modal.querySelector('canvas.mc'), zlEl = modal.querySelector('.zl'), selEl = modal.querySelector('.sel'), chipsEl = modal.querySelector('.chips');
+  const btnIn = modal.querySelector('.zi'), btnOut = modal.querySelector('.zo'), btnRec = modal.querySelector('.rc');
+  const btnTrack = modal.querySelector('.go'), btnClear = modal.querySelector('.clr');
+  modal.querySelector('.x').addEventListener('click', () => closeMap());
+
+  // ---------- state ----------
+  let track = null;          // { name, x, z }
+  let selected = null;       // { name, x, z, type }
+  let mapOpen = false, zoom = 0;
+  let viewX = player.x, viewZ = player.z, panned = false;
+  let lastAngle = 0, mode = 'map', lastTargetName = '';
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && isFinite(s.x) && isFinite(s.z)) track = { name: String(s.name || 'Destination'), x: +s.x, z: +s.z }; } catch (e) {}
+  const saveTrack = () => { try { if (track) localStorage.setItem(SAVE_KEY, JSON.stringify(track)); else localStorage.removeItem(SAVE_KEY); } catch (e) {} };
+
+  const camYaw = () => (camera && isFinite(camera.yaw)) ? camera.yaw : 0;
+  // Screen-relative bearing: 0 = straight up (screen forward). Camera forward at yaw y is (sin y, -cos y); screen right is (cos y, sin y).
+  function screenAngle(dx, dz) {
+    const y = camYaw(), c = Math.cos(y), s = Math.sin(y);
+    const fwd = dx * s - dz * c, right = dx * c + dz * s;
+    return Math.atan2(right, fwd);
+  }
+
+  function currentTarget() {
+    if (track) return { ...track, kind: 'track', dist: dist2(player.x, player.z, track.x, track.z) };
+    const n = pickNearbyTown(player.x, player.z);
+    return n.town ? { ...n.town, kind: 'town' } : null;
+  }
+
+  // ---------- 3D arrow drawing ----------
+  function drawArrow(angle, green) {
+    const g = arrowCv.getContext('2d'), S = arrowCv.width, R = S / 2;
+    g.clearRect(0, 0, S, S);
+    // compass dial ticks
+    g.save(); g.translate(R, R);
+    g.strokeStyle = green ? 'rgba(74,222,128,.35)' : 'rgba(201,154,74,.35)'; g.lineWidth = 2;
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; g.beginPath(); g.moveTo(Math.sin(a) * (R - 9), -Math.cos(a) * (R - 9)); g.lineTo(Math.sin(a) * (R - 4), -Math.cos(a) * (R - 4)); g.stroke(); }
+    g.rotate(angle);
+    const P = green
+      ? { hiL: '#d9ffe6', litL: '#86efac', midL: '#4ade80', midR: '#22c55e', darkR: '#15803d', deepR: '#0b4a26', tailL: '#166534', tailR: '#052e16', edge: '#eafff1' }
+      : { hiL: '#fff4d6', litL: '#f6d58a', midL: '#e0b25c', midR: '#b9853a', darkR: '#7a5320', deepR: '#4a3010', tailL: '#6b4a1e', tailR: '#2e1f0b', edge: '#fff1cf' };
+    const tip = [0, -44], lW = [-25, 8], rW = [25, 8], notch = [0, 22], lT = [-13, 40], rT = [13, 40], ridgeTop = [0, -44];
+    const poly = (pts, fill) => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.closePath(); g.fillStyle = fill; g.fill(); };
+    // drop shadow on the dial (depth)
+    g.save(); g.translate(3, 5); poly([tip, rW, rT, lT, lW], 'rgba(0,0,0,.55)'); g.restore();
+    // extruded side walls (thickness), drawn offset down-right
+    g.save(); g.translate(2.5, 3.5);
+    poly([lW, tip, rW, rT, notch, lT], green ? '#0a3d20' : '#3a260c');
+    g.restore();
+    // top faces, lit from upper-left
+    let grd = g.createLinearGradient(-25, 0, 0, 0); grd.addColorStop(0, P.litL); grd.addColorStop(1, P.hiL);
+    poly([tip, lW, notch], grd);                                   // left head facet (bright)
+    grd = g.createLinearGradient(0, 0, 25, 0); grd.addColorStop(0, P.midR); grd.addColorStop(1, P.darkR);
+    poly([tip, rW, notch], grd);                                   // right head facet (shaded)
+    grd = g.createLinearGradient(-13, 0, 0, 0); grd.addColorStop(0, P.midL); grd.addColorStop(1, P.litL);
+    poly([lW, notch, lT], grd);                                    // left tail facet
+    grd = g.createLinearGradient(0, 0, 13, 0); grd.addColorStop(0, P.darkR); grd.addColorStop(1, P.deepR);
+    poly([rW, notch, rT], grd);                                    // right tail facet
+    // ridge highlight + outline
+    g.strokeStyle = P.edge; g.lineWidth = 1.4; g.globalAlpha = .85; g.beginPath(); g.moveTo(ridgeTop[0], ridgeTop[1]); g.lineTo(notch[0], notch[1]); g.stroke(); g.globalAlpha = 1;
+    g.strokeStyle = 'rgba(0,0,0,.65)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(tip[0], tip[1]); g.lineTo(rW[0], rW[1]); g.lineTo(rT[0], rT[1]); g.lineTo(notch[0], notch[1]); g.lineTo(lT[0], lT[1]); g.lineTo(lW[0], lW[1]); g.closePath(); g.stroke();
+    // specular dot near the tip on the lit side
+    g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.ellipse(-4, -30, 2.2, 5, -0.35, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+
+  function refreshButton() {
+    const t = currentTarget();
+    if (track) mode = 'track'; else mode = t ? 'town' : 'map';
+    btn.classList.toggle('track', !!track);
+    btn.classList.toggle('map', mode === 'map');
+    if (t) {
+      lastAngle = screenAngle(t.x - player.x, t.z - player.z);
+      drawArrow(lastAngle, !!track);
+      lastTargetName = t.name;
+    }
+    if (track) { const d = dist2(player.x, player.z, track.x, track.z); distEl.textContent = d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'; }
+    btn.setAttribute('aria-label', track ? 'Tracking ' + track.name + ', open map' : (t ? 'Toward ' + t.name + ', open map' : 'Open map'));
+  }
+
+  // ---------- tracking ----------
+  function setTrack(dest) {
+    if (!dest || !isFinite(dest.x) || !isFinite(dest.z)) return false;
+    track = { name: String(dest.name || 'Destination'), x: +dest.x, z: +dest.z };
+    saveTrack();
+    if (dist2(player.x, player.z, track.x, track.z) <= ARRIVE_RADIUS) { arrive(); return true; }
+    refreshButton();
+    return true;
+  }
+  function clearTrack(silent) { if (!track) return; track = null; saveTrack(); if (!silent && ui && ui.toast) ui.toast('Tracking off'); refreshButton(); if (mapOpen) { renderFooter(); drawMap(); } }
+  function arrive() {
+    const name = track ? track.name : '';
+    track = null; saveTrack();
+    if (ui && ui.toast) ui.toast(name && name !== 'Waypoint' ? 'Arrived at ' + name : 'Destination reached');
+    refreshButton(); if (mapOpen) { renderFooter(); }
+  }
+
+  // ---------- map ----------
+  const dpr = () => Math.min(2, window.devicePixelRatio || 1);
+  function mapSize() { const r = mapCv.getBoundingClientRect(); return { w: Math.max(1, r.width), h: Math.max(1, r.height) }; }
+  function metresPerPx() {
+    const { w, h } = mapSize();
+    const span = ZOOM_SPANS[zoom];
+    if (span) return span / Math.min(w, h);
+    return Math.max((WORLD_BOUNDS.maxX - WORLD_BOUNDS.minX) / w, (WORLD_BOUNDS.maxZ - WORLD_BOUNDS.minZ) / h) * 1.02;
+  }
+  const toScreen = (x, z, w, h, mpp) => [w / 2 + (x - viewX) / mpp, h / 2 + (z - viewZ) / mpp];
+  const toWorld = (sx, sy, w, h, mpp) => [viewX + (sx - w / 2) * mpp, viewZ + (sy - h / 2) * mpp];
+  const hex = (c, a) => 'rgba(' + ((c >> 16) & 255) + ',' + ((c >> 8) & 255) + ',' + (c & 255) + ',' + a + ')';
+
+  function drawMap() {
+    if (!mapOpen) return;
+    const { w, h } = mapSize(), d = dpr();
+    if (mapCv.width !== Math.round(w * d) || mapCv.height !== Math.round(h * d)) { mapCv.width = Math.round(w * d); mapCv.height = Math.round(h * d); }
+    const g = mapCv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
+    const mpp = metresPerPx();
+    if (!panned) { viewX = player.x; viewZ = player.z; }
+    if (!panned && !ZOOM_SPANS[zoom]) { viewX = (WORLD_BOUNDS.minX + WORLD_BOUNDS.maxX) / 2; viewZ = (WORLD_BOUNDS.minZ + WORLD_BOUNDS.maxZ) / 2; }
+    g.fillStyle = '#0c0e12'; g.fillRect(0, 0, w, h);
+    // world bounds + zones
+    const [bx0, by0] = toScreen(WORLD_BOUNDS.minX, WORLD_BOUNDS.minZ, w, h, mpp), [bx1, by1] = toScreen(WORLD_BOUNDS.maxX, WORLD_BOUNDS.maxZ, w, h, mpp);
+    g.fillStyle = '#14171a'; g.fillRect(bx0, by0, bx1 - bx0, by1 - by0);
+    for (const z of ZONES) {
+      const [x0, y0] = toScreen(z.cx - z.hw, z.cz - z.hd, w, h, mpp), [x1, y1] = toScreen(z.cx + z.hw, z.cz + z.hd, w, h, mpp);
+      g.fillStyle = hex(z.groundCol, 0.55); g.fillRect(x0, y0, x1 - x0, y1 - y0);
+      g.strokeStyle = 'rgba(232,223,200,.14)'; g.lineWidth = 1; g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    }
+    g.strokeStyle = 'rgba(201,154,74,.45)'; g.lineWidth = 1.5; g.strokeRect(bx0, by0, bx1 - bx0, by1 - by0);
+    // roads
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const r of ROUTES) {
+      g.beginPath(); r.forEach(([x, z], i) => { const [sx, sy] = toScreen(x, z, w, h, mpp); if (i) g.lineTo(sx, sy); else g.moveTo(sx, sy); });
+      g.strokeStyle = 'rgba(40,30,18,.55)'; g.lineWidth = Math.max(3, 9 / Math.sqrt(mpp * 4)); g.stroke();
+      g.strokeStyle = 'rgba(214,184,130,.75)'; g.lineWidth = Math.max(1.5, 5 / Math.sqrt(mpp * 4)); g.stroke();
+    }
+    // zone labels when zoomed out
+    if (zoom >= 2) {
+      g.textAlign = 'center'; g.font = '600 10px -apple-system, sans-serif';
+      for (const z of ZONES) { const [sx, sy] = toScreen(z.cx, z.cz - z.hd + 60, w, h, mpp); g.fillStyle = 'rgba(232,223,200,.55)'; g.fillText(z.id + ' · ' + z.name, sx, sy); }
+    }
+    // areas
+    const showAreaLabels = zoom <= 1;
+    g.textAlign = 'center';
+    for (const a of AREAS) {
+      const [sx, sy] = toScreen(a.x, a.z, w, h, mpp); if (sx < -20 || sy < -20 || sx > w + 20 || sy > h + 20) continue;
+      if (a.type === 'stop') { g.fillStyle = '#c9a0ff'; g.beginPath(); g.arc(sx, sy, 3.5, 0, Math.PI * 2); g.fill(); }
+      else if (a.type === 'sealed') { g.strokeStyle = '#a8483a'; g.lineWidth = 2; g.beginPath(); g.moveTo(sx - 4, sy - 4); g.lineTo(sx + 4, sy + 4); g.moveTo(sx + 4, sy - 4); g.lineTo(sx - 4, sy + 4); g.stroke(); }
+      else { g.fillStyle = 'rgba(232,223,200,.75)'; g.fillRect(sx - 2.5, sy - 2.5, 5, 5); }
+      if (showAreaLabels || a.type === 'stop') { g.font = '10px -apple-system, sans-serif'; g.fillStyle = 'rgba(232,223,200,.8)'; g.fillText(a.name, sx, sy - 6); }
+    }
+    // towns sized by tier
+    for (const t of TOWNS) {
+      const [sx, sy] = toScreen(t.x, t.z, w, h, mpp);
+      const r = 4 + t.tier * 1.6;
+      g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.arc(sx + 1, sy + 1.5, r, 0, Math.PI * 2); g.fill();
+      g.fillStyle = t.tier >= 4 ? '#f0c46a' : '#d9b36a'; g.beginPath(); g.arc(sx, sy, r, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#3a2a10'; g.lineWidth = 1.5; g.stroke();
+      if (t.tier >= 5) { g.strokeStyle = '#f0c46a'; g.lineWidth = 1.2; g.beginPath(); g.arc(sx, sy, r + 3, 0, Math.PI * 2); g.stroke(); }
+      g.font = (t.tier >= 4 ? '700 ' : '600 ') + (t.tier >= 4 ? 12 : 11) + 'px -apple-system, sans-serif';
+      g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(t.name, sx, sy - r - 5);
+      g.fillStyle = '#f6e7c1'; g.fillText(t.name, sx, sy - r - 5);
+    }
+    // tracked destination + dashed line
+    if (track) {
+      const [px, py] = toScreen(player.x, player.z, w, h, mpp), [tx, ty] = toScreen(track.x, track.z, w, h, mpp);
+      g.save(); g.setLineDash([7, 5]); g.strokeStyle = '#4ade80'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(px, py); g.lineTo(tx, ty); g.stroke(); g.restore();
+      drawPin(g, tx, ty, '#4ade80');
+    }
+    // selected pin
+    if (selected && !(track && track.x === selected.x && track.z === selected.z)) { const [sx, sy] = toScreen(selected.x, selected.z, w, h, mpp); drawPin(g, sx, sy, '#ffd98a'); }
+    // player marker (centre unless panned), pointing where the player faces
+    const [px, py] = toScreen(player.x, player.z, w, h, mpp);
+    g.save(); g.translate(px, py);
+    g.fillStyle = 'rgba(120,180,255,.18)'; g.beginPath(); g.arc(0, 0, 16, 0, Math.PI * 2); g.fill();
+    const fy = player.yaw || 0; g.rotate(Math.atan2(Math.sin(fy), -Math.cos(fy)));
+    g.beginPath(); g.moveTo(0, -11); g.lineTo(7.5, 8); g.lineTo(0, 4); g.lineTo(-7.5, 8); g.closePath();
+    g.fillStyle = '#7cc4ff'; g.fill(); g.strokeStyle = '#06121f'; g.lineWidth = 1.6; g.stroke();
+    g.restore();
+    // scale bar
+    const barM = mpp * 80 < 60 ? 50 : mpp * 80 < 160 ? 100 : mpp * 80 < 400 ? 250 : mpp * 80 < 900 ? 500 : 1000;
+    const bw = barM / mpp; g.strokeStyle = 'rgba(232,223,200,.85)'; g.lineWidth = 2; g.beginPath(); g.moveTo(12, h - 14); g.lineTo(12 + bw, h - 14); g.moveTo(12, h - 18); g.lineTo(12, h - 10); g.moveTo(12 + bw, h - 18); g.lineTo(12 + bw, h - 10); g.stroke();
+    g.font = '10px -apple-system, sans-serif'; g.textAlign = 'left'; g.fillStyle = 'rgba(232,223,200,.9)'; g.fillText(barM >= 1000 ? (barM / 1000) + ' km' : barM + ' m', 12, h - 22);
+  }
+  function drawPin(g, x, y, col) {
+    g.save(); g.translate(x, y);
+    g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-9, -12, -8, -22, 0, -22); g.bezierCurveTo(8, -22, 9, -12, 0, 0); g.closePath();
+    g.fillStyle = col; g.fill(); g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1.4; g.stroke();
+    g.fillStyle = '#0c0e12'; g.beginPath(); g.arc(0, -15, 3, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+
+  function renderFooter() {
+    zlEl.textContent = ZOOM_LABELS[zoom];
+    btnIn.disabled = zoom === 0; btnOut.disabled = zoom === ZOOM_SPANS.length - 1;
+    btnRec.style.visibility = panned ? 'visible' : 'hidden';
+    if (selected) {
+      const d = dist2(player.x, player.z, selected.x, selected.z);
+      selEl.innerHTML = '<span><b></b> <small></small></span><span class="d"></span>';
+      selEl.querySelector('b').textContent = selected.name;
+      selEl.querySelector('small').textContent = selected.type === 'town' ? '· town' : selected.type === 'waypoint' ? '· waypoint' : '';
+      selEl.querySelector('.d').textContent = Math.round(d) + ' m';
+    } else {
+      selEl.innerHTML = '<small></small>';
+      selEl.querySelector('small').textContent = track ? 'Tracking ' + track.name + ' · ' + Math.round(dist2(player.x, player.z, track.x, track.z)) + ' m' : 'Tap a town, a place, or anywhere to pick a destination';
+    }
+    const isSelTracked = !!(track && selected && track.x === selected.x && track.z === selected.z);
+    btnTrack.disabled = !selected || isSelTracked;
+    btnTrack.textContent = isSelTracked ? 'Tracking' : 'Track';
+    btnClear.disabled = !track;
+    // quick list: towns first (by distance), then nearest areas
+    const items = [
+      ...TOWNS.map((t) => ({ ...t })),
+      ...AREAS.map((a) => ({ ...a })),
+    ].map((it) => ({ ...it, dist: dist2(player.x, player.z, it.x, it.z) }));
+    const towns = items.filter((i) => i.type === 'town').sort((a, b) => a.dist - b.dist);
+    const rest = items.filter((i) => i.type !== 'town').sort((a, b) => a.dist - b.dist).slice(0, 8);
+    chipsEl.innerHTML = '';
+    for (const it of [...towns, ...rest]) {
+      const b = document.createElement('button'); b.type = 'button'; if (it.type === 'town') b.className = 'town';
+      if (selected && selected.x === it.x && selected.z === it.z) b.classList.add('act');
+      const bb = document.createElement('b'); bb.textContent = it.name; const ss = document.createElement('span');
+      ss.textContent = (it.type === 'town' ? it.kind + ' · ' : it.type === 'stop' ? 'road stop · ' : '') + (it.dist >= 1000 ? (it.dist / 1000).toFixed(1) + ' km' : Math.round(it.dist) + ' m');
+      b.append(bb, ss);
+      b.addEventListener('click', () => { selected = { name: it.name, x: it.x, z: it.z, type: it.type }; renderFooter(); drawMap(); });
+      chipsEl.appendChild(b);
+    }
+  }
+
+  // pan / tap
+  let ptr = null;
+  mapCv.addEventListener('pointerdown', (e) => { ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: viewX, vz: viewZ, moved: false }; try { mapCv.setPointerCapture(e.pointerId); } catch (er) {} });
+  mapCv.addEventListener('pointermove', (e) => {
+    if (!ptr || e.pointerId !== ptr.id) return;
+    const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
+    if (!ptr.moved && Math.hypot(dx, dy) < 7) return;
+    ptr.moved = true; panned = true;
+    const mpp = metresPerPx(); viewX = ptr.vx - dx * mpp; viewZ = ptr.vz - dy * mpp;
+    btnRec.style.visibility = 'visible'; drawMap();
+  });
+  mapCv.addEventListener('pointerup', (e) => {
+    if (!ptr || e.pointerId !== ptr.id) return;
+    const wasTap = !ptr.moved; ptr = null;
+    if (wasTap) selectAt(e.clientX, e.clientY);
+  });
+  mapCv.addEventListener('pointercancel', () => { ptr = null; });
+
+  function selectAt(cx, cy) {
+    const r = mapCv.getBoundingClientRect(), { w, h } = mapSize(), mpp = metresPerPx();
+    const sx = cx - r.left, sy = cy - r.top;
+    let best = null, bestD = 24;
+    for (const it of [...TOWNS, ...AREAS]) {
+      const [mx, my] = toScreen(it.x, it.z, w, h, mpp);
+      const d = Math.hypot(mx - sx, my - sy) - (it.type === 'town' ? 4 : 0);
+      if (d < bestD) { bestD = d; best = it; }
+    }
+    if (best) selected = { name: best.name, x: best.x, z: best.z, type: best.type };
+    else { const [wx, wz] = toWorld(sx, sy, w, h, mpp); selected = { name: 'Waypoint', x: Math.round(wx), z: Math.round(wz), type: 'waypoint' }; }
+    renderFooter(); drawMap();
+  }
+
+  function setZoom(level) {
+    const n = Math.max(0, Math.min(ZOOM_SPANS.length - 1, level | 0));
+    zoom = n; renderFooter(); drawMap(); return zoom;
+  }
+  btnIn.addEventListener('click', () => setZoom(zoom - 1));
+  btnOut.addEventListener('click', () => setZoom(zoom + 1));
+  btnRec.addEventListener('click', () => { panned = false; viewX = player.x; viewZ = player.z; renderFooter(); drawMap(); });
+  btnTrack.addEventListener('click', () => { if (!selected) return; setTrack(selected); closeMap(); });
+  btnClear.addEventListener('click', () => { clearTrack(true); });
+
+  function openMap() {
+    mapOpen = true; zoom = 0; panned = false; viewX = player.x; viewZ = player.z;
+    if (track && !selected) selected = { ...track, type: track.name === 'Waypoint' ? 'waypoint' : 'dest' };
+    modal.classList.add('on');
+    renderFooter(); drawMap();
+  }
+  function closeMap() { mapOpen = false; modal.classList.remove('on'); }
+
+  function update() {
+    if (track && dist2(player.x, player.z, track.x, track.z) <= ARRIVE_RADIUS) arrive();
+    refreshButton();
+    if (mapOpen) drawMap();
+  }
+
+  function getState() {
+    const n = pickNearbyTown(player.x, player.z);
+    const t = currentTarget();
+    return {
+      mode, tracking: track ? { ...track } : null, mapOpen, zoom, zoomLabel: ZOOM_LABELS[zoom], panned,
+      selected: selected ? { ...selected } : null,
+      target: t ? { name: t.name, x: t.x, z: t.z, kind: t.kind, dist: Math.round(dist2(player.x, player.z, t.x, t.z)) } : null,
+      arrowAngleDeg: Math.round(lastAngle * 180 / Math.PI * 10) / 10,
+      cameraYawDeg: Math.round(camYaw() * 180 / Math.PI * 10) / 10,
+      nearbyTowns: n.candidates.map((c) => ({ name: c.name, tier: c.tier, dist: Math.round(c.dist) })),
+      player: { x: Math.round(player.x * 10) / 10, z: Math.round(player.z * 10) / 10 },
+      zone: zoneAt(player.x, player.z).id,
+    };
+  }
+
+  update();
+  return {
+    update, getState, setTrack, clearTrack: () => clearTrack(true), openMap, closeMap, setZoom,
+    getNearestTown: (x = player.x, z = player.z, radius = NEAR_TOWN_RADIUS) => { const n = pickNearbyTown(x, z, radius); return n.town ? { ...n.town, dist: Math.round(n.town.dist), candidates: n.candidates.map((c) => c.name) } : null; },
+    towns: TOWNS, areas: AREAS, NEAR_TOWN_RADIUS, ARRIVE_RADIUS,
+  };
+}

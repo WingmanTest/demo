@@ -22,9 +22,11 @@ export class Input {
     this.btns = {}; this.stickId = null; this.swipe = null; this.knob = $('jknob'); this.base = $('jbase');
     this.buildCluster(); this.bindStick(); this.bindSwipe(); this.bindKeys();
     // no scroll / pinch / long-press callouts
-    document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
-    document.addEventListener('touchstart', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
-    ['gesturestart', 'gesturechange', 'gestureend', 'contextmenu', 'selectstart', 'dragstart'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault()));
+    // Scrollable overlays (Bag/Stats drawer, NPC dialogue, travel map) keep native iOS scrolling: never cancel their touches.
+    const inScrollable = (e) => { const t = e.target; return !!(t && t.closest && t.closest('#rsDrawer, #rsDlg, #nmMap')); };
+    document.addEventListener('touchmove', (e) => { if (inScrollable(e)) return; e.preventDefault(); }, { passive: false });
+    document.addEventListener('touchstart', (e) => { if (e.touches.length > 1 && !inScrollable(e)) e.preventDefault(); }, { passive: false });
+    ['gesturestart', 'gesturechange', 'gestureend', 'contextmenu', 'selectstart', 'dragstart'].forEach((t) => document.addEventListener(t, (e) => { if (inScrollable(e)) return; e.preventDefault(); }));
   }
 
   buildCluster() {
