@@ -1,0 +1,603 @@
+// Still Here open-world combat, skills & loot loop (open world only, ?world=1). Self-contained in this module so Astra's
+// Phase 15 (enemy models, animations, combat VFX) and Phase 20 (HUD, inventory, equipment, menus) can replace the placeholder
+// silhouettes, nameplates and floating combat text through the hooks documented in /workspace/still_here/docs/ow_combat_api.md.
+// Nothing in ui.js, combat.js, player.js or the prologue is touched. Touch-only: this module adds no keyboard listeners.
+//
+// Lore: the southern Corrick road's brush holds Pulled Hounds (campaign draft: wild moor-dogs and scavengers whose minds were
+// crudely snagged by a distant thread of Dominion) and the Moor Strays Rusk and his jerkin tip talk about ("whatever's in the
+// brush", "a stray's teeth"). Currency: copper / silver / gold through rpg.js (100c = 1s, 100s = 1g).
+import * as THREE from 'three';
+import { bus } from 'sh/events';
+import { formatCoin } from 'sh/rpg';
+
+export const ROAD_X = -650;
+// Safe roadside spots used when the player falls (all on the road, well away from camp aggro).
+export const SAFE_SPOTS = [
+  { x: -650, z: 1580, name: 'the southern road' },
+  { x: -650, z: 1470, name: 'the road by Mabry Tull' },
+  { x: -650, z: 1330, name: "the road by Rusk's cart" },
+  { x: -650, z: 1232, name: 'the road south of Corrick' },
+];
+
+// ---------- enemy kinds ----------
+// stats at level 1; each extra level adds hp/attack/defense. copper in copper units.
+export const KINDS = {
+  pulled_hound: {
+    kind: 'pulled_hound', name: 'Pulled Hound', shape: 'hound', hp: 50, hpPerLv: 22, attack: 7, atkPerLv: 2.2, defense: 3, defPerLv: 2,
+    xp: 20, xpPerLv: 9, speed: 3.5, radius: 0.55, height: 1.05, scale: 1.3,
+    loot: [
+      { id: 'hound_pelt', chance: 0.6 }, { id: 'cracked_fang', chance: 0.35 }, { id: 'salve', chance: 0.12 },
+      { id: 'peatcutter_axe', chance: 0.035 }, { id: 'corded_girdle', chance: 0.035 },
+    ],
+  },
+  moor_stray: {
+    kind: 'moor_stray', name: 'Moor Stray', shape: 'hound', hp: 42, hpPerLv: 19, attack: 6, atkPerLv: 2, defense: 2, defPerLv: 2,
+    xp: 17, xpPerLv: 8, speed: 3.8, radius: 0.5, height: 0.95, scale: 1.15,
+    loot: [
+      { id: 'hound_pelt', chance: 0.45 }, { id: 'bog_sinew', chance: 0.4 }, { id: 'broth', chance: 0.12 },
+      { id: 'corded_girdle', chance: 0.03 }, { id: 'lantern_charm', chance: 0.03 },
+    ],
+  },
+  brush_prowler: {
+    kind: 'brush_prowler', name: 'Brush Prowler', shape: 'prowler', hp: 66, hpPerLv: 26, attack: 9, atkPerLv: 2.6, defense: 5, defPerLv: 2.5,
+    xp: 26, xpPerLv: 11, speed: 3.3, radius: 0.62, height: 1.2, scale: 1.4,
+    loot: [
+      { id: 'bog_sinew', chance: 0.5 }, { id: 'cracked_fang', chance: 0.45 }, { id: 'wire_scrap', chance: 0.35 }, { id: 'salve', chance: 0.15 },
+      { id: 'peatcutter_axe', chance: 0.05 }, { id: 'lantern_charm', chance: 0.05 },
+    ],
+  },
+};
+
+// Coin drops by level (copper units). Lv 1-2: 35c .. 1s 40c. Lv 3-4: 1s 20c .. 3s 50c. Never direct gold.
+export function copperRangeFor(level) {
+  if (level <= 1) return [35, 90];
+  if (level === 2) return [70, 140];
+  if (level === 3) return [120, 240];
+  return [190, 350];
+}
+
+// ---------- camps along the sides of the southern Corrick road ----------
+// Road runs north from the prologue arrival (-650, 1580) toward Corrick (z 1150). Mabry Tull (-646.7, 1450) with Fen-Rime at
+// z 1444..1422, Rusk (-653.3, 1310) with spools at z 1304..1284. Every spawn is >= 15 m off the road centre and every camp
+// centre is >= 50 m from Mabry, Rusk and their pickups, so aggro (11-13 m) never reaches the road stops.
+export const CAMPS = [
+  { id: 'ditch_south', name: 'South Ditch', x: -632.5, z: 1531, members: [['pulled_hound', 1, 0, 0], ['moor_stray', 1, 3.2, 2.4]] },
+  { id: 'west_verge', name: 'West Verge Brush', x: -668.5, z: 1496, members: [['moor_stray', 1, 0, 0], ['pulled_hound', 2, -3, 2.6]] },
+  { id: 'peat_cut', name: 'Peat-Cut Bank', x: -631.5, z: 1384, members: [['pulled_hound', 2, 0, 0], ['brush_prowler', 3, 3.4, -2.2]] },
+  { id: 'west_hollow', name: 'West Hollow', x: -670.5, z: 1356, members: [['moor_stray', 3, 0, 0], ['brush_prowler', 3, -3.2, -2.6]] },
+  { id: 'north_scrub', name: 'North Scrub', x: -632, z: 1236, members: [['brush_prowler', 4, 0, 0], ['pulled_hound', 3, 3.4, 2.2], ['moor_stray', 4, -2.8, 3]] },
+];
+
+const BASIC_CD = 0.45;          // basic attack cadence (matches the swing animation)
+const SKILL_REACH = 4.4;        // single-target skill reach (edge distance)
+const AOE_RADIUS = 6.0;         // enemies_aoe radius around the target (or the player)
+const LOOT_PICKUP_R = 4.5;
+const LOOT_LIFE = 150;
+const ATTACK_CD = 2.0;
+const TELEGRAPH = 0.6;
+
+export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, foes, targeting, input, death = null }) {
+  const listeners = new Map();
+  const renderers = new Map();
+  const emit = (ev, data) => {
+    for (const fn of listeners.get(ev) || []) { try { fn(data); } catch (e) { console.warn('[ow combat] listener', ev, e); } }
+    try { bus.emit('owCombat:' + ev, data); } catch (e) { /* ignore */ }
+  };
+  const on = (ev, fn) => { if (!listeners.has(ev)) listeners.set(ev, []); listeners.get(ev).push(fn); return () => { const a = listeners.get(ev) || []; const i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); }; };
+
+  const root = new THREE.Group(); root.name = 'ow_combat'; gfx.scene.add(root);
+  const gy = (x, z) => level.terrainY(x, z);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const ri = (a, b) => Math.floor(rnd(a, b + 1));
+
+  // ---------- placeholder silhouettes (Phase 15 replaces these via registerEnemyRenderer) ----------
+  const PM = {
+    hound: gfx.lambertFade(0x5a4a3a), houndDark: gfx.lambertFade(0x3b3128), stray: gfx.lambertFade(0x6b5a48),
+    prowler: gfx.lambertFade(0x4a4354), bone: gfx.lambertFade(0xbdb39c), eye: gfx.basic(0xffc25a),
+    tele: gfx.basic(0xd8412e, { transparent: true, opacity: 0.32, depthWrite: false }),
+    sack: gfx.lambertFade(0x6b5234), sackGlow: gfx.basic(0xffd27a, { transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }),
+    coin: gfx.lambert(0xd08a4a, { emissive: 0x6a3a14, emissiveIntensity: 0.6 }),
+  };
+  const add = (p, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); p.add(m); return m; };
+  function placeholderHound(e) {
+    const g = new THREE.Group(), s = e.def.scale, fur = e.kind === 'moor_stray' ? PM.stray : PM.hound;
+    const body = add(g, new THREE.BoxGeometry(0.42 * s, 0.4 * s, 1.05 * s), fur, 0, 0.62 * s, 0);
+    add(g, new THREE.BoxGeometry(0.3 * s, 0.3 * s, 0.36 * s), fur, 0, 0.78 * s, 0.66 * s);           // head
+    add(g, new THREE.BoxGeometry(0.16 * s, 0.14 * s, 0.26 * s), PM.houndDark, 0, 0.72 * s, 0.94 * s);  // muzzle
+    for (const sd of [-1, 1]) add(g, new THREE.ConeGeometry(0.07 * s, 0.2 * s, 4), PM.houndDark, sd * 0.1 * s, 1.0 * s, 0.62 * s);
+    for (const sd of [-1, 1]) add(g, new THREE.SphereGeometry(0.03 * s, 5, 4), PM.eye, sd * 0.08 * s, 0.82 * s, 0.84 * s);
+    const legs = [];
+    for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) legs.push(add(g, new THREE.CylinderGeometry(0.055 * s, 0.045 * s, 0.46 * s, 5), PM.houndDark, sx * 0.15 * s, 0.23 * s, sz * 0.36 * s));
+    add(g, new THREE.CylinderGeometry(0.03 * s, 0.05 * s, 0.5 * s, 5), fur, 0, 0.8 * s, -0.7 * s, -0.9, 0, 0);  // tail
+    // torn hide patch: a pale exposed rib line (snagged, dragged look)
+    add(g, new THREE.BoxGeometry(0.44 * s, 0.05 * s, 0.3 * s), PM.bone, 0, 0.66 * s, -0.12 * s);
+    return { object: g, update(dt, t, en) { const w = en.moving ? Math.sin(t * 13) * 0.5 : Math.sin(t * 2) * 0.05; legs.forEach((l, i) => { l.rotation.x = (i % 2 ? w : -w); }); body.position.y = 0.62 * s + (en.moving ? Math.abs(Math.sin(t * 13)) * 0.04 : 0); } };
+  }
+  function placeholderProwler(e) {
+    const g = new THREE.Group(), s = e.def.scale;
+    add(g, new THREE.CylinderGeometry(0.22 * s, 0.34 * s, 0.95 * s, 7), PM.prowler, 0, 0.62 * s, 0);
+    add(g, new THREE.SphereGeometry(0.2 * s, 8, 6), PM.prowler, 0, 1.25 * s, 0.08 * s);
+    for (const sd of [-1, 1]) { const a = add(g, new THREE.CylinderGeometry(0.05 * s, 0.06 * s, 0.8 * s, 5), PM.prowler, sd * 0.34 * s, 0.78 * s, 0.12 * s); a.rotation.x = -0.9; }
+    for (const sd of [-1, 1]) add(g, new THREE.CylinderGeometry(0.07 * s, 0.06 * s, 0.3 * s, 5), PM.houndDark, sd * 0.13 * s, 0.15 * s, 0);
+    for (const sd of [-1, 1]) add(g, new THREE.SphereGeometry(0.03 * s, 5, 4), PM.eye, sd * 0.07 * s, 1.27 * s, 0.26 * s);
+    add(g, new THREE.BoxGeometry(0.5 * s, 0.08 * s, 0.12 * s), PM.bone, 0, 0.95 * s, 0.2 * s);
+    return { object: g, update(dt, t, en) { g.rotation.z = en.moving ? Math.sin(t * 9) * 0.06 : 0; } };
+  }
+  function buildRenderer(e) {
+    const fn = renderers.get(e.kind);
+    let r = null;
+    if (fn) { try { r = fn(e, { THREE, gfx, level }); } catch (err) { console.warn('[ow combat] renderer failed for', e.kind, err); r = null; } }
+    if (r && r.isObject3D) r = { object: r };
+    if (!r || !r.object) r = e.def.shape === 'prowler' ? placeholderProwler(e) : placeholderHound(e);
+    return r;
+  }
+  function registerEnemyRenderer(kind, fn) {
+    if (fn) renderers.set(kind, fn); else renderers.delete(kind);
+    for (const e of enemies) if (e.kind === kind || kind === '*') rebuild(e);
+    return true;
+  }
+  function rebuild(e) {
+    if (e.group) { root.remove(e.group); }
+    const holder = new THREE.Group(); root.add(holder);
+    e.rend = buildRenderer(e); holder.add(e.rend.object);
+    const tele = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.95, 24), PM.tele); tele.rotation.x = -Math.PI / 2; tele.position.y = 0.06; tele.visible = false; holder.add(tele);
+    e.tele = tele; e.group = holder;
+    syncMesh(e);
+  }
+
+  // ---------- enemies ----------
+  const enemies = [];
+  let uid = 1;
+  function makeEnemy(camp, kind, level, ox, oz) {
+    const def = KINDS[kind], n = level - 1;
+    const e = {
+      id: 'ow_' + camp.id + '_' + (uid++), idx: enemies.length, owEnemy: true, camp: camp.id, kind, name: def.name, level, def,
+      maxHp: Math.round(def.hp + def.hpPerLv * n), hp: 0, attack: def.attack + def.atkPerLv * n, defense: Math.round(def.defense + def.defPerLv * n),
+      xpReward: Math.round(def.xp + def.xpPerLv * n), copperRange: copperRangeFor(level), lootTable: def.loot,
+      home: { x: camp.x + ox, z: camp.z + oz }, x: camp.x + ox, z: camp.z + oz, yaw: Math.random() * 6.28,
+      aggroRadius: level <= 2 ? 11 : 12.5, leashRadius: 28, attackRange: 2.6,
+      radius: def.radius * def.scale, height: def.height * def.scale,
+      state: 'idle', targetable: true, awake: false, alive: true, deadT: 0, respawnIn: 25 + rnd(0, 4), atkCd: rnd(0.2, 1), windup: 0,
+      wanderT: rnd(1, 4), wanderTo: null, moving: false, kx: 0, kz: 0, engagedT: 0, hitFlash: 0, respawnDelay: 25,
+    };
+    e.hp = e.maxHp;
+    e.takeHit = (dmg, fx, fz, knock) => basicHit(e, dmg, fx, fz, knock);
+    e.netState = () => [Math.round(e.x * 100) / 100, Math.round(e.z * 100) / 100, Math.round(e.yaw * 100) / 100, Math.round(e.hp * 10) / 10, 0, 0, 0, 0];   // mp foe stream safety (open-world enemies are simulated locally)
+    e.netPush = () => {};
+    enemies.push(e);
+    rebuild(e);
+    emit('spawn', { enemy: e, object: e.group, respawn: false });
+    return e;
+  }
+  for (const c of CAMPS) for (const [k, lv, ox, oz] of c.members) makeEnemy(c, k, lv, ox, oz);
+  // Plug into the open-world foes placeholder so auto-targeting, tap-lock, basic swings and out-of-combat regen all see these enemies.
+  if (foes) { foes.list = enemies; foes.engaged = (x, z, r) => engaged(x, z, r); foes.dropAggro = () => resetAll(); foes.resetLiving = () => resetAll(); }
+
+  const aliveEnemies = () => enemies.filter((e) => e.alive);
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const pdist = (e) => Math.hypot(e.x - player.x, e.z - player.z);
+  function syncMesh(e) {
+    if (!e.group) return;
+    e.group.position.set(e.x, gy(e.x, e.z), e.z);
+    e.group.rotation.y = e.yaw;
+  }
+
+  // ---------- DOM: nameplates + floating combat text ----------
+  const css = document.createElement('style');
+  css.textContent = [
+    '.owfp{position:absolute;left:0;top:0;display:none;pointer-events:none;text-align:center;white-space:nowrap;font:600 10px/1.15 inherit;color:#f1d7d0;text-shadow:0 1px 2px #000,0 0 5px #000;z-index:6}',
+    '.owfp .n{display:block;letter-spacing:.04em}.owfp .n b{color:#e7a08c;font-weight:700}',
+    '.owfp .hb{display:block;width:46px;height:4px;margin:2px auto 0;border-radius:2px;background:rgba(0,0,0,.65);border:1px solid rgba(0,0,0,.5);overflow:hidden}',
+    '.owfp .hb i{display:block;height:100%;background:linear-gradient(90deg,#b3372a,#e0583f)}',
+    '.owfp .db{display:block;margin-top:2px;font-size:8.5px;letter-spacing:.06em;color:#e9c4ff}',
+    '.owfp.tgt .n{color:#ffe2a0}.owfp.tgt .hb{width:56px;height:5px;border-color:rgba(240,196,106,.9);box-shadow:0 0 6px rgba(240,196,106,.55)}',
+    '.owfct{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font:800 17px/1 inherit;color:#fff;text-shadow:0 2px 3px #000,0 0 6px #000;z-index:7;will-change:transform,opacity}',
+    '.owfct.crit{font-size:23px;color:#ffd35a}.owfct.heal{color:#8fe08a;font-size:16px}.owfct.dot{font-size:13px;color:#e3b8ff}.owfct.taken{color:#ff7a66;font-size:16px}',
+    '.owfct.block{color:#9fd0ff;font-size:13px}.owfct.debuff{font-size:11px;color:#e9c4ff;font-weight:700;letter-spacing:.05em}.owfct.buff{font-size:11px;color:#a9e3ff;font-weight:700;letter-spacing:.05em}',
+    '.owfct.miss{font-size:12px;color:#cfc8bb}',
+  ].join('\n');
+  document.head.appendChild(css);
+  const wui = document.getElementById('wui') || document.body;
+  for (const e of enemies) {
+    const el = document.createElement('div'); el.className = 'owfp';
+    el.innerHTML = '<span class="n"></span><span class="hb"><i></i></span><span class="db"></span>';
+    el.querySelector('.n').innerHTML = ''; const nm = document.createElement('span'); nm.textContent = e.name + ' · '; const lv = document.createElement('b'); lv.textContent = 'Lv ' + e.level; el.querySelector('.n').append(nm, lv);
+    wui.appendChild(el); e.plate = el;
+  }
+  const fcts = [];
+  function fct(x, y, z, text, cls, follow) {
+    const el = document.createElement('div'); el.className = 'owfct' + (cls ? ' ' + cls : ''); el.textContent = text;
+    wui.appendChild(el);
+    fcts.push({ el, x: x + rnd(-0.3, 0.3), y, z, t: 0, life: cls === 'crit' ? 1.25 : 1.0, follow: follow || null, oy: 0 });
+    if (fcts.length > 40) { const f = fcts.shift(); f.el.remove(); }
+  }
+  const sc = { x: 0, y: 0, vis: false };
+  function project(x, y, z) { camera.worldToScreen(x, y, z, sc); return sc; }
+
+  // ---------- loot pouches ----------
+  const pouches = [];
+  function dropPouch(e) {
+    const copper = ri(e.copperRange[0], e.copperRange[1]);
+    const items = [];
+    for (const l of e.lootTable) if (Math.random() < l.chance) {
+      const it = rpg.getItem(l.id); if (!it) continue;
+      if (it.kind === 'equipment' && rpg.owns(l.id)) continue;   // no duplicate unique gear
+      items.push({ id: l.id, qty: 1 });
+    }
+    const g = new THREE.Group(); g.position.set(e.x, gy(e.x, e.z), e.z); root.add(g);
+    add(g, new THREE.SphereGeometry(0.22, 8, 6), PM.sack, 0, 0.2, 0).scale.set(1, 0.85, 1);
+    add(g, new THREE.CylinderGeometry(0.07, 0.11, 0.1, 6), PM.sack, 0, 0.4, 0);
+    add(g, new THREE.CylinderGeometry(0.09, 0.09, 0.03, 8), PM.coin, 0.2, 0.03, 0.12);
+    add(g, new THREE.SphereGeometry(0.55, 10, 8), PM.sackGlow, 0, 0.25, 0);
+    const p = { g, x: e.x, z: e.z, copper, items, t: 0, from: e.name, level: e.level };
+    pouches.push(p);
+    emit('lootDrop', { enemy: e, pouch: p, copper, items: items.slice(), position: { x: e.x, z: e.z } });
+    return p;
+  }
+  function lootPouch(p) {
+    const i = pouches.indexOf(p); if (i < 0) return;
+    pouches.splice(i, 1); root.remove(p.g);
+    rpg.addCoin(p.copper);
+    const got = [];
+    for (const it of p.items) { const n = rpg.addItem(it.id, it.qty); if (n > 0) { const d = rpg.getItem(it.id); got.push((n > 1 ? n + 'x ' : '') + d.name); } }
+    ui.toast('Looted: ' + formatCoin(p.copper) + (got.length ? ' · ' + got.join(', ') : ''));
+    emit('loot', { pouch: p, copper: p.copper, items: p.items.slice() });
+  }
+
+  // ---------- damage resolution ----------
+  let combatT = 0;          // seconds since last combat action
+  let basicCd = 0;
+  const markCombat = () => { combatT = 0; };
+  function aggro(e, why) {
+    if (!e.alive) return;
+    if (e.state !== 'chase' && e.state !== 'attack') { e.state = 'chase'; e.awake = true; emit('aggro', { enemy: e, reason: why || 'damage' }); }
+    e.engagedT = 6;
+  }
+  function applyDamage(e, amount, o = {}) {
+    if (!e.alive || amount <= 0 && !o.allowZero) return 0;
+    const dmg = Math.max(0, Math.round(amount));
+    e.hp = Math.max(0, e.hp - dmg); e.hitFlash = 0.15; markCombat();
+    fct(e.x, e.height + 0.55 + (o.dy || 0), e.z, o.text || String(dmg), o.crit ? 'crit' : (o.cls || ''));
+    emit('hit', { enemy: e, amount: dmg, isCrit: !!o.crit, source: o.source || 'basic', skillId: o.skillId || null });
+    if (e.hp <= 0) kill(e, o.source || 'basic'); else aggro(e, 'hit');
+    return dmg;
+  }
+  // Basic swings arrive through the existing player swing (rpg.js already scaled it by Attack and rolled the crit).
+  function basicHit(e, dmg, fx, fz, knock) {
+    if (!e.alive) return false;
+    const mods = skills ? skills.getStatModifiers(e.id) : { defensePct: 0, damageTakenPct: 0, damageTakenFlatPct: 0 };
+    const def = Math.max(0, e.defense * (1 + (mods.defensePct || 0)));
+    const mit = Math.min(0.75, def / (def + 100));
+    const final = Math.max(1, Math.round(dmg * (1 - mit) * Math.max(0, 1 + (mods.damageTakenPct || 0)) * (1 - Math.min(0.9, Math.max(0, mods.damageTakenFlatPct || 0)))));
+    if (knock) { const l = Math.hypot(e.x - fx, e.z - fz) || 1; e.kx += (e.x - fx) / l * knock * 1.2; e.kz += (e.z - fz) / l * knock * 1.2; }
+    applyDamage(e, final, { crit: !!(rpg && rpg.combat && rpg.combat.lastCrit), source: 'basic' });
+    return true;
+  }
+  function kill(e, source) {
+    if (!e.alive) return;
+    e.alive = false; e.targetable = false; e.state = 'dead'; e.awake = false; e.deadT = 0; e.hp = 0;
+    if (e.tele) e.tele.visible = false;
+    if (skills) skills.clearEffects(e.id);
+    if (targeting && targeting.current === e) { targeting.current = null; targeting.locked = false; }
+    emit('death', { enemy: e, source });
+    const before = rpg.getLevel();
+    rpg.addXp(e.xpReward);
+    ui.toast(e.name + ' defeated · +' + e.xpReward + ' XP');
+    dropPouch(e);
+    void before;
+  }
+  function respawn(e) {
+    e.alive = true; e.targetable = true; e.state = 'idle'; e.hp = e.maxHp; e.x = e.home.x; e.z = e.home.z; e.awake = false; e.windup = 0; e.kx = e.kz = 0;
+    if (e.group) { e.group.visible = true; e.group.rotation.x = 0; e.group.scale.setScalar(1); }
+    syncMesh(e);
+    emit('respawn', { enemy: e, object: e.group, respawn: true });
+    emit('spawn', { enemy: e, object: e.group, respawn: true });
+  }
+  function resetEnemy(e) {
+    if (!e.alive) return;
+    e.state = 'return'; e.windup = 0; if (e.tele) e.tele.visible = false;
+  }
+  function resetAll() { for (const e of enemies) if (e.alive && (e.state === 'chase' || e.state === 'attack')) resetEnemy(e); }
+
+  // skills.js events -> enemy HP / floating text
+  bus.on('skills:hit', (d) => {
+    if (!d || d.casterId !== 'player') return;
+    const e = enemies.find((x) => x.id === d.targetId); if (!e || !e.alive) return;
+    applyDamage(e, d.final, { crit: d.isCrit, source: 'skill', skillId: d.skillId });
+  });
+  bus.on('skills:tick', (d) => {
+    if (!d) return;
+    if (d.kind === 'dot') {
+      const e = enemies.find((x) => x.id === d.targetId); if (!e || !e.alive) return;
+      applyDamage(e, d.amount, { cls: 'dot', source: 'dot', dy: 0.25 });
+      emit('dotTick', { enemy: e, effectId: d.effectId, name: d.name, amount: d.amount, stacks: d.stacks });
+    } else if (d.kind === 'hot' && d.targetId === 'player') {
+      fct(player.x, 2.1, player.z, '+' + d.amount, 'heal');
+    }
+  });
+  bus.on('skills:heal', (d) => { if (d && d.targetId === 'player' && d.amount > 0) fct(player.x, 2.0, player.z, '+' + d.amount + (d.lifesteal ? '' : ''), 'heal'); });
+  bus.on('skills:effect', (d) => {
+    if (!d || !d.effect || d.action === 'expired' || d.action === 'removed') return;
+    const e = enemies.find((x) => x.id === d.targetId);
+    if (e && e.alive) fct(e.x, e.height + 1.0, e.z, d.effect.name + (d.effect.stacks > 1 ? ' x' + d.effect.stacks : ''), 'debuff');
+    else if (d.targetId === 'player') fct(player.x, 2.35, player.z, d.effect.name, 'buff');
+  });
+
+  // ---------- targeting helpers ----------
+  function currentTarget() {
+    const t = targeting && targeting.current;
+    if (t && t.owEnemy && t.alive) return t;
+    return null;
+  }
+  function nearestEnemy(maxEdge, from) {
+    const o = from || player; let best = null, bd = Infinity;
+    for (const e of enemies) { if (!e.alive) continue; const d = Math.hypot(e.x - o.x, e.z - o.z) - e.radius; if (d <= maxEdge && d < bd) { bd = d; best = e; } }
+    return best;
+  }
+  function pickTarget(maxEdge) {
+    const t = currentTarget();
+    if (t && Math.hypot(t.x - player.x, t.z - player.z) - t.radius <= maxEdge) return t;
+    return nearestEnemy(maxEdge);
+  }
+  function face(e) { player.yaw = Math.atan2(e.x - player.x, e.z - player.z); }
+
+  // ---------- HUD buttons ----------
+  // c1 = equipped weapon skill, c2/c3 = first two class skills (by unlock level), ult = class ultimate.
+  function slotSkill(slot) {
+    if (!skills) return null;
+    if (slot === 'c1') return skills.getWeaponSkill();
+    const cls = skills.getClass();
+    if (slot === 'ult') return skills.listSkills({ category: 'class', classId: cls, slot: 'ultimate' })[0] || null;
+    const list = skills.listSkills({ category: 'class', classId: cls, slot: 'class' }).sort((a, b) => a.unlockLevel - b.unlockLevel);
+    return list[slot === 'c2' ? 0 : 1] || null;
+  }
+  let toastT = -99, clock = 0;
+  function say(msg, gap = 1.2) { if (clock - toastT < gap) return; toastT = clock; ui.toast(msg); }
+  const REASON = { cooldown: (s, c) => s.name + ' · ' + Math.ceil(c.remaining) + 's', gcd: () => '', locked_level: (s, c) => s.name + ' unlocks at Lv ' + c.unlockLevel,
+    wrong_weapon: (s) => s.name + ' needs its weapon', wrong_class: (s) => s.name + ' belongs to another class' };
+
+  function onAttack() {
+    if (!player.alive || player.locked) return false;
+    player.pressAttack(ctxRef);
+    return true;
+  }
+  let ctxRef = null;
+  function onSkill(slot) {
+    if (!skills || !player.alive || player.locked) return { ok: false };
+    const s = slotSkill(slot);
+    if (!s) { say('No skill in this slot yet'); return { ok: false, reason: 'empty' }; }
+    const chk = skills.canUse(s.id);
+    if (!chk.ok) { const m = REASON[chk.reason] ? REASON[chk.reason](s, chk) : ''; if (m) say(m); flashSlot(slot); return chk; }
+    const enemySide = s.targetType === 'enemy' || s.targetType === 'enemies_aoe';
+    let target = null, ids = [];
+    if (enemySide) {
+      const reach = s.targetType === 'enemies_aoe' ? AOE_RADIUS : SKILL_REACH;
+      target = pickTarget(reach + 1.2);
+      if (!target) {
+        const any = nearestEnemy(40);
+        say(any ? s.name + ' · out of range' : s.name + ' · no enemy in range'); flashSlot(slot); return { ok: false, reason: 'out_of_range' };
+      }
+      face(target);
+      if (s.targetType === 'enemies_aoe') {
+        ids = enemies.filter((e) => e.alive && (e === target || Math.hypot(e.x - target.x, e.z - target.z) <= AOE_RADIUS || Math.hypot(e.x - player.x, e.z - player.z) - e.radius <= AOE_RADIUS)).map((e) => e.id);
+      } else ids = [target.id];
+    }
+    const byId = {}; for (const e of enemies) byId[e.id] = { defense: e.defense };
+    const res = skills.cast(s.id, { targetId: target ? target.id : 'player', targets: ids, targetStatsById: byId, allies: ['player'] });
+    if (!res.ok) { const m = REASON[res.reason] ? REASON[res.reason](s, res) : ''; if (m) say(m); return res; }
+    markCombat();
+    if (enemySide) for (const e of enemies) if (e.alive && ids.includes(e.id)) aggro(e, 'skill');
+    // small lunge / swing feedback through the existing placeholder skill animation path
+    try { if (ctxRef && player.useSkill) { const keep = player.skillCd[slot]; player.skillCd[slot] = 0; player.useSkill(slot, ctxRef); player.skillCd[slot] = keep || 0; } } catch (e) { /* visual only */ }
+    emit('skillCast', { slot, skillId: s.id, name: s.name, skill: s, target, targets: ids, result: res });
+    return res;
+  }
+  const flashUntil = {};
+  function flashSlot(slot) { flashUntil[slot] = clock + 0.25; }
+
+  function updateButtons() {
+    if (!input || !input.setCooldown || !skills) return;
+    for (const slot of ['c1', 'c2', 'c3', 'ult']) {
+      const s = slotSkill(slot); const b = input.btns && input.btns[slot];
+      if (!s) { input.setCooldown(slot, 0, ''); if (b) b.el.style.opacity = '0.45'; continue; }
+      const cd = skills.getCooldown(s.id), gcd = skills.getGcd();
+      const lv = rpg.getLevel();
+      const locked = lv < s.unlockLevel;
+      let frac = 0, num = '';
+      if (cd > 0) { frac = Math.min(1, cd / Math.max(0.1, s.cooldownSec)); num = cd >= 1 ? String(Math.ceil(cd)) : cd.toFixed(1); }
+      else if (gcd > 0) frac = Math.min(1, gcd / 0.6) * 0.35;
+      input.setCooldown(slot, frac, num);
+      if (b) {
+        b.el.style.opacity = locked ? '0.45' : '1';
+        if (b.el.dataset.owSkill !== s.id) { b.el.dataset.owSkill = s.id; b.el.setAttribute('aria-label', s.name); b.el.title = s.name; }
+        b.el.style.filter = flashUntil[slot] > clock ? 'brightness(1.8)' : '';
+      }
+    }
+  }
+
+  // ---------- engaged (out-of-combat regen) ----------
+  function engaged(x, z, r = 11) {
+    if (combatT < 5 && enemies.some((e) => e.alive && (e.state === 'chase' || e.state === 'attack'))) return true;
+    for (const e of enemies) if (e.alive && (e.state === 'chase' || e.state === 'attack') && Math.hypot(e.x - (x == null ? player.x : x), e.z - (z == null ? player.z : z)) <= r + 4) return true;
+    return false;
+  }
+
+  // ---------- enemy AI ----------
+  function moveToward(e, tx, tz, sp, dt) {
+    const dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz);
+    if (d < 0.05) { e.moving = false; return d; }
+    const step = Math.min(d, sp * dt);
+    e.x += dx / d * step; e.z += dz / d * step; e.yaw = Math.atan2(dx, dz); e.moving = true;
+    return d - step;
+  }
+  function separate(e) {
+    for (const o of enemies) { if (o === e || !o.alive) continue; const dx = e.x - o.x, dz = e.z - o.z, d = Math.hypot(dx, dz), min = e.radius + o.radius + 0.2; if (d > 0.001 && d < min) { e.x += dx / d * (min - d) * 0.5; e.z += dz / d * (min - d) * 0.5; } }
+  }
+  function enemyStrike(e) {
+    const d = pdist(e) - e.radius;
+    e.tele.visible = false; e.windup = 0; e.atkCd = ATTACK_CD + rnd(0, 0.5);
+    if (!player.alive || d > e.attackRange + 0.6) { emit('attackMiss', { enemy: e }); return; }
+    // dodge i-frames / post-hit invulnerability are respected by player.takeHit
+    if (player.iframes || player.invuln > 0) { fct(player.x, 2.0, player.z, 'Dodged', 'miss'); return; }
+    const pm = skills ? skills.getStatModifiers(e.id) : { attackPct: 0 };
+    const pl = skills ? skills.getStatModifiers('player') : { defensePct: 0, defenseFlat: 0, damageTakenFlatPct: 0 };
+    let dmg = e.attack * (1 + (pm.attackPct || 0)) * rnd(0.9, 1.1);
+    const pdef = Math.max(0, ((rpg ? rpg.getStats().defense : 0) + (pl.defenseFlat || 0)) * (1 + (pl.defensePct || 0)));
+    dmg = dmg * (1 - Math.min(0.75, pdef / (pdef + 100))) * (1 - Math.min(0.9, Math.max(0, pl.damageTakenFlatPct || 0)));
+    dmg = Math.max(1, Math.round(dmg));
+    let blocked = 0;
+    if (skills) { const a = skills.absorbDamage('player', dmg); blocked = a.blocked; dmg = a.remaining; }
+    markCombat();
+    if (blocked > 0) fct(player.x + 0.4, 2.3, player.z, 'Shield ' + Math.round(blocked), 'block');
+    if (dmg <= 0) return;
+    // rpg.js wraps takeHit with its flat "-1 per Defense"; skills.js uses the scaling curve above, so hand rpg the raw value back.
+    const flat = rpg ? (rpg.getStats().defense || 0) : 0;
+    const before = player.hp;
+    player.takeHit(flat > 0 && !player.god ? dmg + flat : dmg, e.x, e.z, 0.6);
+    const dealt = Math.round(before - player.hp);
+    if (dealt > 0) fct(player.x, 2.0, player.z, '-' + dealt, 'taken');
+    emit('playerHit', { enemy: e, amount: dealt, blocked });
+  }
+  function updateEnemy(e, dt, t) {
+    if (!e.alive) {
+      e.deadT += dt;
+      if (e.group) {
+        const k = Math.min(1, e.deadT / 0.6); e.group.rotation.x = 0; e.rend.object.rotation.z = k * Math.PI / 2;
+        if (e.deadT > 2.2) e.group.visible = false;
+      }
+      e.respawnIn -= dt;
+      if (e.respawnIn <= 0 && pdist(e) > 22 && Math.hypot(player.x - e.home.x, player.z - e.home.z) > 22) { e.rend.object.rotation.z = 0; respawn(e); }
+      else if (e.respawnIn <= 0) e.respawnIn = 1.5;
+      e.plate.style.display = 'none';
+      return;
+    }
+    e.engagedT = Math.max(0, e.engagedT - dt);
+    const mods = skills ? skills.getStatModifiers(e.id) : { moveSpeedPct: 0, staggered: false };
+    const sp = e.def.speed * Math.max(0.1, 1 + (mods.moveSpeedPct || 0));
+    const dp = pdist(e), dh = Math.hypot(e.x - e.home.x, e.z - e.home.z);
+    const playerOK = player.alive && !player.locked;
+    e.moving = false;
+    if (e.kx || e.kz) { e.x += e.kx * dt; e.z += e.kz * dt; const f = Math.exp(-8 * dt); e.kx *= f; e.kz *= f; if (Math.abs(e.kx) < 0.01) e.kx = 0; if (Math.abs(e.kz) < 0.01) e.kz = 0; }
+    switch (e.state) {
+      case 'idle': {
+        if (playerOK && dp < e.aggroRadius) { aggro(e, 'proximity'); break; }
+        e.wanderT -= dt;
+        if (e.wanderTo) { if (moveToward(e, e.wanderTo.x, e.wanderTo.z, sp * 0.35, dt) < 0.1) e.wanderTo = null; }
+        else if (e.wanderT <= 0) { e.wanderT = rnd(3, 7); const a = Math.random() * 6.28, r = rnd(0.5, 2.6); e.wanderTo = { x: e.home.x + Math.cos(a) * r, z: e.home.z + Math.sin(a) * r }; }
+        break;
+      }
+      case 'chase': case 'attack': {
+        e.awake = true; markCombatSoft();
+        if (!player.alive || dh > e.leashRadius || dp > e.leashRadius + 6) { resetEnemy(e); break; }
+        e.yaw = Math.atan2(player.x - e.x, player.z - e.z);
+        if (mods.staggered) { e.windup = 0; if (e.tele) e.tele.visible = false; break; }
+        if (e.windup > 0) {
+          e.windup -= dt;
+          e.tele.visible = true; e.tele.material = PM.tele; const k = 1 - Math.max(0, e.windup) / TELEGRAPH; e.tele.scale.setScalar(0.8 + k * 0.6);
+          if (e.windup <= 0) enemyStrike(e);
+          break;
+        }
+        e.atkCd -= dt;
+        if (dp - e.radius <= e.attackRange - 0.4) {
+          e.state = 'attack';
+          if (e.atkCd <= 0) { e.windup = TELEGRAPH; e.tele.visible = true; emit('attackTelegraph', { enemy: e, windup: TELEGRAPH }); }
+        } else { e.state = 'chase'; moveToward(e, player.x, player.z, sp, dt); }
+        break;
+      }
+      case 'return': {
+        if (moveToward(e, e.home.x, e.home.z, sp * 1.25, dt) < 0.15) { e.state = 'idle'; e.awake = false; e.hp = e.maxHp; if (skills) skills.clearEffects(e.id); }
+        else e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.25 * dt);
+        // re-aggro only once back home, so a leashed enemy doesn't yo-yo
+        break;
+      }
+    }
+    separate(e);
+    syncMesh(e);
+    if (e.rend && e.rend.update) { try { e.rend.update(dt, t, e); } catch (err) { /* renderer error */ } }
+    if (e.hitFlash > 0) { e.hitFlash -= dt; e.rend.object.scale.setScalar(1 + e.hitFlash * 0.5); } else if (e.rend.object.scale.x !== 1) e.rend.object.scale.setScalar(1);
+  }
+  function markCombatSoft() { if (combatT > 1.5) combatT = 1.5; }
+
+  // ---------- player defeat: recover at the nearest safe roadside spot ----------
+  let recoverT = 0, recoverPending = false;
+  function checkDefeat(dt) {
+    const down = player.hp <= 0 || player.state === 'downed' || player.state === 'dead' || (death && death.state !== 'alive');
+    if (!down) { recoverPending = false; return; }
+    if (!recoverPending) { recoverPending = true; recoverT = 1.4; player.locked = true; resetAll(); ui.toast('You fall in the brush...'); }
+    recoverT -= dt;
+    if (recoverT > 0) return;
+    let best = SAFE_SPOTS[0], bd = Infinity;
+    for (const s of SAFE_SPOTS) { const d = Math.hypot(s.x - player.x, s.z - player.z); if (d < bd) { bd = d; best = s; } }
+    if (death) { death.state = 'alive'; death.scripted = false; }
+    try { ui.lastStand(false); } catch (e) { /* ignore */ }
+    player.setDowned(false); player.state = 'normal'; player.locked = false;
+    player.teleport(best.x, best.z, Math.PI); player.fullRestore();
+    camera.y = gy(best.x, best.z);
+    if (skills) skills.clearEffects('player');
+    for (const e of enemies) if (e.alive) { e.state = 'idle'; e.awake = false; e.windup = 0; e.hp = e.maxHp; if (e.tele) e.tele.visible = false; if (skills) skills.clearEffects(e.id); }
+    combatT = 99; recoverPending = false;
+    ui.toast('You come to on ' + best.name + ', whole again');
+    emit('playerRecovered', { spot: best });
+  }
+
+  // ---------- nameplates, combat text, pouches ----------
+  function updatePlates() {
+    const tgt = targeting && targeting.current;
+    for (const e of enemies) {
+      const el = e.plate, d = pdist(e);
+      if (!e.alive || d > 34 || recoverPending) { el.style.display = 'none'; continue; }
+      project(e.x, gy(e.x, e.z) + e.height + 0.55, e.z);
+      if (!sc.vis) { el.style.display = 'none'; continue; }
+      el.style.display = 'block';
+      el.style.opacity = String(Math.max(0.12, Math.min(1, (34 - d) / 12)));
+      const hw = el.offsetWidth / 2 + 4, cx = Math.max(hw, Math.min(innerWidth - hw, sc.x));
+      el.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + sc.y.toFixed(1) + 'px,0) translate(-50%,-100%)';
+      el.querySelector('.hb i').style.width = (100 * e.hp / e.maxHp).toFixed(1) + '%';
+      const isT = tgt === e; if (el.classList.contains('tgt') !== isT) el.classList.toggle('tgt', isT);
+      const tags = skills ? skills.getEffects(e.id).filter((x) => x.kind !== 'buff').map((x) => x.name + (x.stacks > 1 ? ' ' + x.stacks : '')) : [];
+      const txt = tags.join(' · '); const db = el.querySelector('.db'); if (db.textContent !== txt) db.textContent = txt;
+    }
+  }
+  function updateFcts(dt) {
+    for (let i = fcts.length - 1; i >= 0; i--) {
+      const f = fcts[i]; f.t += dt;
+      if (f.t >= f.life) { f.el.remove(); fcts.splice(i, 1); continue; }
+      const k = f.t / f.life;
+      project(f.x, f.y + k * 1.1, f.z);
+      if (!sc.vis) { f.el.style.display = 'none'; continue; }
+      f.el.style.display = 'block';
+      f.el.style.opacity = String(k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3);
+      f.el.style.transform = 'translate3d(' + sc.x.toFixed(1) + 'px,' + sc.y.toFixed(1) + 'px,0) translate(-50%,-100%)';
+    }
+  }
+  function updatePouches(dt, t) {
+    for (let i = pouches.length - 1; i >= 0; i--) {
+      const p = pouches[i]; p.t += dt;
+      p.g.rotation.y = t * 1.2; p.g.position.y = gy(p.x, p.z) + 0.05 + Math.sin(t * 3) * 0.05;
+      if (p.t > LOOT_LIFE) { root.remove(p.g); pouches.splice(i, 1); continue; }
+      if (player.alive && !recoverPending && Math.hypot(p.x - player.x, p.z - player.z) <= LOOT_PICKUP_R && p.t > 0.5) lootPouch(p);
+    }
+  }
+
+  let time = 0;
+  function update(dt) {
+    time += dt; clock += dt; combatT += dt; basicCd = Math.max(0, basicCd - dt);
+    for (const e of enemies) updateEnemy(e, dt, time);
+    checkDefeat(dt);
+    updatePouches(dt, time);
+    updatePlates();
+    updateFcts(dt);
+    updateButtons();
+  }
+
+  const api = {
+    update, on, registerEnemyRenderer, engaged, onAttack, onSkill, slotSkill,
+    enemies, camps: CAMPS, kinds: KINDS, pouches, lootPouch, safeSpots: SAFE_SPOTS,
+    setCtx(c) { ctxRef = c; },
+    target: () => currentTarget() || nearestEnemy(SKILL_REACH),
+    state: () => ({ enemies: enemies.map((e) => ({ id: e.id, camp: e.camp, kind: e.kind, name: e.name, level: e.level, hp: e.hp, maxHp: e.maxHp, state: e.state, alive: e.alive, x: +e.x.toFixed(2), z: +e.z.toFixed(2), home: e.home, respawnIn: +e.respawnIn.toFixed(1) })),
+      pouches: pouches.map((p) => ({ x: p.x, z: p.z, copper: p.copper, items: p.items })), engaged: engaged(), combatT: +combatT.toFixed(1) }),
+    debugKill(id) { const e = enemies.find((x) => x.id === id || x.kind === id); if (e) applyDamage(e, 1e6, { source: 'debug' }); },
+  };
+  return api;
+}

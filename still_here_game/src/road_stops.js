@@ -216,6 +216,8 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     '.rsnp{position:absolute;left:0;top:0;transform:translate(-50%,-100%);text-align:center;white-space:nowrap;display:none;text-shadow:0 1px 3px #000,0 0 6px #000}',
     '.rsnp .mk{display:block;font-size:20px;font-weight:800;line-height:1;color:#f0c46a}',
     '.rsnp .mk.turn{color:#9fd39a}.rsnp .mk.prog{color:#b9b1a4;font-size:15px}',
+    '#rsDlg .selltabs{display:flex;gap:6px;margin:2px 0 8px}#rsDlg .selltabs button{flex:1;padding:9px 10px}#rsDlg .selltabs button.on{background:rgba(201,154,74,.38);border-color:#f0c46a}',
+    '#rsDlg .worn{font-size:10.5px;color:var(--dim);margin-top:6px;font-style:italic}',
     '.rsnp .nm{display:block;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--bone)}',
   ].join('\n');
   document.head.appendChild(css);
@@ -272,8 +274,32 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
         const p = mk('div', null, r); p.className = 'p'; p.innerHTML = (st.discount ? '<s>' + coinText(it.price) + '</s>' : '') + formatCoin(price);
         r.append(btn(owned ? 'Owned' : 'Buy', () => buy(id), owned ? 'sec' : '', owned || !rpg.canAfford(price)));
       }
+      const tabs = mk('div', null, dlg); tabs.className = 'selltabs'; dlg.insertBefore(tabs, shop);
+      const tb = btn('Buy', () => { shopTab = 'buy'; openPanel('shop'); }, shopTab === 'buy' ? 'on' : 'sec');
+      const ts = btn('Sell', () => { shopTab = 'sell'; openPanel('shop'); }, shopTab === 'sell' ? 'on' : 'sec');
+      tabs.append(tb, ts);
+      if (shopTab === 'sell') {
+        who.textContent = 'Rusk\'s Cart · Sell';
+        tx.textContent = 'Rusk pays fair coin for salvage, spare goods and gear you are not wearing.';
+        shop.innerHTML = '';
+        const bag = rpg.getInventory().filter((b) => sellValue(b.item) > 0);
+        if (!bag.length) { const e = mk('div', null, shop); e.className = 'it'; e.innerHTML = '<div class="n"><b>Nothing to sell</b><span>Salvage from roadside kills and spare goods show up here.</span></div>'; }
+        for (const b of bag) {
+          const it = b.item, v = sellValue(it);
+          const r = mk('div', null, shop); r.className = 'it'; r.dataset.sell = b.id;
+          const n = mk('div', null, r); n.className = 'n'; n.innerHTML = '<b></b><span></span>';
+          n.querySelector('b').textContent = it.name + (b.qty > 1 ? ' ×' + b.qty : '');
+          n.querySelector('span').textContent = (it.kind === 'equipment' ? 'Spare gear · ' : '') + coinText(v) + ' each';
+          const p = mk('div', null, r); p.className = 'p'; p.innerHTML = formatCoin(v);
+          r.append(btn('Sell', () => sell(b.id, 1)));
+          if (b.qty > 1) r.append(btn('All', () => sell(b.id, b.qty), 'sec'));
+        }
+        const worn = Object.values(rpg.getEquipment()).map((id) => ITEMS[id] && ITEMS[id].name).filter(Boolean);
+        if (worn.length) { const w = mk('div', null, dlg); w.className = 'worn'; w.textContent = 'Worn and protected (take it off in Bag / Stats to sell): ' + worn.join(', '); }
+      }
       const purse = mk('div', null, dlg); purse.className = 'purse'; purse.innerHTML = 'Your coin: ' + formatCoin(copper());
       row.append(btn('Back', () => openPanel('rusk'), 'sec'), btn('Leave', closePanel, 'sec'));
+      dlg.append(row);   // keep Back / Leave under the Buy / Sell lists
     }
   }
 
@@ -292,6 +318,26 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     ui.toast('Dropped Spools · +15 copper · 10% off at Rusk\'s cart' + (where === 'bag' ? ' · Wrist-Wraps added to bag' : ''));
     rpg.addXp(QUEST_XP.rusk);
     openPanel('rusk');
+  }
+  // Rusk's Sell tab: only unequipped bag stacks are listed, so worn gear can never be sold from here.
+  let shopTab = 'buy';
+  function sellValue(it) {
+    if (!it || it.kind === 'quest') return 0;
+    if (it.sell > 0) return it.sell;
+    if (it.price > 0) return Math.max(1, Math.round(it.price * 0.5));
+    if (it.id === 'broth') return 4;
+    return 0;
+  }
+  function sell(id, qty = 1) {
+    const it = ITEMS[id], v = sellValue(it);
+    const have = (rpg.getInventory().find((b) => b.id === id) || { qty: 0 }).qty;   // bag only, never worn gear
+    qty = Math.min(qty, have);
+    if (!it || v <= 0 || qty <= 0) { ui.toast('Rusk will not buy that'); return false; }
+    if (!rpg.removeItem(id, qty)) return false;
+    rpg.addCoin(v * qty);
+    ui.toast('Sold ' + (qty > 1 ? qty + 'x ' : '') + it.name + ' · +' + coinText(v * qty));
+    openPanel('shop');
+    return true;
   }
   function buy(id) {
     const it = ITEMS[id]; if (it.kind === 'equipment' && rpg.owns(id)) return;
@@ -493,7 +539,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
 
   const api = {
     update, state: () => JSON.parse(JSON.stringify(st)), stops: STOPS, fen, spool, groups: { mabry, rusk },
-    interact, open: openPanel, close: closePanel, buy, useItem,
+    interact, open: openPanel, close: closePanel, buy, sell, sellValue, useItem,
     reset() { st = fresh(); save(); rpg.reset(); syncPickups(); closeDrawer(); closePanel(); refreshHud(); },
     giveCopper(n) { rpg.addCoin(n); },
     openDrawer, closeDrawer, rpg,

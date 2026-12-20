@@ -47,6 +47,14 @@ export const ITEMS = {
   salve: { id: 'salve', name: 'Bitter-Root Salve', kind: 'consumable', heal: 30, price: 6, stackable: true, maxStack: 20, tip: 'Stings going on. Closes a shallow bite fast. Restores 30 HP.' },
   kit: { id: 'kit', name: 'Hearth-Wool & Wire Kit', kind: 'consumable', utility: 'repair', price: 8, stackable: true, maxStack: 20, tip: 'Tightens loose straps on your gear—or a family\'s bone-kin, if you have the stomach.' },
   fen_rime: { id: 'fen_rime', name: 'Fen-Rime Bundle', kind: 'quest', stackable: true, maxStack: 20, tip: 'Pale-green leaves, smells like crushed pine and vinegar.' },
+  // Open-world combat loot (ow_combat.js). sell = copper Rusk pays per unit at his cart.
+  hound_pelt: { id: 'hound_pelt', name: 'Pulled Hound Pelt', kind: 'material', sell: 45, stackable: true, maxStack: 40, tip: 'Coarse moor-dog hide, torn where it dragged. Rusk buys these.' },
+  cracked_fang: { id: 'cracked_fang', name: 'Cracked Moor Fang', kind: 'material', sell: 70, stackable: true, maxStack: 40, tip: 'Snapped at the root. Carvers buy them for buttons and toggles.' },
+  bog_sinew: { id: 'bog_sinew', name: 'Bog-Cured Sinew', kind: 'material', sell: 110, stackable: true, maxStack: 40, tip: 'Tough cord dried dark over peat smoke. Good for stitching hide.' },
+  wire_scrap: { id: 'wire_scrap', name: 'Tarnished Wire Scrap', kind: 'material', sell: 250, stackable: true, maxStack: 40, tip: 'Short lengths of binding wire, still springy under the tarnish.' },
+  peatcutter_axe: { id: 'peatcutter_axe', name: 'Peat-Cutter Hand Axe', kind: 'equipment', slot: 'weapon', stats: { attack: 3 }, sell: 220, stackable: false, tip: 'A turf-cutter\'s short axe, edge kept keen. +3 Attack.' },
+  corded_girdle: { id: 'corded_girdle', name: 'Corded Hide Girdle', kind: 'equipment', slot: 'chest', stats: { defense: 2, maxHp: 6 }, sell: 180, stackable: false, tip: 'Layered hide cinched with cord. +2 Defense, +6 Max HP.' },
+  lantern_charm: { id: 'lantern_charm', name: 'Roadside Lantern Charm', kind: 'equipment', slot: 'trinket', stats: { defense: 1, maxHp: 8 }, sell: 200, stackable: false, tip: 'A tiny brass lantern on a cord, carried for luck on the night road. +1 Defense, +8 Max HP.' },
   wire_spool: { id: 'wire_spool', name: 'Binding Wire Spool', kind: 'quest', stackable: true, maxStack: 20, tip: 'Tarnished brass coil of good binding wire.' },
 };
 export const getItem = (id) => ITEMS[id] || null;

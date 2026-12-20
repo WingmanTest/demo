@@ -29,6 +29,7 @@ import { createRpg } from 'sh/rpg';
 import { createSkills } from 'sh/skills';
 import { createNavMap } from 'sh/nav_map';
 import { createSocial } from 'sh/mmo_social';
+import { createOwCombat } from 'sh/ow_combat';
 
 function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui) {
   const btn = document.getElementById('owbtn');
@@ -156,14 +157,19 @@ async function boot() {
   // MMO social layer (player nameplates, quick-chat/emotes, party, party dots on the map): open world only, in mmo_social.js.
   let social = null;
   if (isOpenWorld) { try { social = createSocial({ mp, player, camera, level, rpg, skills, navMap, ui }); } catch (e) { console.warn('[social] skipped:', e); } }
+  // Open-world combat, skills & loot loop (enemy camps on the southern Corrick road): open world only, in ow_combat.js.
+  let owCombat = null;
   if (!mp) { const cs = document.getElementById('netstat'); if (cs) cs.style.display = 'none'; }
   const music = initMusic(DBG.qs); // v15: ambient walking track, starts on first tap
   const voice = initVoice(music, DBG.qs); quest.voice = voice; // v16: Homesteader intro voice (shares the music context)
-  window.__game = { social, rpg, skills, roadStops, navMap, isOpenWorld, ow, dayNight, music, voice, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
+  window.__game = { owCombat, social, rpg, skills, roadStops, navMap, isOpenWorld, ow, dayNight, music, voice, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
 
   // enemy bars
   const bars = new Map(); for (const f of foes.list) bars.set(f, ui.makeFoeBar(f.kind === 'boss'));
+  // open-world enemies join foes.list after the prologue foe bars are built (they carry their own nameplates in ow_combat.js)
+  if (isOpenWorld && rpg && skills) { try { owCombat = createOwCombat({ gfx, level, player, camera, ui, rpg, skills, foes, targeting, input, death }); owCombat.setCtx(ctx); } catch (e) { console.warn('[ow combat] skipped:', e); } }
 
+  window.__game.owCombat = owCombat;
   // boss death -> collapse -> scripted death
   bus.on('foeDied', async (d) => {
     if (d.foe.kind !== 'boss') return;
@@ -252,6 +258,7 @@ async function boot() {
       time += dt;
       for (const e of events) {
         if (e.type === 'attack') { player.pressAttack(ctx); }
+        else if (e.type === 'skill' && owCombat) { owCombat.onSkill(e.id); }   // open world: real skills from skills.js
         else if (e.type === 'skill') { if (player.useSkill(e.id, ctx) && time - lockedToastT > 6) { lockedToastT = time; ui.toast('Skill slots are placeholders: they target and close in, kits come later'); } }
         else if (e.type === 'dodge') { if (player.pressDodge(e.dx, e.dz)) ui.hideHint(); }
         else if (e.type === 'tap') { if (!quest.onTap(e.x, e.y)) targeting.tapLock(e.x, e.y, player, foes, camera); }
@@ -277,8 +284,9 @@ async function boot() {
     if (skills) skills.tick(dt);
     if (navMap) navMap.update();
     if (social) social.update();
+    if (owCombat && !dlg) owCombat.update(dt);
     for (const f of foes.list) {
-      const b = bars.get(f);
+      const b = bars.get(f); if (!b) continue;   // open-world enemies draw their own nameplates (ow_combat.js)
       if (f.targetable || f.state === 'rising') { camera.worldToScreen(f.x, level.terrainY(f.x, f.z) + f.height + 0.45, f.z, sc); b.fill.style.width = (100 * f.hp / f.maxHp) + '%'; ui.place(b.el, sc.x, sc.y, sc.vis && f.state !== 'rising'); }
       else b.el.style.display = 'none';
     }
