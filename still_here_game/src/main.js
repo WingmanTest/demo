@@ -25,6 +25,7 @@ import { DayNightCycle } from 'sh/daynight';
 import { OpenWorldLevel, OpenWorldBuilder } from 'sh/openworld';
 import { ZONES } from 'sh/openworld_data';
 import { createRoadStops } from 'sh/road_stops';
+import { createRpg } from 'sh/rpg';
 
 function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui) {
   const btn = document.getElementById('owbtn');
@@ -139,12 +140,14 @@ async function boot() {
   }
   const owHud = setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui);
   // Corrick south road stops (Mabry Tull, Rusk): open world only, self-contained in road_stops.js
-  let roadStops = null;
-  if (isOpenWorld) { try { roadStops = createRoadStops({ gfx, level, player, ui, camera }); } catch (e) { console.warn('[road stops] skipped:', e); } }
+  // Core RPG & economy engine (XP, levels, stats, inventory, equipment, copper/silver/gold): open world only, so the prologue is untouched.
+  let rpg = null, roadStops = null;
+  if (isOpenWorld) { try { rpg = createRpg({ player, ui }); } catch (e) { console.warn('[rpg] skipped:', e); } }
+  if (isOpenWorld && rpg) { try { roadStops = createRoadStops({ gfx, level, player, ui, camera, rpg }); } catch (e) { console.warn('[road stops] skipped:', e); } }
   if (!mp) { const cs = document.getElementById('netstat'); if (cs) cs.style.display = 'none'; }
   const music = initMusic(DBG.qs); // v15: ambient walking track, starts on first tap
   const voice = initVoice(music, DBG.qs); quest.voice = voice; // v16: Homesteader intro voice (shares the music context)
-  window.__game = { roadStops, isOpenWorld, ow, dayNight, music, voice, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
+  window.__game = { rpg, roadStops, isOpenWorld, ow, dayNight, music, voice, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
 
   // enemy bars
   const bars = new Map(); for (const f of foes.list) bars.set(f, ui.makeFoeBar(f.kind === 'boss'));

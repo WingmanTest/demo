@@ -1,0 +1,283 @@
+// Still Here core RPG & economy engine: XP / levels, stats, copper-silver-gold wallet, item registry, stackable inventory,
+// equipment slots, timed buffs, persistence. Pure data + logic, no DOM of its own (the temporary open-world corner strip and
+// Bag / Stats drawer live in road_stops.js). Astra's Phase 20 HUD / inventory / equipment screens plug in through the API and
+// the 'rpg:change' / 'rpg:levelup' events documented in /workspace/still_here/docs/rpg_engine_api.md.
+//
+// Canon anchors: level cap 60 (bible 6.1); XP curve values are placeholders (bible 6.2 leaves them undecided).
+// Base Lv 1 max HP = CFG.player.hp (120). Roadside gear keeps its approved max-HP bonuses (shoulder wrap +6, wrist-wraps +4,
+// jerkin +12, foot-wraps +4). Currency: integer copper, 100c = 1s, 100s = 1g.
+import { bus } from 'sh/events';
+
+export const SAVE_KEY = 'sh_rpg_v1';
+export const LEGACY_ROAD_KEY = 'sh_road_stops_v1';
+export const MAX_LEVEL = 60;
+export const SLOTS = ['weapon', 'chest', 'shoulders', 'wrists', 'feet', 'trinket'];
+export const SLOT_NAMES = { weapon: 'Weapon', chest: 'Chest', shoulders: 'Shoulders', wrists: 'Wrists', feet: 'Feet', trinket: 'Trinket' };
+export const STAT_NAMES = { maxHp: 'Max HP', attack: 'Attack', defense: 'Defense', critChance: 'Crit' };
+
+// XP needed to go from level L to L+1: 100, 175, 250, 325 ... (+75 per level). Mabry 60 + Rusk 75 = 135 -> Lv 2 with 35/175.
+export function xpToNext(level) { return level >= MAX_LEVEL ? 0 : 100 + 75 * (level - 1); }
+// Base (ungeared) stats at a level. Lv 1 = 120 HP / 10 Attack / 0 Defense / 5% crit; each level +10 HP, +2 Attack, +1 Defense.
+export function baseStats(level) {
+  const n = Math.max(0, level - 1);
+  return { maxHp: 120 + 10 * n, attack: 10 + 2 * n, defense: 1 * n, critChance: Math.min(0.25, 0.05 + 0.0025 * n) };
+}
+export const LEVEL_GAIN = { maxHp: 10, attack: 2, defense: 1 };
+
+// ---------- coin ----------
+export function splitCoin(copper) { const n = Math.max(0, Math.floor(copper || 0)); return { g: Math.floor(n / 10000), s: Math.floor((n % 10000) / 100), c: n % 100 }; }
+export function formatCoin(copper) { const { g, s, c } = splitCoin(copper); const o = []; if (g) o.push(g + 'g'); if (s) o.push(s + 's'); if (c || !o.length) o.push(c + 'c'); return o.join(' '); }
+export function formatCoinHtml(copper) {
+  const { g, s, c } = splitCoin(copper); const o = [];
+  if (g) o.push('<b class="cg">' + g + 'g</b>');
+  if (s) o.push('<b class="cs">' + s + 's</b>');
+  if (c || !o.length) o.push('<b class="cc">' + c + 'c</b>');
+  return '<span class="coin">' + o.join(' ') + '</span>';
+}
+
+// ---------- item registry ----------
+// kind: consumable | equipment | quest | material. price is in copper (vendor base price).
+export const ITEMS = {
+  otis_sword: { id: 'otis_sword', name: "Otis Pye's Iron Sword", kind: 'equipment', slot: 'weapon', stats: {}, stackable: false, starter: true, tip: 'Plain iron, gifted at Pye\'s Bend. Honest weight, honest edge.' },
+  shoulders: { id: 'shoulders', name: 'Wool-Lined Shoulder Wrap', kind: 'equipment', slot: 'shoulders', stats: { maxHp: 6 }, stackable: false, tip: 'Mabry\'s boy outgrew it years back. Warm wool over the shoulders.' },
+  wrists: { id: 'wrists', name: 'Worn Leather Wrist-Wraps', kind: 'equipment', slot: 'wrists', stats: { maxHp: 4 }, stackable: false, tip: 'Stitched by Rusk from good binding wire and scrap leather.' },
+  jerkin: { id: 'jerkin', name: 'Patched Hide Jerkin', kind: 'equipment', slot: 'chest', stats: { maxHp: 12 }, price: 24, stackable: false, tip: 'Boiled moor-hide stitched over wool. Stops a stray\'s teeth; won\'t stop a spear.' },
+  boots: { id: 'boots', name: 'Rawhide Foot-Wraps', kind: 'equipment', slot: 'feet', stats: { maxHp: 4 }, price: 16, stackable: false, tip: 'Keeps wet peat out of your toes for half a day.' },
+  broth: { id: 'broth', name: 'Smoked Peat-Broth', kind: 'consumable', heal: 25, stackable: true, maxStack: 20, tip: 'Restores 25 HP. Thick, smoky, better warm.' },
+  salve: { id: 'salve', name: 'Bitter-Root Salve', kind: 'consumable', heal: 30, price: 6, stackable: true, maxStack: 20, tip: 'Stings going on. Closes a shallow bite fast. Restores 30 HP.' },
+  kit: { id: 'kit', name: 'Hearth-Wool & Wire Kit', kind: 'consumable', utility: 'repair', price: 8, stackable: true, maxStack: 20, tip: 'Tightens loose straps on your gear—or a family\'s bone-kin, if you have the stomach.' },
+  fen_rime: { id: 'fen_rime', name: 'Fen-Rime Bundle', kind: 'quest', stackable: true, maxStack: 20, tip: 'Pale-green leaves, smells like crushed pine and vinegar.' },
+  wire_spool: { id: 'wire_spool', name: 'Binding Wire Spool', kind: 'quest', stackable: true, maxStack: 20, tip: 'Tarnished brass coil of good binding wire.' },
+};
+export const getItem = (id) => ITEMS[id] || null;
+
+const fresh = () => ({ v: 1, level: 1, xp: 0, copper: 0, inv: {}, equipment: { weapon: 'otis_sword' }, buffs: [], migrated: false });
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const int = (n, d = 0) => (Number.isFinite(+n) ? Math.floor(+n) : d);
+
+export function createRpg({ player = null, ui = null, storage = null } = {}) {
+  const store = storage || (() => { try { return window.localStorage; } catch (e) { return null; } })();
+  const read = (k) => { try { const r = store && store.getItem(k); return r ? JSON.parse(r) : null; } catch (e) { return null; } };
+  const write = (k, v) => { try { if (store) store.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked: session only */ } };
+
+  let st = fresh();
+  const saved = read(SAVE_KEY);
+  if (saved && saved.v === 1) {
+    st = Object.assign(fresh(), saved);
+    st.inv = Object.assign({}, saved.inv || {}); st.equipment = Object.assign({}, saved.equipment || {}); st.buffs = Array.isArray(saved.buffs) ? saved.buffs : [];
+  } else {
+    migrateLegacy();
+  }
+  sanitize();
+  const save = () => write(SAVE_KEY, st);
+
+  // One-time migration: players who earned copper / items / gear on the Corrick road before the RPG engine existed.
+  function migrateLegacy() {
+    const old = read(LEGACY_ROAD_KEY);
+    st.migrated = true;
+    if (!old || old.v !== 1) return;
+    st.copper = Math.max(0, int(old.copper));
+    const bag = old.bag || {};
+    for (const id of ['broth', 'salve', 'kit']) if (int(bag[id]) > 0) st.inv[id] = int(bag[id]);
+    const gear = old.gear || {};
+    for (const slot of Object.keys(gear)) { const id = gear[slot]; if (ITEMS[id] && ITEMS[id].kind === 'equipment' && SLOTS.includes(slot)) st.equipment[slot] = id; }
+    for (const id of Object.keys(old.owned || {})) {   // bought unique gear that is not currently worn goes to the bag
+      if (old.owned[id] && ITEMS[id] && !Object.values(st.equipment).includes(id)) st.inv[id] = 1;
+    }
+    st.migratedFrom = 'sh_road_stops_v1';
+  }
+  function sanitize() {
+    st.level = Math.min(MAX_LEVEL, Math.max(1, int(st.level, 1)));
+    st.xp = Math.max(0, int(st.xp)); st.copper = Math.max(0, int(st.copper));
+    for (const id of Object.keys(st.inv)) { if (!ITEMS[id] || int(st.inv[id]) <= 0) delete st.inv[id]; else st.inv[id] = int(st.inv[id]); }
+    for (const slot of Object.keys(st.equipment)) { const it = ITEMS[st.equipment[slot]]; if (!SLOTS.includes(slot) || !it || it.slot !== slot) delete st.equipment[slot]; }
+    const now = Date.now(); st.buffs = st.buffs.filter((b) => b && (!b.expires || b.expires > now));
+  }
+
+  // ---------- stats ----------
+  function gearStats() {
+    const g = { maxHp: 0, attack: 0, defense: 0, critChance: 0 };
+    for (const slot of SLOTS) { const it = ITEMS[st.equipment[slot]]; if (it && it.stats) for (const k of Object.keys(g)) g[k] += it.stats[k] || 0; }
+    return g;
+  }
+  function buffStats() {
+    const b = { maxHp: 0, attack: 0, defense: 0, critChance: 0 }, now = Date.now();
+    for (const x of st.buffs) if (!x.expires || x.expires > now) for (const k of Object.keys(b)) b[k] += (x.stats && x.stats[k]) || 0;
+    return b;
+  }
+  function computeStats() {
+    const base = baseStats(st.level), gear = gearStats(), buff = buffStats(), total = {};
+    for (const k of Object.keys(base)) total[k] = base[k] + gear[k] + buff[k];
+    total.maxHp = Math.max(1, Math.round(total.maxHp)); total.critChance = Math.max(0, Math.min(1, total.critChance));
+    return { base, gear, buff, total };
+  }
+  let stats = computeStats();
+  const basePlayerMaxHp = player ? player.maxHp : 120;
+
+  // Push derived maxHp onto the live player. keepRatio preserves the HP fraction; otherwise gained max HP is also gained as HP.
+  function syncPlayer(mode) {
+    if (!player) return;
+    const m = stats.total.maxHp, old = player.maxHp;
+    if (m === old) return;
+    if (mode === 'full') { player.maxHp = m; player.hp = m; }
+    else if (mode === 'ratio') { const r = old > 0 ? player.hp / old : 1; player.maxHp = m; player.hp = Math.max(player.hp > 0 ? 1 : 0, Math.min(m, Math.round(m * r))); }
+    else { player.maxHp = m; player.hp = m > old ? Math.min(m, player.hp + (m - old)) : Math.min(player.hp, m); }
+  }
+  syncPlayer('gain');
+
+  const listeners = new Set();
+  function changed(reason, extra) {
+    stats = computeStats(); save();
+    const snap = getSnapshot(); snap.reason = reason; if (extra) Object.assign(snap, extra);
+    bus.emit('rpg:change', snap);
+    for (const fn of listeners) { try { fn(snap); } catch (e) { console.warn('[rpg] listener', e); } }
+  }
+  function getSnapshot() {
+    return {
+      level: st.level, xp: st.xp, xpToNext: xpToNext(st.level), maxLevel: MAX_LEVEL, copper: st.copper, coin: splitCoin(st.copper),
+      stats: clone(stats.total), statBreakdown: clone(stats), equipment: clone(st.equipment), inventory: getInventory(),
+      buffs: clone(st.buffs), hp: player ? player.hp : null, playerMaxHp: player ? player.maxHp : null,
+    };
+  }
+
+  // ---------- XP & levels ----------
+  function addXp(amount) {
+    amount = Math.max(0, int(amount));
+    const from = st.level;
+    if (st.level < MAX_LEVEL) st.xp += amount;
+    while (st.level < MAX_LEVEL && st.xp >= xpToNext(st.level)) { st.xp -= xpToNext(st.level); st.level++; }
+    if (st.level >= MAX_LEVEL) st.xp = 0;
+    const gained = st.level - from;
+    if (gained > 0) {
+      stats = computeStats(); syncPlayer('full');
+      const info = { level: st.level, from, gained, stats: clone(stats.total), gains: { maxHp: LEVEL_GAIN.maxHp * gained, attack: LEVEL_GAIN.attack * gained, defense: LEVEL_GAIN.defense * gained } };
+      bus.emit('rpg:levelup', info);
+      if (ui) ui.toast('Level ' + st.level + '! +' + info.gains.maxHp + ' Max HP, +' + info.gains.attack + ' Attack, +' + info.gains.defense + ' Defense');
+    }
+    changed(gained > 0 ? 'levelup' : 'xp', { xpGained: amount });
+    return { level: st.level, xp: st.xp, gained };
+  }
+
+  // ---------- wallet ----------
+  const addCoin = (copper) => { st.copper = Math.max(0, st.copper + int(copper)); changed('coin'); return st.copper; };
+  const canAfford = (copper) => st.copper >= Math.max(0, int(copper));
+  function spendCoin(copper) { copper = Math.max(0, int(copper)); if (st.copper < copper) return false; st.copper -= copper; changed('coin'); return true; }
+
+  // ---------- inventory ----------
+  function addItem(id, qty = 1) {
+    const it = ITEMS[id]; qty = int(qty); if (!it || qty <= 0) return 0;
+    if (!it.stackable) {   // unique gear: at most one in the bag, and never a duplicate of a worn piece
+      if (it.kind === 'equipment' && (st.inv[id] || Object.values(st.equipment).includes(id))) return 0;
+      st.inv[id] = 1; qty = 1;
+    } else st.inv[id] = Math.min(it.maxStack || 99, (st.inv[id] || 0) + qty);
+    changed('addItem', { item: id });
+    return qty;
+  }
+  function removeItem(id, qty = 1) {
+    qty = int(qty); if (!st.inv[id] || qty <= 0) return false;
+    if (st.inv[id] < qty) return false;
+    st.inv[id] -= qty; if (st.inv[id] <= 0) delete st.inv[id];
+    changed('removeItem', { item: id }); return true;
+  }
+  const getCount = (id) => (st.inv[id] || 0) + (Object.values(st.equipment).includes(id) ? 1 : 0);
+  const owns = (id) => getCount(id) > 0;
+  function getInventory() { return Object.keys(st.inv).map((id) => ({ id, qty: st.inv[id], item: clone(ITEMS[id]) })); }
+  function useItem(id) {
+    const it = ITEMS[id]; if (!it || it.kind !== 'consumable' || !st.inv[id]) return { ok: false, reason: 'missing' };
+    if (it.heal) {
+      if (player && player.alive === false) return { ok: false, reason: 'dead' };
+      if (player && player.hp >= player.maxHp) { if (ui) ui.toast('You are not injured'); return { ok: false, reason: 'full' }; }
+      st.inv[id]--; if (st.inv[id] <= 0) delete st.inv[id];
+      if (player) player.hp = Math.min(player.maxHp, player.hp + it.heal);
+      if (ui) ui.toast(it.name + ' · +' + it.heal + ' HP');
+      changed('useItem', { item: id }); return { ok: true, healed: it.heal };
+    }
+    if (it.utility === 'repair') {
+      st.inv[id]--; if (st.inv[id] <= 0) delete st.inv[id];
+      if (ui) ui.toast('Straps tightened with the ' + it.name);
+      changed('useItem', { item: id }); return { ok: true };
+    }
+    return { ok: false, reason: 'unusable' };
+  }
+
+  // ---------- equipment ----------
+  function equip(id) {
+    const it = ITEMS[id]; if (!it || it.kind !== 'equipment' || !st.inv[id]) return { ok: false };
+    const slot = it.slot, prev = st.equipment[slot] || null;
+    st.inv[id]--; if (st.inv[id] <= 0) delete st.inv[id];
+    st.equipment[slot] = id;
+    if (prev) st.inv[prev] = (st.inv[prev] || 0) + 1;
+    stats = computeStats(); syncPlayer('gain');
+    if (ui) ui.toast('Equipped: ' + it.name + statSuffix(it.stats));
+    changed('equip', { item: id, slot });
+    return { ok: true, slot, replaced: prev };
+  }
+  function unequip(slot) {
+    const id = st.equipment[slot]; if (!id) return { ok: false };
+    if (ITEMS[id] && ITEMS[id].starter && slot === 'weapon') { /* starter sword can be swapped but returns to the bag like any gear */ }
+    delete st.equipment[slot]; st.inv[id] = (st.inv[id] || 0) + 1;
+    stats = computeStats(); syncPlayer('gain');
+    changed('unequip', { item: id, slot });
+    return { ok: true, item: id };
+  }
+  // Reward helper: put gear straight on if its slot is empty, otherwise into the bag.
+  function giveGear(id) {
+    const it = ITEMS[id]; if (!it || it.kind !== 'equipment') return null;
+    if (!st.equipment[it.slot]) { st.equipment[it.slot] = id; stats = computeStats(); syncPlayer('gain'); if (ui) ui.toast('Equipped: ' + it.name + statSuffix(it.stats)); changed('equip', { item: id, slot: it.slot }); return 'equipped'; }
+    addItem(id, 1); return 'bag';
+  }
+  const getEquipment = () => clone(st.equipment);
+  function statSuffix(s) { if (!s) return ''; const p = Object.keys(s).filter((k) => s[k]).map((k) => '+' + (k === 'critChance' ? Math.round(s[k] * 100) + '%' : s[k]) + ' ' + (STAT_NAMES[k] || k)); return p.length ? ' (' + p.join(', ') + ')' : ''; }
+
+  // ---------- buffs ----------
+  function addBuff(buff) {   // { id, name, stats: { attack: 2, ... }, duration: seconds (omit = until removed) }
+    if (!buff || !buff.id) return false;
+    st.buffs = st.buffs.filter((b) => b.id !== buff.id);
+    st.buffs.push({ id: buff.id, name: buff.name || buff.id, stats: Object.assign({}, buff.stats || {}), expires: buff.duration ? Date.now() + buff.duration * 1000 : 0 });
+    stats = computeStats(); syncPlayer('gain'); changed('buff', { buff: buff.id }); return true;
+  }
+  function removeBuff(id) { const n = st.buffs.length; st.buffs = st.buffs.filter((b) => b.id !== id); if (st.buffs.length === n) return false; stats = computeStats(); syncPlayer('gain'); changed('buff', { buff: id }); return true; }
+  let buffTimer = null;
+  if (typeof setInterval === 'function') buffTimer = setInterval(() => { const now = Date.now(); if (st.buffs.some((b) => b.expires && b.expires <= now)) { st.buffs = st.buffs.filter((b) => !b.expires || b.expires > now); stats = computeStats(); syncPlayer('gain'); changed('buffExpired'); } }, 1000);
+
+  // ---------- combat hooks (instance-level, open world only; prologue never loads this module) ----------
+  // Attack: outgoing swing damage scales with Attack relative to the Lv 1 base (10), with crits at critChance for x1.5.
+  // Defense: each point of Defense blocks 1 incoming damage (never below 1).
+  const combat = { outgoingMul: 1, lastCrit: false };
+  function hookCombat() {
+    if (!player || player.__rpgHooked) return;
+    player.__rpgHooked = true;
+    const origSwing = player.resolveSwing.bind(player);
+    player.resolveSwing = (ctx) => {
+      const s = player.atk && player.atk.stats; if (!s) return origSwing(ctx);
+      const base = s.dmg, crit = Math.random() < stats.total.critChance;
+      combat.lastCrit = crit;
+      s.dmg = Math.max(1, Math.round(base * (stats.total.attack / 10) * (crit ? 1.5 : 1)));
+      try { return origSwing(ctx); } finally { s.dmg = base; }
+    };
+    const origHit = player.takeHit.bind(player);
+    player.takeHit = (dmg, fx, fz, knock) => {
+      const d = stats.total.defense;
+      if (d > 0 && dmg > 0 && !player.god) dmg = Math.max(1, dmg - d);
+      return origHit(dmg, fx, fz, knock);
+    };
+  }
+  hookCombat();
+
+  function reset() {
+    st = fresh(); st.migrated = true; stats = computeStats();
+    if (player) { player.maxHp = basePlayerMaxHp; player.hp = Math.min(player.hp, player.maxHp); syncPlayer('gain'); }
+    changed('reset');
+  }
+
+  save();
+  return {
+    addXp, splitCoin, formatCoin, formatCoinHtml, addCoin, spendCoin, canAfford,
+    addItem, removeItem, getCount, owns, useItem, getInventory, giveGear,
+    equip, unequip, getEquipment, addBuff, removeBuff,
+    getSnapshot, getStats: () => clone(stats.total), getLevel: () => st.level, getCopper: () => st.copper,
+    onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    reset, items: ITEMS, getItem, slots: SLOTS, xpToNext, baseStats, saveKey: SAVE_KEY, combat,
+    raw: () => clone(st),
+  };
+}

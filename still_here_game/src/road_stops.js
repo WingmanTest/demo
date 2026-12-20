@@ -3,18 +3,14 @@
 // the placeholder props and the DOM panels here without touching gameplay code elsewhere.
 // Placeholder props are plain primitives in the game's dark-fantasy palette, seated on level.terrainY and bent with gfx materials.
 import * as THREE from 'three';
+import { formatCoinHtml, formatCoin as coinPlain, ITEMS as RPG_ITEMS } from 'sh/rpg';
 
-const SAVE_KEY = 'sh_road_stops_v1';   // state.copper = total copper (100 copper = 1 silver, 100 silver = 1 gold)
-// Classic MMO coin display: 12 -> 12c, 125 -> 1s 25c, 20510 -> 2g 5s 10c. Returns HTML with warm copper/silver/gold badges.
-export function formatCoin(copper) {
-  let n = Math.max(0, Math.floor(copper || 0)); const g = Math.floor(n / 10000), s = Math.floor((n % 10000) / 100), c = n % 100;
-  const out = [];
-  if (g) out.push('<b class="cg">' + g + 'g</b>');
-  if (s) out.push('<b class="cs">' + s + 's</b>');
-  if (c || !out.length) out.push('<b class="cc">' + c + 'c</b>');
-  return '<span class="coin">' + out.join(' ') + '</span>';
-}
-export function coinText(copper) { return formatCoin(copper).replace(/<[^>]+>/g, ''); }
+const SAVE_KEY = 'sh_road_stops_v1';   // quest progress only; coin, bag and gear live in rpg.js (sh_rpg_v1)
+// Coin display comes from the RPG engine (single source of truth): 12 -> 12c, 125 -> 1s 25c, 20510 -> 2g 5s 10c.
+export const formatCoin = formatCoinHtml;
+export function coinText(copper) { return coinPlain(copper); }
+// XP rewards for the roadside quests: 60 + 75 = 135 -> Level 2 with 35/175 XP.
+export const QUEST_XP = { mabry: 60, rusk: 75 };
 const ROAD_X = -650;
 export const STOPS = {
   mabry: { x: -646.7, z: 1450, name: 'Mabry Tull' },
@@ -26,16 +22,8 @@ export const FEN_RIME = [   // 5 bundles clustered around Mabry's culvert (z 146
 export const SPOOLS = [     // 4 spools clustered around Rusk's cart and nearby ruts (z 1321..1289), ~2.5-4 m off the road
   { x: -646.9, z: 1321 }, { x: -652.8, z: 1317 }, { x: -646.8, z: 1299 }, { x: -653.6, z: 1289 },
 ];
-const ITEMS = {
-  jerkin: { name: 'Patched Hide Jerkin', price: 24, slot: 'chest', hp: 12, unique: true, tip: 'Boiled moor-hide stitched over wool. Stops a stray\'s teeth; won\'t stop a spear.' },
-  boots: { name: 'Rawhide Foot-Wraps', price: 16, slot: 'feet', hp: 4, unique: true, tip: 'Keeps wet peat out of your toes for half a day.' },
-  salve: { name: 'Bitter-Root Salve', price: 6, heal: 30, tip: 'Stings going on. Closes a shallow bite fast.' },
-  kit: { name: 'Hearth-Wool & Wire Kit', price: 8, repair: true, tip: 'Tightens loose straps on your gear—or a family\'s bone-kin, if you have the stomach.' },
-  shoulders: { name: 'Wool-Lined Shoulder Wrap', slot: 'shoulders', hp: 6 },
-  wrists: { name: 'Worn Leather Wrist-Wraps', slot: 'wrists', hp: 4 },
-  broth: { name: 'Smoked Peat-Broth', heal: 25 },
-};
-const GEAR_ORDER = ['shoulders', 'chest', 'wrists', 'feet'];
+const ITEMS = RPG_ITEMS;   // item definitions live in the RPG engine registry (rpg.js)
+const GEAR_SLOTS = ['weapon', 'shoulders', 'chest', 'wrists', 'feet', 'trinket'];
 const LINES = {
   mabryBark: 'Mud\'s too deep for my knees today. Still needs cutting, though.',
   mabryHook: 'You\'ve got young knees and dry boots—well, drier than mine. Three houses in Corrick have fresh dead behind the curtain this week, and I\'m short on Fen-Rime. Pull five tufts from the ditch up the lane and bring \'em back. I\'ll pay you fair.',
@@ -50,17 +38,17 @@ const LINES = {
   ruskBye: 'Keep the straps tight. Mud takes anything you drop.',
 };
 
-const fresh = () => ({ v: 1, copper: 0, mabry: 'new', rusk: 'new', fen: [0, 0, 0, 0, 0], spool: [0, 0, 0, 0], discount: false, gear: {}, bag: { broth: 0, salve: 0, kit: 0 }, owned: {} });
+const fresh = () => ({ v: 1, mabry: 'new', rusk: 'new', fen: [0, 0, 0, 0, 0], spool: [0, 0, 0, 0], discount: false });
 
-export function createRoadStops({ gfx, level, player, ui, camera }) {
+export function createRoadStops({ gfx, level, player, ui, camera, rpg }) {
   let st = fresh();
   try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const p = JSON.parse(raw); if (p && p.v === 1) st = Object.assign(fresh(), p); } } catch (e) { /* storage blocked: session only */ }
   const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); } catch (e) { /* ignore */ } };
 
-  const baseMaxHp = player.maxHp;
-  const gearHp = () => Object.values(st.gear).reduce((s, id) => s + (ITEMS[id] ? ITEMS[id].hp || 0 : 0), 0);
-  const applyGear = () => { const m = baseMaxHp + gearHp(); if (player.maxHp !== m) { const d = m - player.maxHp; player.maxHp = m; if (d > 0) player.hp = Math.min(m, player.hp + d); } };
-  applyGear();
+  // Strip legacy economy fields from the quest save once rpg.js has migrated them (rpg is created first in main.js).
+  if (rpg && (st.copper !== undefined || st.bag !== undefined || st.gear !== undefined || st.owned !== undefined)) { delete st.copper; delete st.bag; delete st.gear; delete st.owned; save(); }
+  const copper = () => rpg.getCopper();
+  let drawerOpen = false, lockedByDrawer = false;
 
   // ---------- 3D props ----------
   const root = new THREE.Group(); root.name = 'road_stops'; gfx.scene.add(root);
@@ -168,9 +156,31 @@ export function createRoadStops({ gfx, level, player, ui, camera }) {
     '#rsHud .rsq{pointer-events:none;padding:4px 9px 5px;border-left:2px solid var(--amber);background:linear-gradient(90deg,rgba(8,9,12,.62),rgba(8,9,12,0))}',
     '#rsHud .rsq h4{margin:0 0 2px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--amber);font-weight:600}',
     '#rsHud .rsq .done{color:#9fd39a}',
-    '#rsHud .rsuse{display:flex;gap:5px;flex-wrap:wrap}',
-    '#rsHud .rsuse button{pointer-events:auto;padding:6px 9px;border-radius:9px;border:1px solid rgba(201,154,74,.55);background:rgba(14,12,10,.82);color:var(--bone);font:11px/1.1 inherit;touch-action:manipulation}',
-    '#rsHud .rsgear{pointer-events:none;font-size:9.5px;color:var(--dim);letter-spacing:.04em}',
+    '#rsHud .rsxp{pointer-events:none;display:flex;align-items:center;gap:6px;padding:3px 9px 3px 7px;border-radius:10px;background:rgba(8,9,12,.6);border:1px solid rgba(201,154,74,.45)}',
+    '#rsHud .rslvl{font-size:11px;color:#f0c46a;letter-spacing:.04em;white-space:nowrap}',
+    '#rsHud .rsbar{display:inline-block;width:62px;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}',
+    '#rsHud .rsbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8d6bd1,#c3a6ff);transition:width .35s}',
+    '#rsHud .rsxpt{font-size:9px;color:var(--dim);white-space:nowrap}',
+    '#rsHud .rsrow{display:flex;gap:6px;align-items:center}',
+    '#rsBag{pointer-events:auto;min-height:32px;padding:7px 11px;border-radius:10px;border:1px solid rgba(201,154,74,.7);background:rgba(20,16,11,.85);color:var(--bone);font:600 11px/1 inherit;letter-spacing:.05em;touch-action:manipulation}',
+    '#rsDrawer{position:fixed;left:0;right:0;bottom:0;z-index:24;display:none;max-height:78vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 14px calc(var(--sab) + 16px);border-radius:16px 16px 0 0;background:linear-gradient(rgba(18,19,24,.98),rgba(9,10,13,.99));border-top:1px solid rgba(201,154,74,.6);box-shadow:0 -8px 30px #000;color:var(--ink);font-size:12px}',
+    '#rsDrawer .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}',
+    '#rsDrawer .hd b{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber)}',
+    '#rsDrawer h5{margin:10px 0 4px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);font-weight:600}',
+    '#rsDrawer .xp{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim)}',
+    '#rsDrawer .xp .rsbar{display:inline-block;flex:1;height:7px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}',
+    '#rsDrawer .xp .rsbar i{display:block;height:100%;background:linear-gradient(90deg,#8d6bd1,#c3a6ff)}',
+    '#rsDrawer .stats{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}',
+    '#rsDrawer .stats div{display:flex;justify-content:space-between;padding:5px 8px;border-radius:7px;background:rgba(255,255,255,.035)}',
+    '#rsDrawer .stats span{color:var(--dim)}#rsDrawer .stats b{color:var(--bone)}',
+    '#rsDrawer .rw{display:flex;gap:8px;align-items:center;padding:7px 8px;margin-top:4px;border-radius:8px;background:rgba(255,255,255,.035);border:1px solid rgba(232,223,200,.12)}',
+    '#rsDrawer .rw .n{flex:1;min-width:0}#rsDrawer .rw .n b{display:block;font-size:12.5px;color:var(--bone)}#rsDrawer .rw .n span{display:block;font-size:10px;color:var(--dim)}',
+    '#rsDrawer .rw .sl{width:66px;flex:none;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}',
+    '#rsDrawer .rw .empty{color:var(--dim);font-style:italic}',
+    '#rsDrawer button{min-height:36px;padding:8px 13px;border-radius:9px;border:1px solid rgba(201,154,74,.7);background:rgba(201,154,74,.18);color:var(--bone);font:600 12px/1 inherit;letter-spacing:.04em;touch-action:manipulation}',
+    '#rsDrawer button.sec{background:rgba(255,255,255,.04);border-color:rgba(232,223,200,.3);color:var(--dim)}',
+    '#rsDrawer button:disabled{opacity:.4}',
+    '#rsDrawer .ft{font-size:9.5px;color:var(--dim);margin-top:10px;text-align:center}',
     '#rsDlg{position:fixed;left:12px;right:12px;bottom:calc(var(--sab) + 14px);z-index:22;display:none;padding:12px 14px 12px;border-radius:12px;background:linear-gradient(rgba(16,17,21,.96),rgba(9,10,13,.98));border:1px solid rgba(201,154,74,.55);box-shadow:0 6px 26px #000;color:var(--ink);max-height:70vh;overflow-y:auto}',
     '#rsDlg .who{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber);margin-bottom:6px}',
     '#rsDlg .tx{font-size:14.5px;line-height:1.45;color:var(--bone)}',
@@ -192,7 +202,13 @@ export function createRoadStops({ gfx, level, player, ui, camera }) {
   const mk = (tag, id, parent) => { const e = document.createElement(tag); if (id) e.id = id; (parent || document.body).appendChild(e); return e; };
   const act = mk('button', 'rsAct');
   const hud = mk('div', 'rsHud');
-  const coin = mk('div', 'rscoin', hud); const questEl = mk('div', 'rsq', hud); const useEl = mk('div', 'rsuse', hud); const gearEl = mk('div', 'rsgear', hud);
+  // Temporary open-world corner strip (until Astra's Phase 20 HUD): Lv + XP bar, coin, quest tracker, Bag / Stats button.
+  const xpRow = mk('div', 'rsxp', hud); xpRow.innerHTML = '<b class="rslvl">Lv 1</b><span class="rsbar"><i></i></span><small class="rsxpt"></small>';
+  const lvlEl = xpRow.querySelector('.rslvl'), xpFill = xpRow.querySelector('.rsbar i'), xpTxt = xpRow.querySelector('.rsxpt');
+  const coinRow = mk('div', 'rsrow', hud);
+  const coin = mk('div', 'rscoin', coinRow); const bagBtn = mk('button', 'rsBag', coinRow); bagBtn.type = 'button'; bagBtn.textContent = 'Bag / Stats';
+  const questEl = mk('div', 'rsq', hud);
+  const drawer = mk('div', 'rsDrawer'); drawer.setAttribute('role', 'dialog'); drawer.setAttribute('aria-label', 'Character and bag');
   const dlg = mk('div', 'rsDlg');
   const wui = document.getElementById('wui') || document.body;
   const plates = {};
@@ -230,61 +246,115 @@ export function createRoadStops({ gfx, level, player, ui, camera }) {
       tx.textContent = '';
       const shop = mk('div', null, dlg); shop.className = 'shop';
       for (const id of ['jerkin', 'boots', 'salve', 'kit']) {
-        const it = ITEMS[id], price = st.discount ? Math.round(it.price * 0.9) : it.price, owned = it.unique && st.owned[id];
+        const it = ITEMS[id], price = st.discount ? Math.round(it.price * 0.9) : it.price, owned = it.kind === 'equipment' && rpg.owns(id);
         const r = mk('div', null, shop); r.className = 'it';
         const n = mk('div', null, r); n.className = 'n'; n.innerHTML = '<b></b><span></span>'; n.querySelector('b').textContent = it.name; n.querySelector('span').textContent = it.tip;
         const p = mk('div', null, r); p.className = 'p'; p.innerHTML = (st.discount ? '<s>' + coinText(it.price) + '</s>' : '') + formatCoin(price);
-        r.append(btn(owned ? 'Owned' : 'Buy', () => buy(id), owned ? 'sec' : '', owned || st.copper < price));
+        r.append(btn(owned ? 'Owned' : 'Buy', () => buy(id), owned ? 'sec' : '', owned || !rpg.canAfford(price)));
       }
-      const purse = mk('div', null, dlg); purse.className = 'purse'; purse.innerHTML = 'Your coin: ' + formatCoin(st.copper);
+      const purse = mk('div', null, dlg); purse.className = 'purse'; purse.innerHTML = 'Your coin: ' + formatCoin(copper());
       row.append(btn('Back', () => openPanel('rusk'), 'sec'), btn('Leave', closePanel, 'sec'));
     }
   }
 
-  function equip(id) { const it = ITEMS[id]; st.gear[it.slot] = id; applyGear(); ui.toast('Equipped: ' + it.name + (it.hp ? ' (+' + it.hp + ' max HP)' : '')); }
   function turnInMabry() {
-    st.mabry = 'done'; st.fen = [1, 1, 1, 1, 1]; st.copper += 12; st.bag.broth += 2; equip('shoulders'); save(); syncPickups();
-    ui.toast('+12 copper · 2x Smoked Peat-Broth');
+    st.mabry = 'done'; st.fen = [1, 1, 1, 1, 1]; save(); syncPickups();
+    rpg.addCoin(12); rpg.addItem('broth', 2); const where = rpg.giveGear('shoulders');
+    ui.toast('Curtain-Herb · +12 copper · 2x Smoked Peat-Broth' + (where === 'bag' ? ' · Shoulder Wrap added to bag' : ''));
+    rpg.addXp(QUEST_XP.mabry);
     panel = 'mabry'; dlg.innerHTML = ''; const who = mk('div', null, dlg); who.className = 'who'; who.textContent = 'Mabry Tull · Herb-Cutter';
     const tx = mk('div', null, dlg); tx.className = 'tx'; tx.textContent = 'Curtain-Herb complete. ' + LINES.mabryDone; const row = mk('div', null, dlg); row.className = 'row'; row.append(btn('Leave', closePanel));
     refreshHud();
   }
   function turnInRusk() {
-    st.rusk = 'done'; st.spool = [1, 1, 1, 1]; st.copper += 15; st.discount = true; equip('wrists'); save(); syncPickups();
-    ui.toast('+15 copper · 10% off at Rusk\'s cart');
+    st.rusk = 'done'; st.spool = [1, 1, 1, 1]; st.discount = true; save(); syncPickups();
+    rpg.addCoin(15); const where = rpg.giveGear('wrists');
+    ui.toast('Dropped Spools · +15 copper · 10% off at Rusk\'s cart' + (where === 'bag' ? ' · Wrist-Wraps added to bag' : ''));
+    rpg.addXp(QUEST_XP.rusk);
     openPanel('rusk');
   }
   function buy(id) {
-    const it = ITEMS[id]; if (it.unique && st.owned[id]) return;
+    const it = ITEMS[id]; if (it.kind === 'equipment' && rpg.owns(id)) return;
     const price = st.discount ? Math.round(it.price * 0.9) : it.price;
-    if (st.copper < price) { ui.toast('Not enough copper'); return; }
-    st.copper -= price;
-    if (it.unique) { st.owned[id] = true; equip(id); } else if (id === 'salve') st.bag.salve++; else if (id === 'kit') st.bag.kit++;
-    save(); ui.toast('Bought: ' + it.name); openPanel('shop');
+    if (!rpg.spendCoin(price)) { ui.toast('Not enough copper'); return; }
+    if (it.kind === 'equipment') rpg.giveGear(id); else rpg.addItem(id, 1);
+    ui.toast('Bought: ' + it.name); openPanel('shop');
   }
-  function useItem(id) {
-    if (!st.bag[id]) return;
-    if (id === 'kit') { st.bag.kit--; save(); ui.toast('Straps tightened with the Hearth-Wool & Wire Kit'); refreshHud(); return; }
-    if (player.hp >= player.maxHp) { ui.toast('You are not injured'); return; }
-    const h = ITEMS[id].heal; st.bag[id]--; player.hp = Math.min(player.maxHp, player.hp + h); save(); ui.toast(ITEMS[id].name + ' · +' + h + ' HP'); refreshHud();
-  }
+  const useItem = (id) => rpg.useItem(id);
 
   function refreshHud() {
-    coin.innerHTML = 'Coin ' + formatCoin(st.copper);
+    const snap = rpg.getSnapshot();
+    lvlEl.textContent = 'Lv ' + snap.level;
+    const pct = snap.xpToNext ? Math.min(100, 100 * snap.xp / snap.xpToNext) : 100;
+    xpFill.style.width = pct.toFixed(1) + '%';
+    xpTxt.textContent = snap.xpToNext ? snap.xp + ' / ' + snap.xpToNext + ' XP' : 'Max level';
+    coin.innerHTML = formatCoin(snap.copper);
     const fenN = st.fen.reduce((a, b) => a + b, 0), spN = st.spool.reduce((a, b) => a + b, 0);
     const qs = [];
     if (st.mabry === 'active' || st.mabry === 'ready') qs.push('<h4>Curtain-Herb</h4><div class="' + (fenN >= 5 ? 'done' : '') + '">' + (fenN >= 5 ? 'Return to Mabry Tull' : 'Fen-Rime bundles ' + fenN + '/5') + '</div>');
     if (st.rusk === 'active' || st.rusk === 'ready') qs.push('<h4>Dropped Spools</h4><div class="' + (spN >= 4 ? 'done' : '') + '">' + (spN >= 4 ? 'Return to Rusk' : 'Binding wire spools ' + spN + '/4') + '</div>');
     questEl.innerHTML = qs.join(''); questEl.style.display = qs.length ? 'block' : 'none';
-    const sig = [st.bag.broth, st.bag.salve, st.bag.kit].join(',');
-    if (useEl.dataset.sig !== sig) {
-      useEl.dataset.sig = sig; useEl.innerHTML = '';
-      for (const [id, lbl] of [['broth', 'Peat-Broth'], ['salve', 'Salve'], ['kit', 'Wire Kit']]) if (st.bag[id]) useEl.append(btn(lbl + ' ×' + st.bag[id], () => useItem(id)));
-    }
-    const g = GEAR_ORDER.filter((s) => st.gear[s]).map((s) => ITEMS[st.gear[s]].name);
-    gearEl.textContent = g.length ? 'Gear: ' + g.join(' · ') + ' (+' + gearHp() + ' HP)' : '';
+    if (drawerOpen) renderDrawer();
   }
   refreshHud();
+
+  // ---------- Bag / Stats drawer (temporary, self-contained; Astra's Phase 20 screens replace it via window.__game.rpg) ----------
+  const SLOT_LABEL = { weapon: 'Weapon', chest: 'Chest', shoulders: 'Shoulders', wrists: 'Wrists', feet: 'Feet', trinket: 'Trinket' };
+  const statText = (stt) => { if (!stt) return ''; return Object.keys(stt).filter((k) => stt[k]).map((k) => '+' + (k === 'critChance' ? Math.round(stt[k] * 100) + '%' : stt[k]) + ' ' + ({ maxHp: 'Max HP', attack: 'Attack', defense: 'Defense', critChance: 'Crit' }[k] || k)).join(', '); };
+  function renderDrawer() {
+    const sn = rpg.getSnapshot(), eq = sn.equipment;
+    drawer.innerHTML = '';
+    const hd = mk('div', null, drawer); hd.className = 'hd'; hd.innerHTML = '<b>Character &amp; Bag</b>';
+    hd.append(btn('Close', closeDrawer, 'sec'));
+    const xp = mk('div', null, drawer); xp.className = 'xp';
+    xp.innerHTML = '<b style="color:#f0c46a">Level ' + sn.level + '</b><span class="rsbar"><i style="width:' + (sn.xpToNext ? Math.min(100, 100 * sn.xp / sn.xpToNext) : 100).toFixed(1) + '%"></i></span><span>' + (sn.xpToNext ? sn.xp + ' / ' + sn.xpToNext + ' XP' : 'Max level') + '</span><span>' + formatCoin(sn.copper) + '</span>';
+    const h5s = mk('h5', null, drawer); h5s.textContent = 'Stats';
+    const sg = mk('div', null, drawer); sg.className = 'stats';
+    const S = sn.stats;
+    sg.innerHTML = '<div><span>Health</span><b>' + Math.ceil(player.hp) + ' / ' + player.maxHp + '</b></div>'
+      + '<div><span>Max HP</span><b>' + S.maxHp + '</b></div>'
+      + '<div><span>Attack</span><b>' + S.attack + '</b></div>'
+      + '<div><span>Defense</span><b>' + S.defense + '</b></div>'
+      + '<div><span>Crit chance</span><b>' + Math.round(S.critChance * 1000) / 10 + '%</b></div>';
+    const h5e = mk('h5', null, drawer); h5e.textContent = 'Equipment';
+    for (const slot of GEAR_SLOTS) {
+      const r = mk('div', null, drawer); r.className = 'rw';
+      const sl = mk('div', null, r); sl.className = 'sl'; sl.textContent = SLOT_LABEL[slot];
+      const n = mk('div', null, r); n.className = 'n';
+      const id = eq[slot];
+      if (id) { const it = ITEMS[id]; n.innerHTML = '<b></b><span></span>'; n.querySelector('b').textContent = it.name; n.querySelector('span').textContent = statText(it.stats) || 'No stat bonus'; r.append(btn('Unequip', () => rpg.unequip(slot), 'sec')); }
+      else { n.innerHTML = '<span class="empty">— empty —</span>'; }
+    }
+    const h5b = mk('h5', null, drawer); h5b.textContent = 'Bag';
+    const bag = sn.inventory;
+    if (!bag.length) { const e = mk('div', null, drawer); e.className = 'rw'; e.innerHTML = '<div class="n"><span class="empty">Your bag is empty.</span></div>'; }
+    for (const b of bag) {
+      const it = b.item, r = mk('div', null, drawer); r.className = 'rw';
+      const n = mk('div', null, r); n.className = 'n'; n.innerHTML = '<b></b><span></span>';
+      n.querySelector('b').textContent = it.name + (b.qty > 1 ? ' ×' + b.qty : '');
+      n.querySelector('span').textContent = it.kind === 'equipment' ? (SLOT_LABEL[it.slot] + (statText(it.stats) ? ' · ' + statText(it.stats) : '')) : (it.tip || it.kind);
+      if (it.kind === 'equipment') r.append(btn(eq[it.slot] ? 'Swap' : 'Equip', () => rpg.equip(b.id)));
+      else if (it.kind === 'consumable') r.append(btn('Use', () => rpg.useItem(b.id), '', it.heal ? player.hp >= player.maxHp : false));
+    }
+    const ft = mk('div', null, drawer); ft.className = 'ft'; ft.textContent = 'Temporary character sheet · Astra\'s Phase 20 menus will plug into the same RPG engine.';
+  }
+  function openDrawer() {
+    if (drawerOpen || isOpen()) return;
+    drawerOpen = true; drawer.style.display = 'block'; drawer.scrollTop = 0;
+    if (!player.locked) { player.locked = true; lockedByDrawer = true; }
+    act.style.display = 'none'; renderDrawer();
+  }
+  function closeDrawer() {
+    if (!drawerOpen) return;
+    drawerOpen = false; drawer.style.display = 'none';
+    if (lockedByDrawer) { player.locked = false; lockedByDrawer = false; }
+  }
+  const toggleDrawer = () => (drawerOpen ? closeDrawer() : openDrawer());
+  bagBtn.addEventListener('pointerdown', stop);
+  bagBtn.addEventListener('pointerup', (e) => { stop(e); toggleDrawer(); });
+  bagBtn.addEventListener('click', (e) => e.stopPropagation());
+  for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend']) drawer.addEventListener(ev, (e) => e.stopPropagation());
+  rpg.onChange(() => refreshHud());
 
   // ---------- interaction ----------
   const dist = (a, b) => Math.hypot(a.x - player.x, a.z - player.z);
@@ -309,7 +379,7 @@ export function createRoadStops({ gfx, level, player, ui, camera }) {
     save(); syncPickups(); refreshHud();
   }
   function interact() {
-    if (isOpen() || !target || !player.alive) return;
+    if (isOpen() || drawerOpen || !target || !player.alive) return;
     if (target.type === 'mabry' || target.type === 'rusk') openPanel(target.type); else gather(target);
   }
   act.addEventListener('pointerdown', stop);
@@ -317,6 +387,8 @@ export function createRoadStops({ gfx, level, player, ui, camera }) {
   act.addEventListener('click', (e) => e.stopPropagation());
   addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
+    if (drawerOpen) { if (k === 'escape' || k === 'i' || k === 'b') closeDrawer(); return; }
+    if (k === 'i' || k === 'b') { toggleDrawer(); return; }
     if (isOpen()) { if (k === 'escape') closePanel(); return; }
     if (!target) return;
     if (k === 'e' || k === ' ') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) interact(); }
@@ -337,7 +409,7 @@ export function createRoadStops({ gfx, level, player, ui, camera }) {
     for (const l of lanterns) l.material.opacity = 0.14 + 0.05 * Math.sin(time * 6.3 + l.position.x);
     for (const k of ['mabry', 'rusk']) {
       const s = STOPS[k], d = dist(s), el = plates[k];
-      if (d > 28 || isOpen()) { el.style.display = 'none'; continue; }
+      if (d > 28 || isOpen() || drawerOpen) { el.style.display = 'none'; continue; }
       camera.worldToScreen(s.x, gy(s.x, s.z) + 3.9, s.z, sc);
       if (!sc.vis) { el.style.display = 'none'; continue; }
       const [m, cls] = marker(k); const mkEl = el.querySelector('.mk');
@@ -346,7 +418,7 @@ export function createRoadStops({ gfx, level, player, ui, camera }) {
       const hw = el.offsetWidth / 2 + 6; const cx = Math.max(hw, Math.min(innerWidth - hw, sc.x));
       el.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + sc.y.toFixed(1) + 'px,0) translate(-50%,-100%)';
     }
-    target = isOpen() ? null : findTarget();
+    target = isOpen() || drawerOpen ? null : findTarget();
     if (target) {
       const label = target.type === 'mabry' || target.type === 'rusk' ? 'Talk · ' + STOPS[target.type].name : target.type === 'fen' ? 'Gather Fen-Rime' : 'Pick Up Spool';
       if (act.dataset.l !== label) { act.dataset.l = label; act.innerHTML = ''; act.append(document.createTextNode(label)); const sm = document.createElement('small'); sm.textContent = 'E'; act.append(sm); }
@@ -358,8 +430,9 @@ export function createRoadStops({ gfx, level, player, ui, camera }) {
   const api = {
     update, state: () => JSON.parse(JSON.stringify(st)), stops: STOPS, fen, spool, groups: { mabry, rusk },
     interact, open: openPanel, close: closePanel, buy, useItem,
-    reset() { st = fresh(); save(); applyGear(); player.maxHp = baseMaxHp; player.hp = Math.min(player.hp, baseMaxHp); syncPickups(); closePanel(); refreshHud(); },
-    giveCopper(n) { st.copper += n; save(); refreshHud(); },
+    reset() { st = fresh(); save(); rpg.reset(); syncPickups(); closeDrawer(); closePanel(); refreshHud(); },
+    giveCopper(n) { rpg.addCoin(n); },
+    openDrawer, closeDrawer, rpg,
   };
   return api;
 }
