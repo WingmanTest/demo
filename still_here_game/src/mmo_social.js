@@ -215,9 +215,8 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   }
   sheet.querySelector('.nmSave').addEventListener('click', doRename);
   const guardTyping = (inp, onEnter) => {
-    inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); onEnter(); } else if (e.key === 'Escape') inp.blur(); });
-    inp.addEventListener('keyup', (e) => e.stopPropagation());
-    inp.addEventListener('keypress', (e) => e.stopPropagation());
+    // Only the iPhone keyboard's Return key is handled: send chat / save name.
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); onEnter(); } });
   };
   guardTyping(nmIn, () => { doRename(); nmIn.blur(); });
 

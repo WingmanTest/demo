@@ -1,6 +1,6 @@
 // v15: ambient walking music "Gothic Lullaby". Lightweight Web Audio loop.
 // - iOS unlock: the AudioContext is created/resumed and a silent buffer is played inside the first user gesture
-//   (pointerdown / touchend / click / keydown, capture phase, so it works on any tap including HUD buttons).
+//   (pointerdown / touchend / click, capture phase, so it works on any tap including HUD buttons).
 // - Gapless loop: two alternating AudioBufferSourceNodes; the next one starts XFADE s before the current one ends,
 //   with equal-power gain ramps, which hides the track's fade-out at the end.
 // - Master gain fades in over ~3 s to VOL (modest, leaves headroom for future SFX).
@@ -91,7 +91,7 @@ export function initMusic(qs) {
       if (M.started && ctx.state === 'running') removeUnlock();
     } catch (e) { M.error = String(e); }
   }
-  const EV = ['pointerdown', 'touchend', 'mousedown', 'click', 'keydown'];
+  const EV = ['pointerdown', 'touchend', 'mousedown', 'click'];
   function removeUnlock() { for (const e of EV) window.removeEventListener(e, onGesture, true); }
   // keep listeners until playback actually started (a gesture can arrive before decode finishes)
   function onGesture() { unlock(); if (M.started) removeUnlock(); }

@@ -203,9 +203,9 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
 <script type="importmap">{"imports":{
 "three":"./vendor/three/three.module.min.js?v=17",
 "sh/config":"./src/config.js?v=17","sh/util":"./src/util.js?v=17","sh/events":"./src/events.js?v=17","sh/level":"./src/level.js?v=17",
-"sh/gfx":"./src/gfx.js?v=24","sh/daynight":"./src/daynight.js?v=24","sh/openworld_data":"./src/openworld_data.js?v=24","sh/openworld":"./src/openworld.js?v=32","sh/road_stops":"./src/road_stops.js?v=7","sh/skills":"./src/skills.js?v=1","sh/nav_map":"./src/nav_map.js?v=2","sh/mmo_social":"./src/mmo_social.js?v=3","sh/rpg":"./src/rpg.js?v=1","sh/camera":"./src/camera.js?v=22","sh/world":"./src/world.js?v=23","sh/actor":"./src/actor.js?v=18",
-"sh/combat":"./src/combat.js?v=20","sh/player":"./src/player.js?v=17","sh/enemies":"./src/enemies.js?v=20","sh/input":"./src/input.js?v=21",
-"sh/targeting":"./src/targeting.js?v=20","sh/ui":"./src/ui.js?v=17","sh/quest":"./src/quest.js?v=19","sh/deathflow":"./src/deathflow.js?v=26","sh/collapse":"./src/collapse.js?v=17","sh/debug":"./src/debug.js?v=17","sh/burden":"./src/burden.js?v=21","sh/burden_loader":"./src/burden_loader.js?v=17","sh/net":"./src/net.js?v=18","sh/mp":"./src/mp.js?v=19","sh/music":"./src/music.js?v=17","sh/voice":"./src/voice.js?v=17","sh/env":"./src/env.js?v=24","sh/remote":"./src/remote.js?v=17","three/addons/":"./vendor/three/addons/"}}</script>
+"sh/gfx":"./src/gfx.js?v=24","sh/daynight":"./src/daynight.js?v=24","sh/openworld_data":"./src/openworld_data.js?v=24","sh/openworld":"./src/openworld.js?v=32","sh/road_stops":"./src/road_stops.js?v=8","sh/skills":"./src/skills.js?v=1","sh/nav_map":"./src/nav_map.js?v=2","sh/mmo_social":"./src/mmo_social.js?v=4","sh/rpg":"./src/rpg.js?v=1","sh/camera":"./src/camera.js?v=22","sh/world":"./src/world.js?v=23","sh/actor":"./src/actor.js?v=18",
+"sh/combat":"./src/combat.js?v=20","sh/player":"./src/player.js?v=17","sh/enemies":"./src/enemies.js?v=20","sh/input":"./src/input.js?v=22",
+"sh/targeting":"./src/targeting.js?v=20","sh/ui":"./src/ui.js?v=17","sh/quest":"./src/quest.js?v=19","sh/deathflow":"./src/deathflow.js?v=26","sh/collapse":"./src/collapse.js?v=17","sh/debug":"./src/debug.js?v=17","sh/burden":"./src/burden.js?v=21","sh/burden_loader":"./src/burden_loader.js?v=17","sh/net":"./src/net.js?v=18","sh/mp":"./src/mp.js?v=19","sh/music":"./src/music.js?v=18","sh/voice":"./src/voice.js?v=17","sh/env":"./src/env.js?v=24","sh/remote":"./src/remote.js?v=17","three/addons/":"./vendor/three/addons/"}}</script>
 </head><body>
 <div id="arriveblack"></div>
 <div id="intro">
@@ -295,13 +295,6 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
     if (titleUp()) leave();
   }
   root.addEventListener('pointerdown', onTap);
-  addEventListener('keydown', function (e) {
-    if (I.state === 'done' || I.state === 'leaving') return;
-    if (e.key !== ' ' && e.key !== 'Enter') return;
-    I.taps++;
-    if (I.state === 'waiting') { startFromTap(); return; }
-    if (titleUp()) leave();
-  });
   v.addEventListener('playing', function () { playing(); });
   v.addEventListener('ended', function () { if (I.state === 'playing' || I.state === 'starting') { I.state = 'held'; try { v.pause(); } catch (e) {} } });
   function loadFailed() { return !!(v.error || (v.querySelector('source') && false)); }

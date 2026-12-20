@@ -18,9 +18,9 @@ const ARC_R = 86, SMALL = 48, ULT = 42, STICK_R = 40;
 
 export class Input {
   constructor() {
-    this.move = { x: 0, y: 0, mag: 0 }; this.sMove = { x: 0, y: 0, mag: 0 }; this.events = []; this.enabled = true; this.keys = {};
+    this.move = { x: 0, y: 0, mag: 0 }; this.sMove = { x: 0, y: 0, mag: 0 }; this.events = []; this.enabled = true;
     this.btns = {}; this.stickId = null; this.swipe = null; this.knob = $('jknob'); this.base = $('jbase');
-    this.buildCluster(); this.bindStick(); this.bindSwipe(); this.bindKeys();
+    this.buildCluster(); this.bindStick(); this.bindSwipe();
     // no scroll / pinch / long-press callouts
     // Scrollable overlays (Bag/Stats drawer, NPC dialogue, travel map) keep native iOS scrolling: never cancel their touches.
     const inScrollable = (e) => { const t = e.target; return !!(t && t.closest && t.closest('#rsDrawer, #rsDlg, #nmMap, #socialSheet, #mmoChatFull')); };
@@ -93,24 +93,10 @@ export class Input {
     z.addEventListener('pointerup', end); z.addEventListener('pointercancel', end);
   }
 
-  bindKeys() {
-    const isTyping = (e) => { const t = e.target; return !!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)); };
-    addEventListener('keydown', (e) => {
-      if (isTyping(e)) return;   // typing in chat / rename fields never triggers attack, skills or dodge
-      const k = e.key.toLowerCase(); if (this.keys[k]) return; this.keys[k] = 1;
-      if (k === 'j' || k === ' ') this.events.push({ type: 'attack' });
-      if (k === '1' || k === '2' || k === '3') this.events.push({ type: 'skill', id: 'c' + k });
-      if (k === '4') this.events.push({ type: 'skill', id: 'ult' });
-      if (k === 'k' || k === 'shift') this.events.push({ type: 'dodge', dx: 0, dz: 0, key: true });
-    });
-    addEventListener('keyup', (e) => { this.keys[e.key.toLowerCase()] = 0; });
-  }
-
   poll() {
-    const K = this.keys; const kx = (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0), ky = (K.s || K.arrowdown ? 1 : 0) - (K.w || K.arrowup ? 1 : 0);
+    // Touch-only (iPhone): movement comes from the fixed joystick.
     if (!this.enabled) { this.move.x = this.move.y = this.move.mag = 0; return this.move; }
-    if (kx || ky) { const l = Math.hypot(kx, ky); this.move.x = kx / l; this.move.y = ky / l; this.move.mag = 1; }
-    else { this.move.x = this.sMove.x; this.move.y = this.sMove.y; this.move.mag = this.sMove.mag; }
+    this.move.x = this.sMove.x; this.move.y = this.sMove.y; this.move.mag = this.sMove.mag;
     return this.move;
   }
   drain() { const e = this.events; this.events = []; return this.enabled ? e : []; }
