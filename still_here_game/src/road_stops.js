@@ -40,7 +40,7 @@ const LINES = {
 
 const fresh = () => ({ v: 1, mabry: 'new', rusk: 'new', fen: [0, 0, 0, 0, 0], spool: [0, 0, 0, 0], discount: false });
 
-export function createRoadStops({ gfx, level, player, ui, camera, rpg }) {
+export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = null }) {
   let st = fresh();
   try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const p = JSON.parse(raw); if (p && p.v === 1) st = Object.assign(fresh(), p); } } catch (e) { /* storage blocked: session only */ }
   const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); } catch (e) { /* ignore */ } };
@@ -184,6 +184,23 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg }) {
     '#rsDrawer button.sec{background:rgba(255,255,255,.04);border-color:rgba(232,223,200,.3);color:var(--dim)}',
     '#rsDrawer button:disabled{opacity:.4}',
     '#rsDrawer .ft{font-size:9.5px;color:var(--dim);margin-top:10px;text-align:center}',
+    '#rsDrawer .tabs{display:flex;gap:6px;margin:2px 0 6px}',
+    '#rsDrawer .tabs button{flex:1;min-height:34px}',
+    '#rsDrawer .tabs button.on{background:rgba(201,154,74,.38);border-color:rgba(240,196,106,.95);color:#f6e7c4}',
+    '#rsDrawer .chips{display:flex;gap:5px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:2px 0 4px}',
+    '#rsDrawer .chips button{flex:none;min-height:30px;padding:6px 10px;font-size:11px;background:rgba(255,255,255,.04);border-color:rgba(232,223,200,.28);color:var(--dim)}',
+    '#rsDrawer .chips button.on{background:rgba(201,154,74,.3);border-color:rgba(240,196,106,.9);color:#f6e7c4}',
+    '#rsDrawer .skcard{padding:8px 9px;margin-top:6px;border-radius:9px;background:rgba(255,255,255,.035);border:1px solid rgba(232,223,200,.12)}',
+    '#rsDrawer .skcard.locked{opacity:.62}',
+    '#rsDrawer .skcard .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}',
+    '#rsDrawer .skcard .top b{font-size:13px;color:var(--bone)}#rsDrawer .skcard .top span{font-size:10px;color:var(--dim);white-space:nowrap}',
+    '#rsDrawer .skcard .tag{display:inline-block;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:1px 5px;border-radius:5px;margin-left:5px;border:1px solid rgba(201,154,74,.5);color:var(--amber);vertical-align:1px}',
+    '#rsDrawer .skcard .tag.ult{border-color:rgba(195,166,255,.6);color:#c3a6ff}#rsDrawer .skcard .tag.var{border-color:rgba(232,223,200,.3);color:var(--dim)}',
+    '#rsDrawer .skcard p{margin:4px 0 0;font-size:11.5px;line-height:1.38;color:var(--ink)}',
+    '#rsDrawer .skcard .m{margin-top:4px;font-size:10.5px;color:#f0c46a;line-height:1.35}',
+    '#rsDrawer .skcard .ef{margin-top:3px;font-size:10.5px;line-height:1.35}',
+    '#rsDrawer .skcard .ef.deb{color:#e39a8a}#rsDrawer .skcard .ef.buf{color:#9fd39a}',
+    '#rsDrawer .note{font-size:10.5px;color:var(--dim);line-height:1.35;margin-top:4px}',
     '#rsDlg{position:fixed;left:12px;right:12px;bottom:calc(var(--sab) + 14px);z-index:22;display:none;padding:12px 14px 12px;border-radius:12px;background:linear-gradient(rgba(16,17,21,.96),rgba(9,10,13,.98));border:1px solid rgba(201,154,74,.55);box-shadow:0 6px 26px #000;color:var(--ink);max-height:70vh;overflow-y:auto}',
     '#rsDlg .who{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber);margin-bottom:6px}',
     '#rsDlg .tx{font-size:14.5px;line-height:1.45;color:var(--bone)}',
@@ -304,11 +321,62 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg }) {
   // ---------- Bag / Stats drawer (temporary, self-contained; Astra's Phase 20 screens replace it via window.__game.rpg) ----------
   const SLOT_LABEL = { weapon: 'Weapon', chest: 'Chest', shoulders: 'Shoulders', wrists: 'Wrists', feet: 'Feet', trinket: 'Trinket' };
   const statText = (stt) => { if (!stt) return ''; return Object.keys(stt).filter((k) => stt[k]).map((k) => '+' + (k === 'critChance' ? Math.round(stt[k] * 100) + '%' : stt[k]) + ' ' + ({ maxHp: 'Max HP', attack: 'Attack', defense: 'Defense', critChance: 'Crit' }[k] || k)).join(', '); };
+  let drawerTab = 'character', skCat = 'class', skClass = null, skWeapon = null;
+  const TARGET_LABEL = { enemy: 'Single enemy', enemies_aoe: 'All nearby enemies', ally: 'Self or one ally', allies_aoe: 'Self + nearby allies', self: 'Self' };
+  function renderSkillsTab() {
+    const lv = rpg.getLevel();
+    if (!skClass) skClass = skills.getClass();
+    if (!skWeapon) skWeapon = skills.getWeaponType();
+    const cats = mk('div', null, drawer); cats.className = 'tabs';
+    for (const [k, l] of [['class', 'Class Skills'], ['weapon', 'Weapon Skills']]) { const b = btn(l, () => { skCat = k; renderDrawer(); }, skCat === k ? 'on' : 'sec'); cats.append(b); }
+    const chips = mk('div', null, drawer); chips.className = 'chips';
+    const note = mk('div', null, drawer); note.className = 'note';
+    let list;
+    if (skCat === 'class') {
+      for (const c of Object.values(skills.classes)) chips.append(btn(c.name + (c.id === skills.getClass() ? ' ●' : ''), () => { skClass = c.id; renderDrawer(); }, skClass === c.id ? 'on' : ''));
+      const c = skills.classes[skClass];
+      note.textContent = c.role + '. ' + c.blurb + (skClass === skills.getClass() ? '' : ' (Browsing only: tap "Play as" to test this class.)');
+      if (skClass !== skills.getClass()) { const pb = btn('Play as ' + c.name, () => { skills.setClass(skClass); renderDrawer(); }); pb.style.marginTop = '6px'; drawer.append(pb); }
+      list = skills.listSkills({ category: 'class', classId: skClass });
+    } else {
+      for (const w of Object.values(skills.weapons)) chips.append(btn(w.name + (w.id === skills.getWeaponType() ? ' ●' : ''), () => { skWeapon = w.id; renderDrawer(); }, skWeapon === w.id ? 'on' : ''));
+      const w = skills.weapons[skWeapon];
+      note.textContent = w.name + ' · ' + w.group + ' weapon. Each equipped weapon has one weapon skill; the other techniques are proposals for the skill-sheet review.' + (skWeapon === skills.getWeaponType() ? '' : ' (Browsing only.)');
+      if (skWeapon !== skills.getWeaponType()) { const pb = btn('Test ' + w.name, () => { skills.setWeaponType(skWeapon); renderDrawer(); }); pb.style.marginTop = '6px'; drawer.append(pb); }
+      list = skills.listSkills({ category: 'weapon', weaponType: skWeapon });
+    }
+    const order = { weapon: 0, class: 1, weapon_variant: 2, ultimate: 3, last_stand: 4 };
+    list = list.slice().sort((a, b) => (order[a.slot] - order[b.slot]) || (a.unlockLevel - b.unlockLevel));
+    for (const s of list) {
+      const card = mk('div', null, drawer); card.className = 'skcard' + (s.unlocked ? '' : ' locked');
+      const tag = s.slot === 'ultimate' ? '<span class="tag ult">Ultimate</span>' : s.slot === 'last_stand' ? '<span class="tag ult">Last Stand</span>' : s.slot === 'weapon_variant' ? '<span class="tag var">Technique</span>' : s.category === 'weapon' ? '<span class="tag">Weapon skill</span>' : '';
+      const top = mk('div', null, card); top.className = 'top';
+      top.innerHTML = '<b></b><span></span>';
+      top.querySelector('b').innerHTML = ''; top.querySelector('b').textContent = s.name; top.querySelector('b').insertAdjacentHTML('beforeend', tag);
+      top.querySelector(':scope > span').textContent = (s.unlocked ? 'Lv ' + s.unlockLevel : '🔒 Lv ' + s.unlockLevel) + ' · ' + (TARGET_LABEL[s.targetType] || s.targetType);
+      const p = mk('p', null, card); p.textContent = s.description;
+      const m = mk('div', null, card); m.className = 'm'; m.textContent = s.mathSummary;
+      s.effectText.forEach((t, i) => {
+        const e = mk('div', null, card); const def = skills.effects[s.effects[i].effect] || {};
+        const ally = ['buff', 'hot', 'shield'].includes(def.kind) || (s.effects[i].target !== 'target' && s.effects[i].target !== 'targets' && def.on === 'ally');
+        e.className = 'ef ' + (ally ? 'buf' : 'deb'); e.textContent = (ally ? '✚ ' : '✖ ') + t;
+      });
+      if (s.cooldownRemaining > 0) { const cd = mk('div', null, card); cd.className = 'note'; cd.textContent = 'Cooldown remaining: ' + s.cooldownRemaining + 's'; }
+    }
+    const ft = mk('div', null, drawer); ft.className = 'ft';
+    ft.textContent = 'Numbers use your current stats (Lv ' + lv + '). Damage shown vs 0 Defense, no crit; crit in brackets. Math only: animations, effects and the action bar come with Astra\'s phases.';
+  }
   function renderDrawer() {
     const sn = rpg.getSnapshot(), eq = sn.equipment;
     drawer.innerHTML = '';
     const hd = mk('div', null, drawer); hd.className = 'hd'; hd.innerHTML = '<b>Character &amp; Bag</b>';
     hd.append(btn('Close', closeDrawer, 'sec'));
+    if (skills) {
+      const tabs = mk('div', null, drawer); tabs.className = 'tabs';
+      tabs.append(btn('Character', () => { drawerTab = 'character'; renderDrawer(); }, drawerTab === 'character' ? 'on' : 'sec'));
+      tabs.append(btn('Skills', () => { drawerTab = 'skills'; renderDrawer(); }, drawerTab === 'skills' ? 'on' : 'sec'));
+      if (drawerTab === 'skills') { hd.querySelector('b').textContent = 'Skills'; renderSkillsTab(); return; }
+    }
     const xp = mk('div', null, drawer); xp.className = 'xp';
     xp.innerHTML = '<b style="color:#f0c46a">Level ' + sn.level + '</b><span class="rsbar"><i style="width:' + (sn.xpToNext ? Math.min(100, 100 * sn.xp / sn.xpToNext) : 100).toFixed(1) + '%"></i></span><span>' + (sn.xpToNext ? sn.xp + ' / ' + sn.xpToNext + ' XP' : 'Max level') + '</span><span>' + formatCoin(sn.copper) + '</span>';
     const h5s = mk('h5', null, drawer); h5s.textContent = 'Stats';
