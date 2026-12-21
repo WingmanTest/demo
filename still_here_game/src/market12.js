@@ -1,3 +1,5 @@
+import { quarter } from "./people18.js?v=1";
+import {windmill} from './trades18.js?v=1';
 import { hearth } from './hearth12.js?v=1';
 import { prop, cart, well, courses } from './yards12.js?v=1';
 import * as T from 'three';
@@ -80,12 +82,18 @@ export class Market {
   update(t, dt) {
     const gfx = this.world.gfx,
       p = gfx.BU.uPlayer.value;
-    const active = Math.abs(p.x + 654) < 33 && Math.abs(p.y - 1165) < 40;
+    const active = Math.abs(p.x + 650) < 51 && Math.abs(p.y - 1151) < 61;
     if(!this.ready && Math.abs(p.x+654)<96 && Math.abs(p.y-1165)<96) {
       this.ready=loadResidents(this.world,residents).then(cast=>{this.cast=cast;return !!cast});
     }
     if (!active && !this.awake) return;
     this.awake = active;
+    this.rotor??=windmill(this.parish,this.layout.find(row=>row[0]==='mill'));
+    this.rotor(t,active);
+    if(this.cast){
+      this.quarter ??= quarter(this);
+      this.quarter.update(t,active);
+    }
     this.hearth ??= hearth(this.parish, this.layout, residents);
     this.hearth(t, dt, active);
     this.life ??= district(this.parish);

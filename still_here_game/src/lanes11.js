@@ -1,3 +1,4 @@
+import {sideRoad} from './streets18.js?v=1';
 // Eastbound streets, tied to the original lamp landmarks. The run-in at
 // each end is level in plan so that the cobbles meet the old lane cleanly.
 const streets = {
@@ -19,14 +20,15 @@ export function street(x, zone) {
 }
 export function verge(x, z, zone) {
   const s = street(x, zone);
-  if (!s) return 100;
-  return Math.max(Math.abs(z - s[0]) / Math.hypot(1, s[1]), s[2]) - 1.36;
+  const spur=sideRoad(x,z);
+  if (!s) return spur;
+  return Math.min(spur, Math.max(Math.abs(z - s[0]) / Math.hypot(1, s[1]), s[2]) - 1.36);
 }
 
 // Reserve room for the low eaves, yards and timber fence lines.
 export function reserved(x, z, r = 0) {
   return (
-    (Math.abs(x + 653) < 14 + r && z > 1117 - r && z < 1196 + r) ||
+    (x > -679-r && x < -620+r && z > 1110-r && z < 1196+r) ||
     (Math.abs(x + 320) < 13 + r && Math.abs(z - 941) < 13 + r) ||
     (Math.abs(x - 980) < 10 + r && Math.abs(z - 722) < 10 + r)
   );

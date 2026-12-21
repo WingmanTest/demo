@@ -1,3 +1,4 @@
+import {roadBytes} from './streets18.js?v=1';
 import {street,verge} from './lanes11.js?v=1';
 import * as T from 'three';
 import { zoneAt } from 'sh/openworld_data';
@@ -105,7 +106,9 @@ float line=abs(way.x+warp.g*.84);
 float margin=(line-way.z)+scatter*.74+(mh-.295)*1.35;
 // A stone belongs to the path if its centre falls inside the verge.
 vec3 shape=texture2D(bounds,track).rgb;
-float spur=max(abs(ward.x),ward.z)-1.36;
+bool inTown=abs(p.x+650.)<32. && abs(p.y-1148.)<48.;
+float localGap=inTown?texture2D(streets18,(p-vec2(-682.,1100.))/vec2(64.,96.)).r*4.-2.:99.;
+float spur=min(localGap,max(abs(ward.x),ward.z)-1.36);
 float gap=min(abs(way.x)-way.z,spur);
 float route=max(way.y,1.-smoothstep(.1,.58,spur));
 float centreGap=gap;
@@ -117,6 +120,7 @@ if(abs(gap)<.75 && route>.0){
  float curve=guide.z*dot(vec3(2.1,.47,3.3),sin(u*vec3(.126,.323,.047)));
  vec2 normal2=normalize(vec2(-ward.y,1.));
  float other=max(abs(ward.x+dot(anchor-p,normal2)),ward.z)-1.36;
+ if(inTown)other=min(other,texture2D(streets18,(anchor-vec2(-682.,1100.))/vec2(64.,96.)).r*4.-2.);
  centreGap=min(way.y>0.?abs(anchor.x-guide.x-curve)-way.z:99.,other);
 }
 float aa=clamp(fwidth(shape.r)*.55,.045,.26);
@@ -201,6 +205,10 @@ export async function terrainPaint(material) {
     console.warn('Ground materials unavailable', e);
     return false;
   }
+  const lanes=new T.DataTexture(roadBytes(),160,240,T.RedFormat,T.UnsignedByteType);
+  lanes.minFilter=lanes.magFilter=T.LinearFilter;
+  lanes.needsUpdate=true;
+  textures.streets18={value:lanes};
   const prev = material.onBeforeCompile;
   material.customProgramCacheKey = () => 'land10-border';
   material.onBeforeCompile = (shader, renderer) => {
@@ -217,7 +225,7 @@ export async function terrainPaint(material) {
     shader.fragmentShader =
       vary +
       'uniform vec2 uPlayer;uniform sampler2D ' +
-      Object.keys(maps).join(',') +
+      Object.keys(textures).join(',') +
       ';\n' +
       shader.fragmentShader
         .replace('#include <map_fragment>', layers)
@@ -318,6 +326,7 @@ export function drawSedge(gfx, height) {
           const [d, fade] = trail(px, pz, zone);
           const edge = Math.abs(d) - type[5];
           if ((fade > 0.2 && edge < 0.17)||verge(px,pz,zone)<.15) continue;
+          if (Math.abs(px+635.97)<3.12 && Math.abs(pz-1154.37)<2.5) continue; // Smithy floor
           if (rand() > (0.23 + wave * 0.89) * type[0] + (fade > 0.2 && edge < 0.82 ? 0.4 : 0)) continue;
           const y = height(px, pz),
             h = 0.105 + 0.13 * rand() + 0.12 * type[2] + 0.08 * wave;

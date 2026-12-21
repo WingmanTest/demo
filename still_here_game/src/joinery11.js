@@ -1,3 +1,4 @@
+import {mill,flour,forge} from './trades18.js?v=1';
 // Reusable, metre-scale façades. One baked draw per design, including fittings.
 import * as T from 'three';
 import { paint } from './homestead.js?v=23';
@@ -207,13 +208,13 @@ function kit(gfx, seed, far) {
   return { P, R, B, L, T, O, far, glass, banner, window, base, gable, timber };
 }
 
-function house(k, tall, blue) {
+function house(k, tall, blue, moss=false) {
   const { R, B, L, T, O, base, gable, glass, timber, window, banner } = k;
   const w = tall ? 5.1 : 4.45,
     d = tall ? 4.6 : 3.9,
     h = tall ? 5.37 : 3.35,
     r = tall ? 2.94 : 2.56;
-  const wall = blue ? 0x8d8270 : tall ? 0xb29670 : 0x967555;
+  const wall = moss ? 0xb59775 : blue ? 0x8d8270 : tall ? 0xb29670 : 0x967555;
   const z = d * 0.5;
   base(w, d, 0.79);
   B(0, (h + 0.73) / 2, 0, w, h - 0.73, d, wall);
@@ -291,7 +292,18 @@ function house(k, tall, blue) {
     }
   }
   glass(0.84, 2.06, z + 0.72, 0.98);
-  gable(w, d, h, r, blue ? slate : wine);
+  if(moss){
+    B(0,2.984,z+.18,4.46,.192,.32,oak);
+    for(const side of [-1,1]){
+      B(side*1.381,1.116,z+.175,1.04,.326,.315,ash);
+      for(let i=0;i<7;i++){
+        const u=side*1.381+(i-3)*.137;
+        O(u,1.296+.05*R(),z+.221,.142,.114,.132,i%2?0x49512e:0x556243);
+        O(u+.03,1.386+.078*R(),z+.261,.064,.07,.073,i%2?0xaa6338:0x883c46);
+      }
+    }
+  }
+  gable(w, d, h, r, moss?[0x30413c,0x36433f,0x3a4c46,0x48564b,0x44524c]:blue ? slate : wine);
   const x = (blue ? -1 : 1) * w * 0.296,
     top = h + r + 0.01;
   B(x, top - 1.51, -1.08, 0.77, 3.29, 0.81, 0x544744);
@@ -329,7 +341,9 @@ function belfry(k) {
   window(0, 2.54, 1.8, 0.63, 1.52);
   for (const a of [-1, 1]) banner(a * 1.08, 2.79, 1.944, 0.68, 1.82);
 }
-function counter(k) {
+function counter(k,style) {
+  const loaves=style==='stallBread',cloth=style==='stallCloth';
+  const stripe=loaves?[0xa38d65,0x55604b,0x48503a]:cloth?[0xa98d71,0x323244,0x484c5d]:[0xae885a,0x732737,0x913847];
   const { B, R, glass, timber, O } = k;
   for (const a of [-1, 1])
     for (const b of [-1, 1]) {
@@ -339,7 +353,7 @@ function counter(k) {
   for (const b of [-1, 1]) {
     B(0, 2.39, b * 0.74, 3.12, 0.16, 0.16, oak);
     for (let i = -5; i <= 5; i++) {
-      const color = i % 4 === 0 ? 0xae885a : i % 2 ? 0x732737 : 0x913847;
+      const color = stripe[i%4===0?0:i%2?1:2];
       B(i * 0.29, 2.61, b * 0.48, 0.293, 0.07, 1.16, color, [b * 0.45, 0, 0]);
       B(i * 0.29, 2.23, b * 1.01, 0.28, 0.25 + 0.13 * R(), 0.045, color);
     }
@@ -349,6 +363,28 @@ function counter(k) {
   B(0, 0.92, 0.36, 2.95, 0.16, 0.98, ash);
   for (let j = -1; j <= 1; j++) {
     B(j * 0.83, 1.06, 0.36, 0.8, 0.22, 0.71, oak);
+    if (loaves) {
+      for(let row=0;row<2;row++)for(let col=0;col<2;col++){
+        const x=j*.83+(col-.5)*.364,z=.204+row*.3;
+        O(x,1.205,z,.184,.108,.134,col===row?0xb37b43:0x9c5829,null,!k.far);
+        if(!k.far)for(let n=-1;n<=1;n++)B(x+n*.069,1.302-.01*Math.abs(n),z,.019,.014,.091,0xdab778,[0,-.41,0]);
+      }
+      continue;
+    }
+    if (cloth) {
+      const yarn=[0x5a3445,0x4a6562,0xab8154,0x41455d,0x875943];
+      for(let i=0;i<3;i++){
+        const x=j*.83+(i-1)*.234,y=1.274+.053*(i%2),color=yarn[(i+2*j+2)%5];
+        k.L([x,y,.06],[x,y,.698],.12,.12,color,10);
+        k.L([x,y,.69],[x,y,.715],.058,.058,oak,9);
+        k.L([x,y,.438],[x,y,.489],.124,.124,0xb8a171,10);
+      }
+      if(!k.far){
+        B(j*.83,1.949,-.54,.55,.913,.043,yarn[j+2]);
+        B(j*.83,1.573,-.509,.55,.052,.032,brass);
+      }
+      continue;
+    }
     for (let i = 0; i < (k.far ? 4 : 21); i++)
       O(
         j * 0.83 + 0.64 * (R() - 0.5),
@@ -372,8 +408,11 @@ function counter(k) {
 export function makePiece(name, gfx, mat, far = false) {
   const k = kit(gfx, 561 + name.length, far),
     { B, L, O, R, glass, timber, banner } = k;
-  if (name === 'bell') belfry(k);
-  else if (name === 'stall') counter(k);
+  if (name === 'mill') mill(k);
+  else if (name === 'flour') flour(k);
+  else if (name === 'forge') forge(k);
+  else if (name === 'bell') belfry(k);
+  else if (name.startsWith('stall')) counter(k,name);
   else if (name === 'lamp') {
     B(0, 1.22, 0, 0.185, 3.35, 0.203, oak, [0, 0, 0.015]);
     B(0.389, 2.71, 0, 1.15, 0.137, 0.152, ash);
@@ -424,8 +463,8 @@ export function makePiece(name, gfx, mat, far = false) {
         L([x, y, -0.66], [x, y, z], 0.139, 0.138, pick(R, [oak, ink, 0x40322b]), 8);
         L([x, y, z], [x, y, z + 0.01], 0.107, 0.107, pick(R, [0xb28557, 0x8d6341, ash]), 8);
       }
-  } else house(k, name.startsWith('inn'), name.endsWith('blue'));
+  } else house(k, name.startsWith('inn'), name.endsWith('blue'),name==='housemoss');
   const geo = k.P.mesh(mat).geometry;
-  if (!far && /^(inn|house|bell|stall)/.test(name)) geo.userData.distant = makePiece(name, gfx, mat, true);
+  if (!far && /^(inn|house|bell|stall|mill|forge)/.test(name)) geo.userData.distant = makePiece(name, gfx, mat, true);
   return geo;
 }

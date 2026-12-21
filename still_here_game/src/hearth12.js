@@ -64,9 +64,9 @@ function shadows(parish, points) {
 }
 function chimneys(parish, layout) {
   const { world, ground } = parish;
-  const sources = [];
+  const sources = [[-637.45, ground(-635.97,1154.37)+7.02,1153.97]];
   for (const [name, x, z, a] of layout) {
-    if (!/^(inn|house)/.test(name) || Math.abs(x + 654) > 15 || Math.abs(z - 1162) > 27) continue;
+    if (!/^(inn|house)/.test(name) || Math.abs(x + 650) > 31 || Math.abs(z - 1150) > 45) continue;
     const inn = name.startsWith('inn'),
       u = (name.endsWith('blue') ? -1 : 1) * (inn ? 5.1 : 4.45) * 0.296;
     sources.push([
@@ -264,7 +264,7 @@ export function hearth(parish, layout, residents) {
     ...layout
       .filter(
         ([k, x, z]) =>
-          /^(lamp|barrels|pile|stall)$/.test(k) && Math.abs(x + 654) < 15 && Math.abs(z - 1164) < 29,
+          /^(lamp|barrels|pile|stall(?:Cloth|Bread)?|flour)$/.test(k) && Math.abs(x + 650) < 31 && Math.abs(z - 1150) < 45,
       )
       .map(([k, x, z]) => [x, z, k === 'lamp' ? 0.53 : 1.37, k === 'lamp' ? 0.46 : 1.26, 0.82]),
   ]);

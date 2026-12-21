@@ -1,3 +1,4 @@
+import { additions } from './blocks18.js?v=1';
 import { Market } from './market12.js?v=16';
 import * as T from 'three';
 import { makePiece, townMaterial } from './joinery11.js?v=2';
@@ -5,6 +6,7 @@ import { groves } from './woods11.js?v=2';
 const pi = Math.PI;
 // World positions are independent of camera and streaming order.
 const layout = [
+  ...additions,
   ['barrels', -650.18, 1173.66, -0.13],
   ['barrels', -651.06, 1167.23, -0.32],
   ['barrels', -656.24, 1143.63, -0.7],
@@ -47,6 +49,7 @@ const layout = [
   ['stall', 978.7, 717, 0.27],
 ];
 const footprints = {
+  mill:[2.32,2.32], forge:[2.89,2.37], flour:[.96,.64], housemoss:[2.3,2.02],
   barrels: [0.735, 0.635],
   inn: [2.62, 2.4],
   house: [2.3, 2.02],
@@ -140,11 +143,11 @@ export class Parish {
     mesh.position.set(x, this.ground(x, z), z);
     mesh.rotation.y = rot;
     mesh.scale.setScalar(scale);
-    if (name === 'lamp' || name === 'stall' || name.startsWith('house') || name.startsWith('inn')) {
+    if (name === 'lamp' || name.startsWith('stall') || name.startsWith('house') || name.startsWith('inn')) {
       const [u, v, h] =
         name === 'lamp'
           ? [0.83, 0, 1.99]
-          : name === 'stall'
+          : name.startsWith('stall')
             ? [1.31, 0.82, 1.79]
             : [0.84, (name.startsWith('inn') ? 2.3 : 1.95) + 0.72, 2.06];
       (ch.lights ??= []).push([
@@ -153,9 +156,13 @@ export class Parish {
         z - u * Math.sin(rot) + v * Math.cos(rot),
       ]);
     }
+    if(name==='forge'||name==='mill'){
+      const [u,v,h]=name==='forge'?[-1.47,1.51,1.42]:[1.19,2.24,1.85];
+      (ch.lights??=[]).push([x+u*Math.cos(rot)+v*Math.sin(rot), mesh.position.y+h,z-u*Math.sin(rot)+v*Math.cos(rot)]);
+    }
     ch.group.add(mesh);
     this.world.sight?.track(mesh, ch.key);
-    const [a, b] = footprints[name.replace('blue', '')],
+    const [a, b] = footprints[name.startsWith('stall')?'stall':name.replace('blue','')],
       hx = a * scale,
       hz = b * scale;
     this.world.level.addCollider({
@@ -204,7 +211,7 @@ export class Parish {
         shadow(
           x,
           z,
-          name === 'rail' ? 2.4 : name === 'stall' || name === 'pile' || name === 'barrels' ? 2.3 : 5.5,
+          name === 'rail' ? 2.4 : name.startsWith('stall') || name === 'pile' || name === 'barrels' || name === 'flour' ? 2.3 : 5.5,
           0.81,
         );
     }
