@@ -1,3 +1,4 @@
+import { dressRoad } from './encounter15.js?v=1';
 // Still Here open-world combat, skills & loot loop (open world only, ?world=1). Self-contained in this module so Astra's
 // Phase 15 (enemy models, animations, combat VFX) and Phase 20 (HUD, inventory, equipment, menus) can replace the placeholder
 // silhouettes, nameplates and floating combat text through the hooks documented in /workspace/still_here/docs/ow_combat_api.md.
@@ -128,7 +129,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     let r = null;
     if (fn) { try { r = fn(e, { THREE, gfx, level }); } catch (err) { console.warn('[ow combat] renderer failed for', e.kind, err); r = null; } }
     if (r && r.isObject3D) r = { object: r };
-    if (!r || !r.object) r = e.def.shape === 'prowler' ? placeholderProwler(e) : placeholderHound(e);
+    if (!r || !r.object) { r = e.def.shape === 'prowler' ? placeholderProwler(e) : placeholderHound(e); r.placeholder = true; }
     return r;
   }
   function registerEnemyRenderer(kind, fn) {
@@ -137,7 +138,11 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     return true;
   }
   function rebuild(e) {
-    if (e.group) { root.remove(e.group); }
+    if (e.group) {
+      root.remove(e.group);
+      e.tele.geometry.dispose();
+      if (e.rend.placeholder) e.rend.object.traverse(o=>o.geometry?.dispose());
+    }
     const holder = new THREE.Group(); root.add(holder);
     e.rend = buildRenderer(e); holder.add(e.rend.object);
     const tele = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.95, 24), PM.tele); tele.rotation.x = -Math.PI / 2; tele.position.y = 0.06; tele.visible = false; holder.add(tele);
@@ -462,7 +467,8 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (!e.alive) {
       e.deadT += dt;
       if (e.group) {
-        const k = Math.min(1, e.deadT / 0.6); e.group.rotation.x = 0; e.rend.object.rotation.z = k * Math.PI / 2;
+        if (e.rend.down) e.rend.down(dt);
+        else { const k = Math.min(1, e.deadT / 0.6); e.group.rotation.x = 0; e.rend.object.rotation.z = k * Math.PI / 2; }
         if (e.deadT > 2.2) e.group.visible = false;
       }
       e.respawnIn -= dt;
@@ -490,7 +496,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
         e.awake = true; markCombatSoft();
         if (!player.alive || dh > e.leashRadius || dp > e.leashRadius + 6) { resetEnemy(e); break; }
         e.yaw = Math.atan2(player.x - e.x, player.z - e.z);
-        if (mods.staggered) { e.windup = 0; if (e.tele) e.tele.visible = false; break; }
+        if (mods.staggered) { if(e.windup>0) e.rend.interrupt?.(); e.windup = 0; if (e.tele) e.tele.visible = false; break; }
         if (e.windup > 0) {
           e.windup -= dt;
           e.tele.visible = true; e.tele.material = PM.tele; const k = 1 - Math.max(0, e.windup) / TELEGRAPH; e.tele.scale.setScalar(0.8 + k * 0.6);
@@ -599,5 +605,6 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       pouches: pouches.map((p) => ({ x: p.x, z: p.z, copper: p.copper, items: p.items })), engaged: engaged(), combatT: +combatT.toFixed(1) }),
     debugKill(id) { const e = enemies.find((x) => x.id === id || x.kind === id); if (e) applyDamage(e, 1e6, { source: 'debug' }); },
   };
+  api.artReady = dressRoad(api,gfx,level,player,TELEGRAPH);
   return api;
 }
