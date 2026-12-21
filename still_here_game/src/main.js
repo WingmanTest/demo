@@ -116,10 +116,12 @@ async function boot() {
   const input = new Input();
   const tele = new Telegraphs(gfx, level);
   const player = new Player(gfx, level, tele, { god: DBG.god });
+  // The current playable slot is Human. Preserve any race supplied by the player system.
+  player.race ??= 'human';
   // Burden (animated player model). Loads in parallel with the rest of boot; any failure keeps the placeholder capsule.
   let burdenModel = null;
-  const burdenInfo = { state: DBG.qs.has('nomodel') ? 'skipped' : 'loading', texMode: '', err: '' };
-  const burdenP = DBG.qs.has('nomodel') ? Promise.resolve() : loadBurdenModel(gfx, { forceJpg: DBG.qs.has('jpg'), base: DBG.qs.get('burdenbase') || undefined })
+  const burdenInfo = { race: player.race, state: DBG.qs.has('nomodel') ? 'skipped' : 'loading', texMode: '', err: '' };
+  const burdenP = DBG.qs.has('nomodel') ? Promise.resolve() : loadBurdenModel(gfx, { race: player.race, forceJpg: DBG.qs.has('jpg'), base: DBG.qs.get('burdenbase') || undefined })
     .then((b) => { burdenModel = b; player.attachBurden(b); Object.assign(burdenInfo, { state: 'ok', texMode: b.texMode, ms: b.loadMs, scale: b.scale, naturalH: b.naturalH, parts: b.parts }); })
     .catch((e) => { burdenInfo.state = 'failed'; burdenInfo.err = String(e && e.message || e); console.warn('[burden] load failed, keeping the capsule:', e); });
   const foes = isOpenWorld ? { list: [], boss: { targetable: false, state: 'idle', hp: 1, maxHp: 1 }, update() {}, dropAggro() {}, resetLiving() {}, setAuthority() {}, engaged() { return false; } } : new FoeManager(gfx, level, tele);

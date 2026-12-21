@@ -1,6 +1,6 @@
-import { directClips, armor, outline, mantle } from './character.js?v=21';
+import { directClips, armor, outline, mantle } from './character.js?v=22';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-// Human 06B includes the fitted mantle, hammer and all ten Burden v8 clips.
+// Human 13 includes the fitted mantle, hammer and all ten Burden v8 clips.
 // Keep the original v8 loader for custom asset roots and as a network fallback.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -11,7 +11,18 @@ import { CFG } from 'sh/config';
 export { ANIM_AUTHORED_SPEED, ANIM_HIT_TIME };
 
 async function loadPlayerAsset(gfx, o) {
-  if (!o.base) {
+  if (!o.base && (o.race ?? 'human') === 'human') {
+    try {
+      const gltf = await new GLTFLoader().loadAsync('./assets/burden/human13.glb');
+      const { scene: root, animations } = gltf;
+      if (gltf.asset.extras?.race !== 'human' || !root.getObjectByName('Head') ||
+          !root.getObjectByName('hammer') || !animations.some(a => a.name === 'Idle_ShoulderHammer')) {
+        throw new Error('Invalid Human 13 model');
+      }
+      return { root, animations, animator: makeAnimator(root, animations), texMode: 'human13' };
+    } catch (error) {
+      console.warn('[burden] Human 13 unavailable, using Human 06B', error);
+    }
     try {
       const { scene: root, animations } = await new GLTFLoader().loadAsync('./assets/burden/human06b.glb');
       return { root, animations, animator: makeAnimator(root, animations), texMode: 'human06b' };
@@ -25,7 +36,8 @@ async function loadPlayerAsset(gfx, o) {
 export async function loadBurdenModel(gfx, o = {}) {
   const t0 = performance.now();
   const b = await loadPlayerAsset(gfx, o);
-  const fitted = b.texMode === 'human06b';
+  const human = b.texMode === 'human13';
+  const fitted = human || b.texMode === 'human06b';
   const root = b.root, original = b.animator;
   original.play("Idle_ShoulderHammer", {fade:0}); original.update(0); root.updateMatrixWorld(true);
 
@@ -45,10 +57,10 @@ export async function loadBurdenModel(gfx, o = {}) {
   const matFor = new Map();
   const game = (src) => {
     if (matFor.has(src)) return matFor.get(src);
-    const m = new THREE.MeshLambertMaterial({ vertexColors: src.vertexColors, map: src.map, normalMap: src.normalMap, aoMap: src.aoMap, side: src.side, color: new THREE.Color().setScalar(CFG.player.look.gain) });
+    const m = new THREE.MeshLambertMaterial({ alphaTest: src.alphaTest, vertexColors: src.vertexColors, map: src.map, normalMap: src.normalMap, aoMap: src.aoMap, side: src.side, color: new THREE.Color().setScalar(CFG.player.look.gain) });
     m.userData.base = CFG.player.look.lift; m.emissive.setScalar(m.userData.base);
     if (src.normalScale) m.normalScale.copy(src.normalScale);
-    m.name = src.name; armor(gfx,m); matFor.set(src, m); return m;
+    m.name = src.name; armor(gfx,m,human); matFor.set(src, m); return m;
   };
   const mats = [];
   if (fitted) {
@@ -84,9 +96,9 @@ export async function loadBurdenModel(gfx, o = {}) {
     w.traverse((n) => {
       n.frustumCulled = false;
       if (!n.isSkinnedMesh || n.name === 'Burden_Ink') return;
-      const m = n.material, nm = new THREE.MeshLambertMaterial({ vertexColors: m.vertexColors, map: m.map, normalMap: m.normalMap, aoMap: m.aoMap, side: m.side, color: m.color.clone() });
+      const m = n.material, nm = new THREE.MeshLambertMaterial({ alphaTest: m.alphaTest, vertexColors: m.vertexColors, map: m.map, normalMap: m.normalMap, aoMap: m.aoMap, side: m.side, color: m.color.clone() });
       nm.userData.base = m.userData.base || 0; nm.emissive.setScalar(nm.userData.base); if (m.normalScale) nm.normalScale.copy(m.normalScale);
-      nm.name = m.name; armor(gfx,nm); n.material = nm; mats2.push(nm);
+      nm.name = m.name; armor(gfx,nm,human); n.material = nm; mats2.push(nm);
     });
     const an = makeAnimator(inner2, b.animations); an.play('Idle_ShoulderHammer', { fade: 0 }); an.update(0);
     return { root: w, inner: inner2, animator: an, mats: mats2 };

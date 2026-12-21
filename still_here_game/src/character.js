@@ -82,7 +82,59 @@ export function directClips(clips) {
   }
 }
 
-export function armor(gfx, m) {
+export function armor(gfx, m, human = false) {
+  if (human) {
+    gfx.bend(m, false);
+    const compile = m.onBeforeCompile;
+    // Material-specific response under the same sun, moon and torch as the scenery.
+    // Values are in scene-linear space, before tone mapping.
+    const finish = {
+      HumanSkin: `
+        float key = max(dot(normal, normalize(vec3(-.5,.78,.51))),0.);
+        outgoingLight = outgoingLight * 1.34 + diffuseColor.rgb * (.13+.17*key);
+        outgoingLight += vec3(.038,.027,.02)*pow(key,16.);
+      `,
+      HumanEyes: `
+        float catchlight = pow(max(dot(normal,normalize(vec3(-.23,.46,.86))),0.),68.);
+        outgoingLight = outgoingLight * 1.28 + diffuseColor.rgb*.18 + vec3(.75,.71,.61)*catchlight;
+      `,
+      HumanHair: `
+        float sheen = max(dot(normal,normalize(vec3(-.42,.74,.48))),0.);
+        outgoingLight = outgoingLight*vec3(3.3,2.54,2.1) + diffuseColor.rgb*.21;
+        outgoingLight += vec3(.026,.019,.015)*sheen*sheen;
+      `,
+      HumanBrow: 'outgoingLight = outgoingLight * 1.94 + vec3(.013,.008,.006);',
+      Steel: `
+        float key = max(dot(normal,normalize(vec3(-.41,.81,.43))),0.);
+        float glint = pow(key,18.) + .52*pow(max(dot(normal,normalize(vec3(.59,.26,.76))),0.),26.);
+        float wear = clamp(diffuseColor.r * 8.,0.,1.);
+        outgoingLight *= vec3(1.45,1.29,1.08)+.33*key;
+        outgoingLight += vec3(.18,.19,.19)*glint*(.22+.78*wear) + diffuseColor.rgb*.18;
+      `,
+      Brass: `
+        float key = max(dot(normal,normalize(vec3(-.45,.8,.54))),0.);
+        outgoingLight *= vec3(.81,1.02,1.31);
+        outgoingLight += vec3(.16,.119,.069)*pow(key,14.);
+      `,
+      Mantle: 'outgoingLight = outgoingLight*vec3(.61,1.16,1.05) + diffuseColor.rgb*.085;',
+      Hide: 'outgoingLight = outgoingLight*vec3(1.29,1.46,1.45)+diffuseColor.rgb*.21;',
+      Doublet: 'outgoingLight = outgoingLight*vec3(1.17,1.29,1.42)+diffuseColor.rgb*.22;',
+      Garnet: 'outgoingLight = outgoingLight*vec3(1.85,1.34,1.12);',
+    };
+    const soft = m.name.startsWith('Human');
+    const code = finish[m.name] || 'outgoingLight *= 1.62;';
+    m.onBeforeCompile = (sh) => {
+      compile(sh);
+      sh.fragmentShader = sh.fragmentShader.replace('float edgeInk=', code + '\nfloat edgeInk=');
+      if (soft) {
+        sh.fragmentShader = sh.fragmentShader
+          .replace('mix(.19,1.,smoothstep', 'mix(.76,1.,smoothstep')
+          .replace('vec3(.065,.092,.151)', 'vec3(.002,.002,.002)');
+      }
+    };
+    m.customProgramCacheKey = () => 'human-13-' + m.name;
+    return;
+  }
   gfx.bend(m, false);
   const previous = m.onBeforeCompile;
   m.onBeforeCompile = (sh) => {
@@ -110,7 +162,7 @@ export function outline(gfx, root, fitted = false) {
     if (!n.isSkinnedMesh || /Hair|Eyes/.test(n.name)) return;
     // On the fitted kit the relief, facial features and belts share a silhouette
     // with larger pieces. Avoid tracing individual stitches, rivets and eyelids.
-    if (fitted && /Brass|Garnet|Head|Hide/.test(n.name)) return;
+    if (fitted && /Brass|Garnet|Head|Hide|Eyebrows|Iris|Groom13/.test(n.name)) return;
     source = n;
     const g = new T.BufferGeometry();
     for (const k of ['position', 'normal', 'skinIndex', 'skinWeight'])
