@@ -1,3 +1,4 @@
+import { burdenPresentation } from './burden15.js?v=1';
 import { dressRoad } from './encounter15.js?v=1';
 // Still Here open-world combat, skills & loot loop (open world only, ?world=1). Self-contained in this module so Astra's
 // Phase 15 (enemy models, animations, combat VFX) and Phase 20 (HUD, inventory, equipment, menus) can replace the placeholder
@@ -190,13 +191,13 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   // ---------- DOM: nameplates + floating combat text ----------
   const css = document.createElement('style');
   css.textContent = [
-    '.owfp{position:absolute;left:0;top:0;display:none;pointer-events:none;text-align:center;white-space:nowrap;font:600 10px/1.15 inherit;color:#f1d7d0;text-shadow:0 1px 2px #000,0 0 5px #000;z-index:6}',
+    '.owfp{position:absolute;left:0;top:0;display:none;pointer-events:none;text-align:center;white-space:nowrap;font-size:11px;font-weight:600;line-height:1.15;color:#f1d7d0;text-shadow:0 1px 2px #000,0 0 5px #000;z-index:6}',
     '.owfp .n{display:block;letter-spacing:.04em}.owfp .n b{color:#e7a08c;font-weight:700}',
     '.owfp .hb{display:block;width:46px;height:4px;margin:2px auto 0;border-radius:2px;background:rgba(0,0,0,.65);border:1px solid rgba(0,0,0,.5);overflow:hidden}',
     '.owfp .hb i{display:block;height:100%;background:linear-gradient(90deg,#b3372a,#e0583f)}',
     '.owfp .db{display:block;margin-top:2px;font-size:8.5px;letter-spacing:.06em;color:#e9c4ff}',
     '.owfp.tgt .n{color:#ffe2a0}.owfp.tgt .hb{width:56px;height:5px;border-color:rgba(240,196,106,.9);box-shadow:0 0 6px rgba(240,196,106,.55)}',
-    '.owfct{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font:800 17px/1 inherit;color:#fff;text-shadow:0 2px 3px #000,0 0 6px #000;z-index:7;will-change:transform,opacity}',
+    '.owfct{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font-size:17px;font-weight:700;line-height:1;color:#fff;text-shadow:0 2px 3px #000,0 0 6px #000;z-index:7;will-change:transform,opacity}',
     '.owfct.crit{font-size:23px;color:#ffd35a}.owfct.heal{color:#8fe08a;font-size:16px}.owfct.dot{font-size:13px;color:#e3b8ff}.owfct.taken{color:#ff7a66;font-size:16px}',
     '.owfct.block{color:#9fd0ff;font-size:13px}.owfct.debuff{font-size:11px;color:#e9c4ff;font-weight:700;letter-spacing:.05em}.owfct.buff{font-size:11px;color:#a9e3ff;font-weight:700;letter-spacing:.05em}',
     '.owfct.miss{font-size:12px;color:#cfc8bb}',
@@ -211,9 +212,17 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   }
   const fcts = [];
   function fct(x, y, z, text, cls, follow) {
+    // Callers give relative heights. Anchor once to the ground at the hit.
+    // Keep enemy conditions in their existing nameplate and group paired buffs.
+    const dx = rnd(-0.3, 0.3);
+    if (cls === 'debuff') return;
+    if (cls === 'buff') {
+      const pair = fcts.find(f => f.t === 0 && f.el.classList.contains('buff'));
+      if (pair) { pair.el.textContent += ' · ' + text; return; }
+    }
     const el = document.createElement('div'); el.className = 'owfct' + (cls ? ' ' + cls : ''); el.textContent = text;
     wui.appendChild(el);
-    fcts.push({ el, x: x + rnd(-0.3, 0.3), y, z, t: 0, life: cls === 'crit' ? 1.25 : 1.0, follow: follow || null, oy: 0 });
+    fcts.push({ el, x: x + dx, y: gy(x, z) + y, z, t: 0, life: cls === 'crit' ? 1.25 : 1.0, follow: follow || null, oy: 0 });
     if (fcts.length > 40) { const f = fcts.shift(); f.el.remove(); }
   }
   const sc = { x: 0, y: 0, vis: false };
@@ -262,7 +271,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (!e.alive || amount <= 0 && !o.allowZero) return 0;
     const dmg = Math.max(0, Math.round(amount));
     e.hp = Math.max(0, e.hp - dmg); e.hitFlash = 0.15; markCombat();
-    fct(e.x, e.height + 0.55 + (o.dy || 0), e.z, o.text || String(dmg), o.crit ? 'crit' : (o.cls || ''));
+    fct(e.x, e.height + 0.55 + (o.dy || 0), e.z, o.text || String(dmg), o.crit ? 'crit' : (o.cls || ''), e);
     emit('hit', { enemy: e, amount: dmg, isCrit: !!o.crit, source: o.source || 'basic', skillId: o.skillId || null });
     if (e.hp <= 0) kill(e, o.source || 'basic'); else aggro(e, 'hit');
     return dmg;
@@ -392,8 +401,8 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (!res.ok) { const m = REASON[res.reason] ? REASON[res.reason](s, res) : ''; if (m) say(m); return res; }
     markCombat();
     if (enemySide) for (const e of enemies) if (e.alive && ids.includes(e.id)) aggro(e, 'skill');
-    // small lunge / swing feedback through the existing placeholder skill animation path
-    try { if (ctxRef && player.useSkill) { const keep = player.skillCd[slot]; player.skillCd[slot] = 0; player.useSkill(slot, ctxRef); player.skillCd[slot] = keep || 0; } } catch (e) { /* visual only */ }
+    // Keep the existing lunge and skill events. Only replace the generic arc for supported casts.
+    try { if (ctxRef && player.useSkill) { const keep = player.skillCd[slot]; player.skillCd[slot] = 0; player.useSkill(slot, ctxRef, !art.handles(s.id)); player.skillCd[slot] = keep || 0; } } catch (e) { /* visual only */ }
     emit('skillCast', { slot, skillId: s.id, name: s.name, skill: s, target, targets: ids, result: res });
     return res;
   }
@@ -569,7 +578,15 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       const f = fcts[i]; f.t += dt;
       if (f.t >= f.life) { f.el.remove(); fcts.splice(i, 1); continue; }
       const k = f.t / f.life;
-      project(f.x, f.y + k * 1.1, f.z);
+      // A charging foe can cross the original damage label in a few frames.
+      // Keep the number below its bar, then let it rise slightly.
+      const e = f.follow;
+      if (e && e.alive) {
+        project(e.x, gy(e.x, e.z) + e.height + 0.55, e.z);
+        sc.y += 40 - k * 16;
+      } else {
+        project(f.x, f.y + k * 0.63, f.z);
+      }
       if (!sc.vis) { f.el.style.display = 'none'; continue; }
       f.el.style.display = 'block';
       f.el.style.opacity = String(k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3);
@@ -594,6 +611,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     updatePlates();
     updateFcts(dt);
     updateButtons();
+    art.update(dt);
   }
 
   const api = {
@@ -605,6 +623,9 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       pouches: pouches.map((p) => ({ x: p.x, z: p.z, copper: p.copper, items: p.items })), engaged: engaged(), combatT: +combatT.toFixed(1) }),
     debugKill(id) { const e = enemies.find((x) => x.id === id || x.kind === id); if (e) applyDamage(e, 1e6, { source: 'debug' }); },
   };
+  const art = burdenPresentation({gfx,level,player,skills,enemies});
+  player.skillPresentation = art;
+  on('skillCast', art.cast);
   api.artReady = dressRoad(api,gfx,level,player,TELEGRAPH);
   return api;
 }

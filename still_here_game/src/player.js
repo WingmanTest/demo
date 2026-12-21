@@ -74,13 +74,13 @@ export class Player {
   }
 
   // skill slots (c1, c2, c3, ult): same targeting hook as the basic attack. Real kits plug in through CFG.skills[id].run
-  useSkill(id, ctx) {
+  useSkill(id, ctx, showArc = true) {
     const def = CFG.skills[id]; if (!def || !this.alive || this.locked || this.dodging) return false;
     if ((this.skillCd[id] || 0) > 0) return false;
     this.skillCd[id] = def.cooldown;
     const snap = ctx && ctx.targeting ? ctx.targeting.snapForAction(this, def.reach, def.gapClose, ctx.input) : { target: null };
     if (!snap.target && this.speedFrac > 0.1) this.yaw = Math.atan2(this.moveDirX, this.moveDirZ);
-    this.tele.flashArc(this.x, this.z, this.yaw, def.reach, 90);
+    if (showArc) this.tele.flashArc(this.x, this.z, this.yaw, def.reach, 90);
     bus.emit('skillUsed', { id, def, target: snap.target });
     if (def.run) def.run(this, ctx, snap.target);
     return true;
@@ -162,6 +162,7 @@ export class Player {
 
   // Burden: pick the clip for the current state; locomotion timeScale = actual ground speed / authored speed
   animateRig(dt) {
+    this.skillPresentation?.restore();
     const inst = dt > 1e-5 ? Math.hypot(this.x - this._ax, this.z - this._az) / dt : 0;
     // dodge / swing lunges / knockback are not locomotion: ignore them so the legs don't flash Walk/Run when the clip ends
     const free = !this.dodging && !this.atk.active && this.hitReact <= 0;
