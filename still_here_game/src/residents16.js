@@ -1,3 +1,4 @@
+import {kept} from './still17.js?v=1';
 import * as T from 'three';
 import {surface} from './grain16.js?v=1';
 
@@ -28,7 +29,7 @@ export async function loadResidents(world, roster) {
         outgoingLight+=vec3(.008,.007,.006)+vec3(.023,.021,.018)*pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
         float edgeInk=`);
     };
-    for(const m of Object.values(cast)){m.material.dispose();m.material=mat;m.frustumCulled=false;}
+    for(const m of Object.values(cast)){m.material.dispose();m.material=kept(m,m.name,mat);m.frustumCulled=false;}
     return cast;
   }catch(e){console.warn('[Corrick] keeping fallback residents',e);return null;}
 }
@@ -69,6 +70,18 @@ export function resident(m,role) {
     b.wristR.rotation.set(note?.242-.041*inspect:drink?.13+.596*toast:.09*show,0,.08*sin(u));
     b.sleeveL.rotation.set(-.074+.038*breath-(basket?0:.23*speak),-.084*speak,basket?-.085:-.046-.136*speak);
     b.elbowL.rotation.set(basket?-.074-.06*sin(.65*u):-.22-(1.23+.15*sin(5*u))*speak,-.16-.15*speak,-.07*listen);
+    // Keep the hand carrying the bill steady. The courier presents it to the
+    // keeper. The miller pauses, raises the page and traces the lower lines.
+    if(note){
+      const pause=beat(phase,role==='miller'?6.7:3.35,2.35);
+      const scan=role==='miller'?beat(phase,6.2,1.24)-beat(phase,7.3,.84):0;
+      b.sleeveR.rotation.x-=.12*pause;
+      b.wristR.rotation.y+=.13*pause;
+      b.head.rotation.y+=.139*scan;
+      b.head.rotation.x+=role==='miller'?.051*pause:-.052*pause;
+      b.chest.rotation.x-=.018*breath;
+      b.elbowL.rotation.x-=role==='miller'?.31*pause:0;
+    }
     b.wristL.rotation.set(.034*shift,.12*nod,basket?.08:.22*speak);
   }
   return {m,pose,fitted:true};

@@ -1,3 +1,4 @@
+import {weather,bearing} from './road17.js?v=1';
 // Visuals only. The existing attack timer, contact radius and respawn rules
 // remain authoritative. These clips never fire combat events of their own.
 import * as T from 'three';
@@ -26,6 +27,7 @@ function contact(gfx){
 
 function rig(enemy,asset,shadow,level,player,warn){
   const def=species[enemy.kind],body=clone(asset.scene);
+  const stance=bearing(body,enemy.kind,enemy.idx);
   const object=new T.Group(),tilt=new T.Group(),foot=shadow.clone();
   object.name='Corrick '+enemy.name;
   object.add(tilt);tilt.add(body,foot);
@@ -62,6 +64,7 @@ function rig(enemy,asset,shadow,level,player,warn){
     return d;
   }
   function reset(){
+    stance?.clear();
     mixer.stopAllAction(); active='';play(idle);mixer.update(0);
     impact=lastFlash=recovery=lunge=elapsed=gradeClock=0;
     wasWinding=interrupt=false;
@@ -78,6 +81,7 @@ function rig(enemy,asset,shadow,level,player,warn){
     }
     body.position.z=lunge*Math.max(0,1-enemy.deadT*4);
     foot.position.z=.085+body.position.z;
+    stance?.clear();
     if(!actions.Death.paused)mixer.update(dt);
   }
   function update(dt){
@@ -126,7 +130,9 @@ function rig(enemy,asset,shadow,level,player,warn){
     }
     wasWinding=enemy.windup>0;
     body.position.z=lunge;foot.position.z=.085+lunge;
+    stance?.clear();
     mixer.update(dt);
+    stance?.apply(active,dt);
   }
   reset();
   return {object,update,down,reset,interrupt(){interrupt=true;},get pose(){return active;}};
@@ -142,7 +148,7 @@ export async function dressRoad(api,gfx,level,player,warning){
       let pieces=0;
       source.scene.traverse(m=>{
         if(!m.isSkinnedMesh)return;
-        pieces++;m.frustumCulled=false;m.material.dispose();m.material=mat;
+        pieces++;m.frustumCulled=false;m.material.dispose();m.material=weather(kind,mat);
       });
       if(pieces!==1)throw Error('Unexpected combat rig');
       api.registerEnemyRenderer(kind,e=>rig(e,source,shadow,level,player,warning));
