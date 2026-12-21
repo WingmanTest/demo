@@ -2,14 +2,16 @@ import { hearth } from './hearth12.js?v=1';
 import { prop, cart, well, courses } from './yards12.js?v=1';
 import * as T from 'three';
 import { neighbor } from './neighbors12.js?v=1';
+import { resident, loadResidents } from './residents16.js?v=1';
+import { district } from './district16.js?v=1';
 const residents = [
-  ['courier', -649.27, 1174.83, -1.03, 1.03],
+  ['courier', -649.27, 1174.83, -1.03, 0.958],
   ['keeper', -650.41, 1175.07, 1.52, 0.96],
-  ['orchard', -649.64, 1165.98, -1.18, 1.04],
+  ['orchard', -649.64, 1165.98, -1.18, 0.974],
   ['baker', -651.82, 1165.41, 2.25, 0.946],
-  ['carter', -655.45, 1169.73, 0.75, 1.02],
-  ['dyer', -658.37, 1154.78, 1.21, 1],
-  ['miller', -652.26, 1156.71, -0.58, 1.045],
+  ['carter', -655.45, 1169.73, 0.75, 0.98],
+  ['dyer', -658.37, 1154.78, 1.21, 0.974],
+  ['miller', -652.26, 1156.71, -0.58, 0.981],
 ];
 export class Market {
   constructor(parish, layout) {
@@ -79,10 +81,15 @@ export class Market {
     const gfx = this.world.gfx,
       p = gfx.BU.uPlayer.value;
     const active = Math.abs(p.x + 654) < 33 && Math.abs(p.y - 1165) < 40;
+    if(!this.ready && Math.abs(p.x+654)<96 && Math.abs(p.y-1165)<96) {
+      this.ready=loadResidents(this.world,residents).then(cast=>{this.cast=cast;return !!cast});
+    }
     if (!active && !this.awake) return;
     this.awake = active;
     this.hearth ??= hearth(this.parish, this.layout, residents);
     this.hearth(t, dt, active);
+    this.life ??= district(this.parish);
+    this.life(t,dt,active);
     for (let i = 0; i < residents.length; i++) {
       const [role, x, z, yaw, scale] = residents[i];
       let person = this.people[i];
@@ -91,10 +98,16 @@ export class Market {
         if (person) person.m.visible = false;
         continue;
       }
+      if (this.cast && person && !person.fitted) {
+        person.m.removeFromParent();
+        person.m.geometry.dispose();person.m.material.dispose();person.m.skeleton.dispose();
+        person=null;
+      }
       if (!person) {
-        person = this.people[i] = neighbor(gfx, role);
+        person = this.people[i] = this.cast ? resident(this.cast[role], role) : neighbor(gfx,role);
         const { m } = person;
-        m.scale.setScalar(scale);
+        // The legacy costumes measure about 4% taller than the fitted cast.
+        m.scale.setScalar(person.fitted ? scale : scale * 0.962);
         m.rotation.y = yaw;
         m.position.set(x, this.parish.ground(x, z) - 0.016, z);
         this.world.root.add(m);
@@ -104,7 +117,10 @@ export class Market {
         );
       }
       person.m.visible = this.world.sight?.visible(person.box) ?? true;
-      if (person.m.visible) person.pose(t * (0.96 + 0.021 * i) + 3.25 * i);
+      if(person.m.visible) {
+        if(person.fitted) person.pose(t,Math.atan2(p.x-x,p.y-z)-yaw,d);
+        else person.pose(t * (0.96 + 0.021 * i) + 3.25 * i);
+      }
     }
   }
 }

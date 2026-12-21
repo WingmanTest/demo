@@ -1,4 +1,5 @@
-import {Parish} from './parish11.js?v=3';
+import {Parish} from './parish11.js?v=16';
+import {ambientCycle, poseWildlife, groundAnimal} from './wildlife16.js?v=1';
 import {scatterX, settle, fit} from './path105.js?v=3';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import {Sight} from './sight11.js?v=4';
@@ -453,20 +454,16 @@ export class OpenWorldBuilder {
 
       const mixer = new THREE.AnimationMixer(root);
       const clips = gltf.animations || [];
-      const walkClip = clips.find((c) => /walk|gallop|trot|run/i.test(c.name)) || clips[0];
-      const idleClip = clips.find((c) => /idle|eat|graze/i.test(c.name)) || clips[0];
-      const walkAction = walkClip ? mixer.clipAction(walkClip) : null;
-      const idleAction = idleClip ? mixer.clipAction(idleClip) : null;
-      if (walkAction) walkAction.play();
-
       const ent = {
-        elapsed: 0, species, root, mixer, walkAction, idleAction,
+        species, root, mixer, ...ambientCycle(mixer, clips, species, hash2(x, z)),
         x, z, homeX: x, homeZ: z,
         yaw: hash2(x, z) * Math.PI * 2,
-        speed: species === 'wolf' ? 2.4 : species === 'horse' ? 2.1 : 1.35,
+        speed: ({ wolf: 1.25, horse: 1.44, cow: .86, hound: 1.13, stag: 1.19, deer: 1.08 })[species],
         state: 'walk', timer: 3 + hash2(z, x) * 5,
         chunkKey: chunk.key
       };
+      ent.heading = ent.yaw;
+      groundAnimal(ent, this.level);
       chunk.animals.push(ent);
       this.animals.push(ent);
     }).catch((err) => console.warn('[openworld] animal failed:', species, err));
@@ -627,31 +624,17 @@ export class OpenWorldBuilder {
     // Update animated animals (gentle wandering + terrain height following)
     for (let i = 0; i < this.animals.length; i++) {
       const a = this.animals[i];
-      a.elapsed += dt;
-      if (a.root.visible || a.elapsed >= 0.2) {
-        a.mixer.update(a.elapsed);
-        a.elapsed = 0;
-      }
       a.timer -= dt;
       if (a.timer <= 0) {
         a.state = a.state === 'walk' ? 'idle' : 'walk';
         a.timer = a.state === 'walk' ? 4 + Math.random() * 5 : 2.5 + Math.random() * 3.5;
         // Turn gently toward home if strayed far
         const dHome = Math.hypot(a.x - a.homeX, a.z - a.homeZ);
-        if (dHome > 24) a.yaw = Math.atan2(a.homeX - a.x, a.homeZ - a.z) + (Math.random() - 0.5) * 0.6;
-        else a.yaw += (Math.random() - 0.5) * 1.8;
-        if (a.walkAction && a.idleAction && a.walkAction !== a.idleAction) {
-          if (a.state === 'walk') { a.idleAction.fadeOut(0.3); a.walkAction.reset().fadeIn(0.3).play(); }
-          else { a.walkAction.fadeOut(0.3); a.idleAction.reset().fadeIn(0.3).play(); }
-        }
+        if (dHome > 24) a.heading = Math.atan2(a.homeX - a.x, a.homeZ - a.z) + (Math.random() - 0.5) * 0.6;
+        else a.heading += (Math.random() - 0.5) * 1.8;
       }
-      if (a.state === 'walk') {
-        a.x += Math.sin(a.yaw) * a.speed * dt;
-        a.z += Math.cos(a.yaw) * a.speed * dt;
-      }
-      const ay = this.level.terrainY(a.x, a.z);
-      a.root.position.set(a.x, ay, a.z);
-      a.root.rotation.y = a.yaw;
+      poseWildlife(a, dt);
+      groundAnimal(a,this.level);
     }
 
     this.sight?.update(this.chunks, this.animals);

@@ -1,4 +1,4 @@
-import { Market } from './market12.js?v=1';
+import { Market } from './market12.js?v=16';
 import * as T from 'three';
 import { makePiece, townMaterial } from './joinery11.js?v=2';
 import { groves } from './woods11.js?v=2';
