@@ -214,6 +214,9 @@ export function createAudioSfx({ music, footsteps, player, isOpenWorld, qs }) {
 
   const lastAt = new Map();
   function play(kind, opts = {}) {
+    // Retain procedural combat as a fallback while the sampled bank loads or if it fails.
+    if ((kind === 'skillCast' || kind === 'hit' || kind === 'playerHit') &&
+        window.__game?.combatFX?.audio?.state === 'ready') return;
     if (!A.enabled || A.muted) return;
     if (!ctx || ctx.state !== 'running') return;
     const now = performance.now();

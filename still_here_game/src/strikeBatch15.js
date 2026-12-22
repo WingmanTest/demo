@@ -2,8 +2,7 @@ import * as T from 'three';
 
 // All bursts share two dynamic vertex streams. Positions are in world metres
 // so the same horizon bend and depth test apply as for the ground and actors.
-export function inkBatch(gfx, light) {
-  const n = light ? 7200 : 5400;
+export function inkBatch(gfx, light, name = 'Burden', n = light ? 7200 : 5400) {
   const geo = new T.BufferGeometry();
   const pos = new T.BufferAttribute(new Float32Array(n * 3), 3).setUsage(T.DynamicDrawUsage);
   const tint = new T.BufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage);
@@ -19,7 +18,7 @@ export function inkBatch(gfx, light) {
   });
   mat.forceSinglePass = true;
   const mesh = new T.Mesh(geo, mat);
-  mesh.name = light ? 'Burden · light' : 'Burden · ink';
+  mesh.name = name + (light ? ' · light' : ' · ink');
   mesh.visible = false;
   mesh.frustumCulled = false;
   mesh.renderOrder = light ? 6 : 5;

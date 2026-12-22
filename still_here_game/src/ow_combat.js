@@ -257,6 +257,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       e.hitFlash = 0.15; markCombat();
       fct(e.x, e.height + 0.55 + (o.dy || 0), e.z, o.text || String(dmg), o.crit ? 'crit' : (o.cls || ''), e);
       if (e.state !== 'chase' && e.state !== 'attack') e.engagedT = 6;
+      if (o.source === 'skill') emit('localContact', { enemy: e, amount: dmg, isCrit: !!o.crit, source: 'skill', skillId: o.skillId });
       return dmg;
     }
     e.contrib.add(o.by || (net.h ? net.h.myNr() : 0));
@@ -277,6 +278,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (!isAuth()) {   // replica: send the raw swing; the master mitigates it with the synced debuffs
       net.hitsSent++; net.h.send({ k: 'ow_hit', f: e.idx, d: Math.round(dmg * 10) / 10, c: rpg && rpg.combat && rpg.combat.lastCrit ? 1 : 0, b: 1, x: r2(fx), z: r2(fz), n: knock || 0 }, 'master');
       e.hitFlash = 0.15; markCombat();
+      emit('localContact', { enemy: e, amount: final, isCrit: !!rpg?.combat?.lastCrit, source: 'basic' });
       return true;
     }
     if (knock) { const l = Math.hypot(e.x - fx, e.z - fz) || 1; e.kx += (e.x - fx) / l * knock * 1.2; e.kz += (e.z - fz) / l * knock * 1.2; }
@@ -515,6 +517,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     let blocked = 0;
     if (skills) { const a = skills.absorbDamage('player', dmg); blocked = a.blocked; dmg = a.remaining; }
     markCombat();
+    if (blocked > 0) emit('shieldHit', { enemy: e, blocked, remaining: dmg });
     if (blocked > 0) fct(player.x + 0.4, 2.3, player.z, 'Shield ' + Math.round(blocked), 'block');
     if (dmg <= 0) return;
     // rpg.js wraps takeHit with its flat "-1 per Defense"; skills.js uses the scaling curve above, so hand rpg the raw value back.
@@ -765,7 +768,11 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
         const pdef = Math.max(0, ((rpg ? rpg.getStats().defense : 0) + (pl.defenseFlat || 0)) * (1 + (pl.defensePct || 0)));
         let dmg = (+d.d || 0) * (1 - Math.min(0.75, pdef / (pdef + 100))) * (1 - Math.min(0.9, Math.max(0, pl.damageTakenFlatPct || 0)));
         dmg = Math.max(1, Math.round(dmg));
-        if (skills) dmg = skills.absorbDamage('player', dmg).remaining;
+        if (skills) {
+          const a = skills.absorbDamage('player', dmg);
+          dmg = a.remaining;
+          if (a.blocked > 0) emit('shieldHit', { enemy: e || player, blocked: a.blocked, remaining: dmg });
+        }
         if (dmg <= 0) return;
         markCombat();
         player.takeHit(flat > 0 && !player.god ? dmg + flat : dmg, +d.x, +d.z, 0.6);

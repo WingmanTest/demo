@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CFG } from 'sh/config';
 import { DBG, fatal } from 'sh/debug';
 import { bus } from 'sh/events';
+import { combatFeedback } from './combatFeedback.js?v=2';
 import { clamp } from 'sh/util';
 import { loadLevel } from 'sh/level';
 import { createGfx } from 'sh/gfx';
@@ -182,6 +183,11 @@ async function boot() {
   if (isOpenWorld && rpg && skills) { try { owCombat = createOwCombat({ gfx, level, player, camera, ui, rpg, skills, foes, targeting, input, death }); owCombat.setCtx(ctx); } catch (e) { console.warn('[ow combat] skipped:', e); } }
 
   window.__game.owCombat = owCombat;
+  let feedback;
+  if (DBG.qs.get('combatfx') !== '0') {
+    try { feedback = window.__game.combatFX = combatFeedback(window.__game, DBG.qs); }
+    catch (err) { console.warn('[combat feedback] skipped', err); }
+  }
   // Main-story vein (Act I: The Hunt for Death) across Z1: Mabry -> Rusk -> Corrick market -> Pine-Hush Hollow -> Peat-Rack Cut.
   let storyVein = null;
   if (isOpenWorld && rpg && roadStops) { try { storyVein = createStoryVein({ player, camera, ui, rpg, roadStops, navMap, level }); } catch (e) { console.warn('[story vein] skipped:', e); } }
@@ -337,6 +343,7 @@ async function boot() {
     if (!started) { started = true;
       if (isOpenWorld && window.__arriveFromPrologue && window.__arriveReveal) setTimeout(() => requestAnimationFrame(() => window.__arriveReveal()), 250);   // hold black briefly, then fade in gradually
       const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 600); }
+    feedback?.update(dt);
     gfx.renderer.render(gfx.scene, gfx.camera);
   }
   // v15: precompile shaders for objects that are hidden at boot (targeting rings, telegraphs, swing arc, collapse debris,
