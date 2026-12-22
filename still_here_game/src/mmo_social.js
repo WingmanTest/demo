@@ -139,6 +139,22 @@ const CSS = [
   '#mmoChatFull .send{display:flex;gap:6px;padding:6px 8px 8px;border-top:1px solid rgba(120,190,255,.2)}',
   '#mmoChatFull input{flex:1;min-width:0;min-height:34px;padding:6px 9px;border-radius:9px;border:1px solid rgba(201,154,74,.5);background:rgba(6,7,10,.85);color:var(--bone);font:16px/1.2 inherit;outline:none;-webkit-user-select:text;user-select:text}',
   '#mmoChatFull .send button{flex:none;min-height:34px;padding:0 12px;border-radius:9px;border:1px solid #4cc9ff;background:rgba(12,40,64,.92);color:#d6f1ff;font:600 12px/1 inherit;touch-action:manipulation}',
+  /* tap-on-player action pill (Whisper / Invite), self-contained so the Phase 20 HUD restyle cannot break it */
+  '#mmoTapPill{position:fixed;left:0;top:0;z-index:21;display:none;pointer-events:auto;padding:5px 6px 6px;border-radius:14px;border:1px solid rgba(201,154,74,.75);background:linear-gradient(rgba(20,18,16,.96),rgba(8,8,11,.97));box-shadow:0 4px 16px rgba(0,0,0,.7),inset 0 0 0 1px rgba(0,0,0,.6);color:#e8dfc8;font:600 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;text-align:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}',
+  '#mmoTapPill.on{display:block}',
+  '#mmoTapPill:after{content:"";position:absolute;left:calc(50% + var(--tail,0px));bottom:-6px;margin-left:-6px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:6px solid rgba(201,154,74,.8)}',
+  '#mmoTapPill .nm{max-width:170px;margin:1px 4px 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;letter-spacing:.06em;color:#c9b58a;text-shadow:0 1px 2px #000}',
+  '#mmoTapPill .btns{display:flex;gap:6px}',
+  '#mmoTapPill button{min-height:34px;min-width:70px;padding:0 12px;border-radius:10px;border:1px solid rgba(120,190,255,.7);background:rgba(10,22,38,.92);color:#d6ecff;font:600 12px/1 inherit;letter-spacing:.03em;touch-action:manipulation}',
+  '#mmoTapPill button.inv{border-color:rgba(201,154,74,.8);background:rgba(48,34,12,.92);color:#f3dca6}',
+  '#mmoTapPill button:active{filter:brightness(1.35)}',
+  '#mmoTapPill button:disabled{opacity:.55}',
+  '#mmoTapPill .tag{display:flex;align-items:center;justify-content:center;min-height:34px;min-width:70px;padding:0 10px;border-radius:10px;border:1px dashed rgba(76,201,255,.6);color:#9fdcff;font-size:11px}',
+  '#mmoChatFull .send.wh input{border-color:#c58cff;color:#ecd9ff}',
+  '#mmoChatFull .whx{display:none;flex:none;align-self:center;min-height:30px;padding:0 8px;border-radius:9px;border:1px solid rgba(197,140,255,.6);background:rgba(40,18,60,.9);color:#e3c8ff;font:600 11px/1 inherit;white-space:nowrap;touch-action:manipulation}',
+  '#mmoChatFull .send.wh .whx{display:block}',
+  '.mmoBubble.wh{border-color:rgba(197,140,255,.8);color:#ecd9ff}',
+  '#mmoChatList .wh, #mmoChatPeek .wh, #socialSheet .wh{color:#d3a8ff;font-style:italic}',
   'body:has(#nmMap.on) #mmoChatPeek,body:has(#nmMap.on) #mmoChatTab,body:has(#socialSheet.on) #mmoChatPeek,body:has(#socialSheet.on) #mmoChatTab,body:has(#rsDrawer.on) #mmoChatPeek,body:has(#rsDrawer.on) #mmoChatTab{visibility:hidden}',
 ].join('\n');
 
@@ -325,13 +341,15 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchmove', 'touchend']) full.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
   full.addEventListener('click', (e) => e.stopPropagation());
   const fullList = full.querySelector('.list'), fullIn = full.querySelector('input');
+  const whX = document.createElement('button'); whX.type = 'button'; whX.className = 'whx'; whX.setAttribute('aria-label', 'Stop whispering'); full.querySelector('.send').insertBefore(whX, fullIn);
+  let whisperTo = null;   // nr of the player the expanded chat is whispering to (null = say to everyone)
   let fullOpen = false, unread = 0;
   function lineNode(e, withTime) {
     const d = document.createElement('div');
     if (withTime) { const t = document.createElement('span'); t.className = 't'; t.textContent = hhmm(e.t); d.appendChild(t); }
     if (e.sys) { d.classList.add('sys'); const sp = document.createElement('span'); sp.className = 'sys'; sp.textContent = e.text; d.appendChild(sp); }
     else {
-      const w = document.createElement('b'); w.className = 'w' + (e.me ? ' me' : isPartyNr(e.from) ? ' pt' : ''); w.textContent = e.name + ':';
+      const w = document.createElement('b'); w.className = 'w' + (e.whisper ? ' wh' : e.me ? ' me' : isPartyNr(e.from) ? ' pt' : ''); w.textContent = e.whisper ? e.name + ' (whisper):' : e.name + ':';
       d.append(w, document.createTextNode(e.text));
     }
     return d;
@@ -344,10 +362,10 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     fullList.scrollTop = fullList.scrollHeight;
   }
   function openFull() { fullOpen = true; unread = 0; chatTab.classList.remove('unread'); chatTab.classList.add('open'); full.classList.add('on'); peek.style.visibility = 'hidden'; renderFull(); }
-  function closeFull() { fullOpen = false; chatTab.classList.remove('open'); full.classList.remove('on'); peek.style.visibility = ''; try { fullIn.blur(); } catch (e) {} }
+  function closeFull() { setWhisper(null); fullOpen = false; chatTab.classList.remove('open'); full.classList.remove('on'); peek.style.visibility = ''; try { fullIn.blur(); } catch (e) {} }
   chatTab.addEventListener('click', (e) => { e.stopPropagation(); if (fullOpen) closeFull(); else openFull(); });
   full.querySelector('.x').addEventListener('click', closeFull);
-  function fullSend() { const t = clean(fullIn.value, CHAT_MAX); if (!t) return false; fullIn.value = ''; return sendChat(t, ''); }
+  function fullSend() { const t = clean(fullIn.value, CHAT_MAX); if (!t) return false; fullIn.value = ''; return whisperTo != null ? sendWhisper(whisperTo, t) : sendChat(t, ''); }
   full.querySelector('.send button').addEventListener('click', fullSend);
   guardTyping(fullIn, () => { fullSend(); });
   function peekLine(e) {
@@ -371,7 +389,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     if (!b) { const el = mk('div', null, document.getElementById('wui') || document.body, 'mmoBubble'); b = { el, until: 0, text: '' }; bubbles.set(key, b); }
     return b;
   }
-  function showBubble(key, text) { const b = bubbleFor(key); b.text = text; b.el.textContent = text; b.until = performance.now() / 1000 + BUBBLE_S; }
+  function showBubble(key, text) { const b = bubbleFor(key); b.el.classList.remove('wh'); b.text = text; b.el.textContent = text; b.until = performance.now() / 1000 + BUBBLE_S; }
 
   // ---------- chat logic ----------
   function pushLog(entry) {
@@ -389,7 +407,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       d.appendChild(t);
       if (e.sys) { const s = document.createElement('span'); s.className = 'sys'; s.textContent = e.text; d.appendChild(s); }
       else {
-        const w = document.createElement('span'); w.className = 'w' + (e.me ? ' me' : isPartyNr(e.from) ? ' pt' : ''); w.textContent = e.name + ':';
+        const w = document.createElement('span'); w.className = 'w' + (e.whisper ? ' wh' : e.me ? ' me' : isPartyNr(e.from) ? ' pt' : ''); w.textContent = e.whisper ? e.name + ' (whisper):' : e.name + ':';
         d.append(w, document.createTextNode(e.text));
       }
       logEl.appendChild(d);
@@ -404,6 +422,103 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     return true;
   }
 
+
+  // ---------- whispers (private chat to one player) ----------
+  function setWhisper(nr) {
+    whisperTo = nr == null ? null : +nr;
+    const row = full.querySelector('.send');
+    row.classList.toggle('wh', whisperTo != null);
+    fullIn.placeholder = whisperTo != null ? 'Whisper to ' + nameOf(whisperTo) + '\u2026' : 'Say something\u2026';
+    whX.textContent = whisperTo != null ? 'To ' + nameOf(whisperTo) + ' \u00d7' : '';
+  }
+  whX.addEventListener('click', () => setWhisper(null));
+  function startWhisper(nr) {
+    nr = +nr; if (!remotes().has(nr)) return false;
+    closeSheet(); openFull(); setWhisper(nr);
+    try { fullIn.focus({ preventScroll: true }); } catch (e) { try { fullIn.focus(); } catch (_) {} }
+    return true;
+  }
+  function sendWhisper(nr, text) {
+    const t = clean(text, CHAT_MAX); if (!t) return false;
+    if (!remotes().has(+nr)) { pushLog({ sys: true, text: nameOf(nr) + ' is no longer here.', t: Date.now() }); return false; }
+    send({ k: 'soc_whisper', t, n: myName }, +nr);
+    pushLog({ from: myNr(), name: 'To ' + nameOf(nr), text: t, t: Date.now(), me: true, whisper: true });
+    return true;
+  }
+
+  // ---------- tap a player in the world: floating Whisper / Invite pill above their head ----------
+  const TAP_RANGE = 45, PILL_DROP_RANGE = 55, PILL_IDLE_S = 8, TAP_PAD_X = 30;
+  const pill = mk('div', 'mmoTapPill'); pill.setAttribute('role', 'menu');
+  pill.innerHTML = '<div class="nm"></div><div class="btns"><button type="button" class="wh">Whisper</button><button type="button" class="inv">Invite</button></div>';
+  for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchmove', 'touchend', 'click']) pill.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+  const pillNm = pill.querySelector('.nm'), pillWh = pill.querySelector('button.wh'), pillInv = pill.querySelector('button.inv');
+  let pillNr = null, pillActT = 0, pillTag = null;
+  const pillOpen = () => pillNr != null;
+  function closePill() { pillNr = null; pill.classList.remove('on'); }
+  function pillAction() {
+    const nr = pillNr; if (nr == null) return;
+    if (isPartyNr(nr)) { if (navMap && navMap.setTrack) trackMember(nr); }
+    else invite(nr);
+    closePill();
+  }
+  pillWh.addEventListener('click', () => { const nr = pillNr; closePill(); if (nr != null) startWhisper(nr); });
+  pillInv.addEventListener('click', pillAction);
+  function refreshPillButtons() {
+    const nr = pillNr; if (nr == null) return;
+    pillNm.textContent = nameOf(nr);
+    let mode = 'invite';
+    if (isPartyNr(nr)) mode = navMap && navMap.setTrack ? 'track' : 'inparty';
+    else if ((invitesOut.get(nr) || 0) > performance.now() / 1000) mode = 'invited';
+    if (pillInv.dataset.mode === mode && mode !== 'track') return;
+    pillInv.dataset.mode = mode;
+    if (pillTag) { pillTag.remove(); pillTag = null; }
+    pillInv.style.display = ''; pillInv.disabled = false;
+    if (mode === 'track') { pillInv.textContent = isTracking(nr) ? 'Tracking' : 'Track'; pillInv.classList.remove('inv'); }
+    else if (mode === 'inparty') { pillInv.style.display = 'none'; pillTag = document.createElement('span'); pillTag.className = 'tag'; pillTag.textContent = 'In Party'; pillInv.parentNode.appendChild(pillTag); }
+    else { pillInv.classList.add('inv'); pillInv.textContent = mode === 'invited' ? 'Invited' : 'Invite'; pillInv.disabled = mode === 'invited'; }
+  }
+  function openPill(nr) { pillNr = nr; pillActT = performance.now() / 1000; pillInv.dataset.mode = ''; refreshPillButtons(); pill.classList.add('on'); placePill(); }
+  // screen-space body of a remote player: feet and head projected, generous iPhone touch padding around the torso / head
+  const scF = { x: 0, y: 0, vis: false }, scH = { x: 0, y: 0, vis: false };
+  function hitRemote(x, y) {
+    let best = null, bd = Infinity;
+    for (const [nr, r] of remotes()) {
+      if (!r.have) continue;
+      if (Math.hypot(r.x - player.x, r.z - player.z) > TAP_RANGE) continue;
+      const g = gy(r.x, r.z);
+      camera.worldToScreen(r.x, g, r.z, scF); camera.worldToScreen(r.x, g + HEAD, r.z, scH);
+      if (!scF.vis && !scH.vis) continue;
+      const top = Math.min(scF.y, scH.y) - 14, bot = Math.max(scF.y, scH.y) + 10;
+      if (y < top || y > bot) continue;
+      const f = bot > top ? Math.max(0, Math.min(1, (y - Math.min(scF.y, scH.y)) / Math.max(1, Math.abs(scF.y - scH.y)))) : 0;
+      const cx = Math.min(scF.y, scH.y) === scH.y ? scH.x + (scF.x - scH.x) * f : scF.x + (scH.x - scF.x) * f;
+      const dx = Math.abs(x - cx); if (dx > TAP_PAD_X) continue;
+      const score = dx + Math.hypot(r.x - player.x, r.z - player.z) * 0.01;
+      if (score < bd) { bd = score; best = nr; }
+    }
+    return best;
+  }
+  // called from main.js for every short world tap (the existing tap event: < 12 px travel, < 300 ms). true = a player was tapped.
+  function onWorldTap(x, y) {
+    const nr = hitRemote(x, y);
+    if (nr == null) { if (pillOpen()) closePill(); return false; }
+    if (pillNr === nr) closePill(); else openPill(nr);
+    return true;
+  }
+  function placePill() {
+    if (!pillOpen()) return;
+    const now = performance.now() / 1000, r = remotes().get(pillNr);
+    if (!r || !r.have || now - pillActT > PILL_IDLE_S || Math.hypot(r.x - player.x, r.z - player.z) > PILL_DROP_RANGE) { closePill(); return; }
+    camera.worldToScreen(r.x, gy(r.x, r.z) + HEAD + 0.42, r.z, scH);
+    if (!scH.vis) { closePill(); return; }
+    refreshPillButtons();
+    const W = window.innerWidth, H = window.innerHeight, pw = pill.offsetWidth || 160, ph = pill.offsetHeight || 64;
+    const cx = Math.max(pw / 2 + 6, Math.min(W - pw / 2 - 6, scH.x));
+    let by = scH.y - 24;                       // sit just above the nameplate
+    if (by - ph < 6) by = Math.min(H - 6, scH.y + ph + 70);   // too close to the top: flip below the feet
+    pill.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + by.toFixed(1) + 'px,0) translate(-50%,-100%)';
+    pill.style.setProperty('--tail', Math.max(-pw / 2 + 12, Math.min(pw / 2 - 12, scH.x - cx)).toFixed(1) + 'px');
+  }
   // ---------- party logic ----------
   function newPartyId() { return 'pt' + myNr() + '_' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36); }
   function invite(nr) {
@@ -466,6 +581,12 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
         const t = clean(d.t, CHAT_MAX); if (!t) return;
         showBubble(nr, t);
         pushLog({ from: nr, name: nameOf(nr), text: t, t: Date.now() });
+        break;
+      }
+      case 'soc_whisper': {
+        const t = clean(d.t, CHAT_MAX); if (!t) return;
+        showBubble(nr, t); bubbles.get(nr).el.classList.add('wh');
+        pushLog({ from: nr, name: nameOf(nr), text: t, t: Date.now(), whisper: true });
         break;
       }
       case 'soc_pinv': {
@@ -742,6 +863,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       if (!ok) b.el.style.display = 'none';
     }
 
+    placePill();
     beaconTick(dt);
     renderParty();
     const bdg = btn.querySelector('.bdg'); bdg.classList.toggle('on', !!inviteIn);
@@ -782,5 +904,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     partySize: () => (partyId ? 1 + partyMembers().length + remoteParty().length : 0),
     beaconInfo: () => ({ joined: beacon.joined, pid: beacon.pid, state: beacon.client && beacon.Photon ? beacon.Photon.LoadBalancing.LoadBalancingClient.StateToName(beacon.client.state()) : null, retryT: beacon.retryT, tries: beacon.tries, members: [...beacon.members.values()] }),
     openSheet, closeSheet, openChat: openFull, closeChat: closeFull, NAME_KEY, PARTY_KEY,
+    onWorldTap, startWhisper, sendWhisper, closePill,
+    pillState: () => ({ open: pillOpen(), nr: pillNr, name: pillOpen() ? nameOf(pillNr) : null, whisper: pillWh.textContent, action: pillInv.style.display === 'none' ? 'In Party' : pillInv.textContent, rect: pillOpen() ? (({ left, top, width, height }) => ({ left, top, width, height }))(pill.getBoundingClientRect()) : null, whisperTo, placeholder: fullIn.placeholder }),
   };
 }

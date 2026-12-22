@@ -74,6 +74,10 @@ export class Input {
       st = null; this.stickId = null; this.sMove.x = this.sMove.y = this.sMove.mag = 0; this.knob.style.transform = 'translate(0,0)'; this.base.classList.remove('on');
     };
     hit.addEventListener('pointerup', end); hit.addEventListener('pointercancel', end);
+    // stuck-joystick guard: if the release never reaches the stick (lost capture, iOS system gesture, app switch), end it anyway
+    const endAny = (e) => { if (this.stickId !== null && (e.pointerId === undefined || e.pointerId === this.stickId)) end({ pointerId: this.stickId, type: e.type === 'pointerup' ? 'pointerup' : 'pointercancel' }); };
+    window.addEventListener('pointerup', endAny); window.addEventListener('pointercancel', endAny); hit.addEventListener('lostpointercapture', endAny);
+    window.addEventListener('blur', endAny); document.addEventListener('visibilitychange', () => { if (document.hidden) endAny({ type: 'pointercancel' }); });
   }
 
   // ---- swipe anywhere (outside joystick + buttons) = dodge in the flick direction; short taps are passed on (NPC / enemy lock) ----
