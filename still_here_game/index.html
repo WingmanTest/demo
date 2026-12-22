@@ -181,12 +181,16 @@ body.dlg #cluster,body.dlg #hint{opacity:.15;pointer-events:none}
 #err{display:none;position:fixed;left:16px;right:16px;top:30%;padding:16px;background:#2a1010;border:1px solid #7a2a2a;border-radius:12px;font-size:13px;z-index:70;user-select:text;-webkit-user-select:text}
 #sim-island{display:none}
 html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;height:36px;margin-left:-62px;border-radius:20px;background:#000;z-index:80;pointer-events:none}
-/* v17: user's approved intro video (assets/video/intro_v17.mp4), shown before gameplay.
-   object-fit: contain keeps the full width (the logo's lines reach both side edges); iPhones are taller than 9:16, so the
-   letterbox area above/below is black, matching the video's own black fade-in. */
+/* Menu opening (Dec 22, approved): assets/video/menu_loop.mp4 (720x1280, silent, loops) with the diluted-bronze title
+   assets/video/menu_title_bronze.png overlaid top-left, and the theme assets/audio/menu_theme_from_9s.m4a (song from 0:09).
+   The previous intro video assets/video/intro_v17.mp4 is kept in the repo, unused, so it can be restored.
+   #introfit is the box the 9:16 clip actually occupies under object-fit: contain (full width; iPhones taller than 9:16 get
+   black letterbox above/below), so the title keeps its approved placement (x 20, y 48, width 460 of 720) on every screen. */
 #intro{position:fixed;inset:0;z-index:55;background:#000;overflow:hidden;touch-action:none;opacity:1;transition:opacity .8s ease}
 #intro.out{opacity:0;pointer-events:none}
-#intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;pointer-events:none}
+#introfit{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,56.25vh);height:min(100vh,177.7778vw);width:min(100vw,56.25dvh);height:min(100dvh,177.7778vw)}
+#intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;background:#000;pointer-events:none}
+#introtitle{position:absolute;left:2.7778%;top:3.75%;width:63.8889%;height:auto;pointer-events:none;-webkit-user-drag:none}
 #intro video::-webkit-media-controls,#intro video::-webkit-media-controls-start-playback-button{display:none!important;-webkit-appearance:none}
 #introtap{position:absolute;left:0;right:0;bottom:calc(var(--sab) + 64px);text-align:center;font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:rgba(232,223,200,.6);opacity:0;pointer-events:none;transition:opacity .6s;text-shadow:0 1px 4px #000}
 #introtap.on{opacity:1;animation:intropulse 2.2s ease-in-out infinite}
@@ -224,22 +228,30 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
 </head><body>
 <div id="arriveblack"></div>
 <div id="intro">
-  <video id="introvid" playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback></video>
+  <div id="introfit">
+    <video id="introvid" playsinline webkit-playsinline preload="auto" loop muted disablepictureinpicture disableremoteplayback></video>
+    <img id="introtitle" src="./assets/video/menu_title_bronze.png?v=menu1" alt="Still Here" draggable="false">
+  </div>
+  <audio id="introtheme" preload="auto" playsinline webkit-playsinline></audio>
   <div id="introtap">tap to begin</div>
 </div>
 <script>
-/* v17 intro controller (classic script: runs before the game modules load).
-   - Tries to play the video with sound right away. If the browser blocks autoplay with sound (iPhone Safari), the first
-     frame (black) stays with a subtle "tap to begin"; that tap starts the video with sound from the beginning.
-   - The video's own audio track is the music (never muted playback + separate audio), so picture and music stay in sync.
-   - ?music=0: the intro plays muted, otherwise the same.
-   - A tap continues into the game only once the title is fully up (video time >= 3.0 s) or the video has ended.
-     The tap that starts playback never continues. At the end the last frame (title showing) holds until a tap.
-   - While the intro is up, window.__introActive is true and the game music (src/music.js) stays on hold; taps during the
-     intro still unlock the Web Audio context. When the intro fades out, the video element is removed and the hold released. */
+/* Menu opening controller (classic script: runs before the game modules load). Replaces the v17 intro controller.
+   - The menu clip plays muted and loops while the player stays on it. The theme is a separate audio element whose file
+     already begins at 0:09 of the song, so it starts at 0:09 whenever playback starts and keeps playing across clip loop
+     seams instead of restarting. If the song runs out before the player continues, it simply ends.
+   - Tries to start clip + theme with sound right away. If the browser blocks autoplay with sound (iPhone Safari), the first
+     frame stays with the title and a subtle "tap to begin"; that tap starts the clip and the theme (from 0:09) together.
+   - ?music=0: the opening plays silent (theme never starts), otherwise the same.
+   - The title is on screen from the first frame, so a tap continues into the game once playback has run for a short moment
+     (0.8 s). The tap that starts blocked playback never continues.
+   - While the opening is up, window.__introActive is true and the game music (src/music.js) stays on hold; taps during the
+     opening still unlock the Web Audio context. On continue, the opening and its theme fade out (0.8 s), then the elements
+     are removed and the hold released. */
 (function () {
   var root = document.getElementById('intro'), v = document.getElementById('introvid'), tap = document.getElementById('introtap');
-  if (window.__arriveFromPrologue || window.__partyTp) {   // arriving from the prologue's Reprieve or a party fast travel: never replay the intro video
+  var a = document.getElementById('introtheme');
+  if (window.__arriveFromPrologue || window.__partyTp) {   // arriving from the prologue's Reprieve or a party fast travel: never replay the opening
     if (root && root.parentNode) root.parentNode.removeChild(root);
     window.__intro = { state: 'done', skipped: true, neededTap: false, continuedAt: null, taps: 0, autoplay: null, error: null };
     window.__introActive = false;
@@ -248,56 +260,73 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
   }
   var qs = new URLSearchParams(location.search);
   var silent = qs.get('music') === '0';
-  var TITLE_FULL = 3.0, FADE_MS = 800;
-  var I = window.__intro = { state: 'starting', neededTap: false, continuedAt: null, taps: 0, autoplay: null, error: null };
+  var READY_MS = 800, FADE_MS = 800;
+  var I = window.__intro = { state: 'starting', neededTap: false, continuedAt: null, taps: 0, autoplay: null, error: null, loops: 0 };
   window.__introActive = true;
-  v.muted = silent; v.defaultMuted = silent; v.loop = false; v.playsInline = true;
-  v.src = './assets/video/intro_v17.mp4?v=17';
+  var playStart = null;
+  v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true;
+  v.src = './assets/video/menu_loop.mp4?v=menu1';
+  if (a) {
+    a.loop = false;
+    if (silent) { a.muted = true; }
+    else { a.src = './assets/audio/menu_theme_from_9s.m4a?v=menu1'; }
+  }
 
   function showTap() { tap.classList.add('on'); }
   function hideTap() { tap.classList.remove('on'); }
+  function pauseAll() { try { v.pause(); } catch (e) {} if (a) { try { a.pause(); } catch (e) {} } }
+  function rewind() { try { v.currentTime = 0; } catch (e) {} if (a && !silent) { try { a.currentTime = 0; } catch (e) {} } }
+  function markPlaying() {
+    if (I.state !== 'starting') return;
+    I.state = 'playing'; if (I.autoplay === null) I.autoplay = true; if (playStart === null) playStart = performance.now(); hideTap();
+  }
   function waiting() {
     if (I.state !== 'starting') return;
     I.state = 'waiting'; I.autoplay = false;
-    try { v.pause(); } catch (e) {}
-    try { v.currentTime = 0; } catch (e) {}
+    pauseAll(); rewind();
     showTap();
   }
-  function playing() {
-    if (I.state !== 'starting') return;
-    I.state = 'playing'; if (I.autoplay === null) I.autoplay = true; hideTap();
-  }
   function tryAuto() {
-    var p;
-    try { p = v.play(); } catch (e) { waiting(); return; }
-    if (p && p.then) p.then(playing, function (e) { I.error = String(e && e.name || e); waiting(); });
-    else setTimeout(function () { if (v.paused) waiting(); else playing(); }, 300);
+    var vp, ap = null;
+    if (!silent && a) { try { ap = a.play(); } catch (e) { ap = Promise.reject(e); } }
+    try { vp = v.play(); } catch (e) { waiting(); return; }
+    var vOk = (vp && vp.then) ? vp : Promise.resolve();
+    var aOk = (ap && ap.then) ? ap : Promise.resolve();
+    if (!vp || !vp.then) {
+      setTimeout(function () { if (v.paused || (!silent && a && a.paused)) waiting(); else markPlaying(); }, 300);
+      return;
+    }
+    Promise.all([vOk, aOk]).then(markPlaying, function (e) { I.error = String(e && e.name || e); waiting(); });
   }
   function startFromTap() {
     I.neededTap = true; hideTap();
-    try { v.currentTime = 0; } catch (e) {}
-    v.muted = silent;
-    var p;
-    try { p = v.play(); } catch (e) { I.state = 'waiting'; showTap(); return; }
-    I.state = 'playing';
-    if (p && p.catch) p.catch(function (e) { I.error = String(e && e.name || e); if (v.paused) { I.state = 'waiting'; showTap(); } });
+    rewind();
+    I.state = 'playing'; playStart = performance.now();
+    var vp, ap = null;
+    // Both play() calls happen inside the tap gesture so iPhone allows the theme to start with sound.
+    if (!silent && a) { a.muted = false; try { ap = a.play(); } catch (e) {} }
+    try { vp = v.play(); } catch (e) { I.state = 'waiting'; showTap(); return; }
+    function fail(e) { I.error = String(e && e.name || e); if (v.paused) { I.state = 'waiting'; playStart = null; showTap(); } }
+    if (vp && vp.catch) vp.catch(fail);
+    if (ap && ap.catch) ap.catch(function (e) { I.error = 'theme: ' + String(e && e.name || e); });
   }
-  function titleUp() { return I.state === 'held' || (I.state === 'playing' && (v.ended || v.currentTime >= TITLE_FULL)); }
+  function ready() { return I.state === 'playing' && playStart !== null && (performance.now() - playStart) >= READY_MS; }
   function leave() {
     if (I.state === 'leaving' || I.state === 'done') return;
     I.state = 'leaving'; I.continuedAt = +v.currentTime.toFixed(2);
     hideTap();
-    var v0 = v.volume, t0 = performance.now();
+    var a0 = a ? a.volume : 1, t0 = performance.now();
     (function fv(now) {
       var k = Math.min(1, (now - t0) / FADE_MS);
-      try { v.volume = v0 * (1 - k); } catch (e) {}
+      if (a) { try { a.volume = a0 * (1 - k); } catch (e) {} }
       if (k < 1 && I.state === 'leaving') requestAnimationFrame(fv);
     })(t0);
     root.classList.add('out');
     setTimeout(function () {
-      try { v.pause(); } catch (e) {}
+      pauseAll();
       v.removeAttribute('src'); while (v.firstChild) v.removeChild(v.firstChild);
       try { v.load(); } catch (e) {}
+      if (a) { a.removeAttribute('src'); try { a.load(); } catch (e) {} }
       if (root.parentNode) root.parentNode.removeChild(root);
       I.state = 'done'; window.__introActive = false;
       if (window.__introReleaseMusic) window.__introReleaseMusic();
@@ -307,17 +336,19 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     I.taps++;
     if (I.state === 'waiting') { startFromTap(); return; }
-    if (titleUp()) leave();
+    if (ready()) leave();
   }
   root.addEventListener('pointerdown', onTap);
-  v.addEventListener('playing', function () { playing(); });
-  v.addEventListener('ended', function () { if (I.state === 'playing' || I.state === 'starting') { I.state = 'held'; try { v.pause(); } catch (e) {} } });
-  function loadFailed() { return !!(v.error || (v.querySelector('source') && false)); }
+  var lastT = 0;
+  v.addEventListener('timeupdate', function () { if (v.currentTime + 1 < lastT) I.loops++; lastT = v.currentTime; });
+  v.addEventListener('ended', function () {   // safety if looping is not honoured: restart the clip, keep the theme going
+    if (I.state === 'playing') { I.loops++; try { v.currentTime = 0; v.play(); } catch (e) {} }
+  });
   v.addEventListener('error', function () {
     I.error = 'video error';
     setTimeout(function () { if (v.error && (I.state === 'waiting' || I.state === 'starting')) leave(); }, 1500);
   });
-  I.debug = function () { return { state: I.state, t: +v.currentTime.toFixed(2), paused: v.paused, muted: v.muted, ended: v.ended, neededTap: I.neededTap, autoplay: I.autoplay, taps: I.taps, continuedAt: I.continuedAt, error: I.error }; };
+  I.debug = function () { return { state: I.state, t: +v.currentTime.toFixed(2), paused: v.paused, loops: I.loops, themeT: a ? +a.currentTime.toFixed(2) : null, themePaused: a ? a.paused : null, themeMuted: a ? a.muted : null, themeVol: a ? +a.volume.toFixed(2) : null, silent: silent, neededTap: I.neededTap, autoplay: I.autoplay, taps: I.taps, continuedAt: I.continuedAt, error: I.error }; };
   tryAuto();
 })();
 </script>
