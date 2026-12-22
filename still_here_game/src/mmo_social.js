@@ -884,6 +884,9 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   if (navMap && navMap.setPartyTravel) navMap.setPartyTravel({
     can: (nr) => { const r = remotes().get(nr); return !!(isPartyNr(nr) && r && r.have && farInSameMap(r.x, r.z)); },
     go: (nr) => { const r = remotes().get(nr); if (r) fastTravel({ name: nameOf(nr), map: myMap(), x: r.x, z: r.z, room: myRoom() }); },
+    // map fast travel: party members in the other map / shard, reachable from the map's party chips
+    away: () => (partyId ? remoteParty() : []).map((m) => ({ id: m.id, name: m.name, map: m.map, zone: m.zone, x: m.x, z: m.zz, room: m.room, level: m.level })),
+    goAway: (id) => { const m = remoteParty().find((q) => q.id === id); if (m) fastTravel({ name: m.name, map: m.map, x: m.x, z: m.zz, room: m.room }); },
   });
 
   renderLog(); update();

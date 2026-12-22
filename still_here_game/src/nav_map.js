@@ -102,6 +102,23 @@ export function createNavMap({ player, camera, ui }) {
     '#nmMap .chips button.town{border-color:rgba(240,196,106,.75)}',
     '#nmMap .chips button.party{border-color:#4cc9ff;background:rgba(16,50,80,.85)}#nmMap .chips button.party b{color:#bfeeff}',
     '#nmMap .chips button.act{background:rgba(201,154,74,.25);border-color:var(--amber)}',
+    // map fast travel (town + party pins): self-contained popover, party row and hint
+    '#nmMap .nmFtPop{position:absolute;z-index:3;display:none;min-width:150px;max-width:210px;padding:8px 9px 9px;border-radius:12px;background:rgba(12,13,18,.96);border:1px solid rgba(240,196,106,.8);box-shadow:0 6px 18px #000;color:var(--bone);pointer-events:auto;touch-action:manipulation}',
+    '#nmMap .nmFtPop.on{display:block}',
+    '#nmMap .nmFtPop .pn{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;padding-right:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '#nmMap .nmFtPop.party .pn{color:#bfeeff}',
+    '#nmMap .nmFtPop .pd{font-size:10.5px;color:#f0c46a;margin:1px 0 7px}',
+    '#nmMap .nmFtPop .px{position:absolute;right:5px;top:5px;width:22px;height:22px;border-radius:50%;border:1px solid rgba(201,154,74,.6);background:rgba(20,16,11,.9);color:var(--bone);font-size:14px;line-height:1;padding:0;touch-action:manipulation}',
+    '#nmMap .nmFtPop .pg{display:block;width:100%;min-height:40px;border-radius:10px;border:1px solid #f0c46a;background:linear-gradient(180deg,rgba(120,86,28,.95),rgba(70,48,14,.95));color:#fff3d0;font:700 13px/1 inherit;letter-spacing:.06em;touch-action:manipulation}',
+    '#nmMap .nmFtPop.party .pg{border-color:#4cc9ff;background:linear-gradient(180deg,rgba(20,80,120,.95),rgba(12,46,72,.95));color:#e6f9ff}',
+    '#nmMap .nmFtPop .pg:disabled{opacity:.45}',
+    '#nmMap .nmFtRow{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:6px 2px 0;touch-action:pan-x}',
+    '#nmMap .nmFtRow:empty{display:none}',
+    '#nmMap .nmFtRow button{flex:none;min-height:30px;padding:4px 10px;border-radius:15px;border:1px solid #4cc9ff;background:rgba(16,50,80,.9);color:#bfeeff;font:600 11px/1.2 inherit;white-space:nowrap;touch-action:manipulation}',
+    '#nmMap .nmFtRow button small{color:#8fd8f5;font-size:9.5px;margin-left:4px}',
+    '#nmMap .nmFtHint{padding:5px 2px 0;text-align:center;font-size:10.5px;color:rgba(240,196,106,.85);letter-spacing:.03em;pointer-events:none}',
+    '#nmFtFade{position:fixed;inset:0;z-index:61;background:#000;opacity:0;pointer-events:none;transition:opacity .3s}',
+    '#nmFtFade.on{opacity:1}',
   ].join('\n');
   document.head.appendChild(css);
   document.body.classList.add('nmWorld');
@@ -122,10 +139,18 @@ export function createNavMap({ player, camera, ui }) {
     '<div class="hd"><h3>Map</h3><span class="zl"></span><button class="x" type="button" aria-label="Close map">×</button></div>' +
     '<div class="wrap"><canvas class="mc"></canvas><div class="north">▲ N</div>' +
     '<div class="zc"><button type="button" class="zi" aria-label="Zoom in">+</button><button type="button" class="zo" aria-label="Zoom out">−</button><button type="button" class="rc" aria-label="Recenter">◎</button></div></div>' +
-    '<div class="ft"><div class="sel"></div><div class="btns"><button type="button" class="go">Track</button><button type="button" class="ftr" style="display:none">Fast Travel</button><button type="button" class="clr">Clear Track</button></div><div class="chips"></div></div>';
+    '<div class="nmFtRow"></div>' +
+    '<div class="ft"><div class="sel"></div><div class="btns"><button type="button" class="go">Track</button><button type="button" class="ftr" style="display:none">Fast Travel</button><button type="button" class="clr">Clear Track</button></div><div class="chips"></div></div>' +
+    '<div class="nmFtHint">Tap a town or party member to Fast Travel</div>';
   for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchmove', 'touchend']) modal.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
   const mapCv = modal.querySelector('canvas.mc'), zlEl = modal.querySelector('.zl'), selEl = modal.querySelector('.sel'), chipsEl = modal.querySelector('.chips');
   const btnIn = modal.querySelector('.zi'), btnOut = modal.querySelector('.zo'), btnRec = modal.querySelector('.rc');
+  const pop = document.createElement('div'); pop.className = 'nmFtPop';
+  pop.innerHTML = '<button type="button" class="px" aria-label="Close">\u00d7</button><div class="pn"></div><div class="pd"></div><button type="button" class="pg">Fast Travel</button>';
+  modal.querySelector('.wrap').appendChild(pop);
+  for (const ev of ['pointerdown', 'pointerup', 'pointermove']) pop.addEventListener(ev, (e) => e.stopPropagation());
+  const ftRow = modal.querySelector('.nmFtRow');
+  let popTarget = null;   // { kind: 'town'|'party', name, x, z, partyNr?, away?: {id,name,map,x,z,room} }
   const btnTrack = modal.querySelector('.go'), btnClear = modal.querySelector('.clr'), btnFt = modal.querySelector('.ftr');
   let partyTravel = null;   // mmo_social.js: { can: (nr) => bool, go: (nr) => void } fast travel to a far / other-zone party member
   modal.querySelector('.x').addEventListener('click', () => closeMap());
@@ -328,6 +353,7 @@ export function createNavMap({ player, camera, ui }) {
     const barM = mpp * 80 < 60 ? 50 : mpp * 80 < 160 ? 100 : mpp * 80 < 400 ? 250 : mpp * 80 < 900 ? 500 : 1000;
     const bw = barM / mpp; g.strokeStyle = 'rgba(232,223,200,.85)'; g.lineWidth = 2; g.beginPath(); g.moveTo(12, h - 14); g.lineTo(12 + bw, h - 14); g.moveTo(12, h - 18); g.lineTo(12, h - 10); g.moveTo(12 + bw, h - 18); g.lineTo(12 + bw, h - 10); g.stroke();
     g.font = '10px -apple-system, sans-serif'; g.textAlign = 'left'; g.fillStyle = 'rgba(232,223,200,.9)'; g.fillText(barM >= 1000 ? (barM / 1000) + ' km' : barM + ' m', 12, h - 22);
+    if (popTarget) placePop();
   }
   function drawPin(g, x, y, col) {
     g.save(); g.translate(x, y);
@@ -375,8 +401,130 @@ export function createNavMap({ player, camera, ui }) {
       const bb = document.createElement('b'); bb.textContent = it.name; const ss = document.createElement('span');
       ss.textContent = (it.type === 'party' ? '★ party' + (it.level ? ' · Lv ' + it.level : '') + ' · ' : it.type === 'town' ? it.kind + ' · ' : it.type === 'stop' ? 'road stop · ' : '') + (it.dist >= 1000 ? (it.dist / 1000).toFixed(1) + ' km' : Math.round(it.dist) + ' m');
       b.append(bb, ss);
-      b.addEventListener('click', () => { selected = { name: it.name, x: it.x, z: it.z, type: it.type }; if (it.partyNr != null) selected.partyNr = it.partyNr; renderFooter(); drawMap(); });
+      b.addEventListener('click', () => { selected = { name: it.name, x: it.x, z: it.z, type: it.type }; if (it.partyNr != null) selected.partyNr = it.partyNr; if (it.type === 'town') openPop({ kind: 'town', name: it.name, x: it.x, z: it.z }); else if (it.type === 'party') openPop({ kind: 'party', name: it.name, x: it.x, z: it.z, partyNr: it.partyNr }); else closePop(); renderFooter(); drawMap(); });
       chipsEl.appendChild(b);
+    }
+  }
+
+
+  // ---------- map fast travel (town pins + party pins) ----------
+  const fmtD = (d) => (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m');
+  const awayParty = () => { try { return partyTravel && partyTravel.away ? (partyTravel.away() || []) : []; } catch (e) { return []; } };
+  function closePop() { popTarget = null; pop.classList.remove('on'); }
+  function openPop(t) { popTarget = t; pop.classList.add('on'); placePop(); }
+  function popAnchor() {
+    // screen position of the tapped pin inside the map canvas; null when it is a docked (off-map / other-map) target
+    if (!popTarget || popTarget.away) return null;
+    if (popTarget.partyNr != null) { const m = mapPlayers().find((q) => q.nr === popTarget.partyNr && q.party); if (!m) return null; popTarget.x = m.x; popTarget.z = m.z; popTarget.name = m.name; }
+    const { w, h } = mapSize(), mpp = metresPerPx();
+    const [sx, sy] = toScreen(popTarget.x, popTarget.z, w, h, mpp);
+    if (sx < 0 || sy < 0 || sx > w || sy > h) return null;
+    return { sx, sy, w, h };
+  }
+  function placePop() {
+    if (!popTarget) { pop.classList.remove('on'); return; }
+    const party = popTarget.kind === 'party';
+    pop.classList.add('on'); pop.classList.toggle('party', party);
+    pop.querySelector('.pn').textContent = (party ? '\u2605 ' : '') + popTarget.name;
+    let sub;
+    if (popTarget.away) sub = 'Party \u00b7 ' + (popTarget.away.map === 'prologue' ? 'Prologue' : 'Open World') + (popTarget.away.zone ? ' \u00b7 ' + popTarget.away.zone : '');
+    else sub = fmtD(dist2(player.x, player.z, popTarget.x, popTarget.z)) + ' away' + (party ? ' \u00b7 party' : '');
+    pop.querySelector('.pd').textContent = sub;
+    const go = pop.querySelector('.pg');
+    const here = !party && !popTarget.away && dist2(player.x, player.z, popTarget.x, popTarget.z) < 12;
+    go.disabled = !!here; go.textContent = here ? 'You are here' : 'Fast Travel';
+    const a = popAnchor(), { w, h } = mapSize();
+    const pw = pop.offsetWidth || 160, ph = pop.offsetHeight || 96;
+    let left, top;
+    if (a) {
+      left = a.sx + 18; if (left + pw > w - 6) left = a.sx - 18 - pw;
+      top = a.sy - ph / 2;
+    } else { left = (w - pw) / 2; top = h - ph - 34; }
+    left = Math.max(6, Math.min(w - pw - 6, left));
+    top = Math.max(6, Math.min(h - ph - 6, top));
+    pop.style.left = Math.round(left) + 'px'; pop.style.top = Math.round(top) + 'px';
+  }
+  pop.querySelector('.px').addEventListener('click', (e) => { e.stopPropagation(); closePop(); });
+
+  // safe, grounded, obstacle-free arrival spot near a town centre
+  function safeSpot(tx, tz) {
+    const L = (typeof window !== 'undefined' && window.__game && window.__game.level) || null;
+    const foes = [];
+    try { const g = window.__game; if (g && g.owCombat && g.owCombat.enemies) for (const e of g.owCombat.enemies) if (e.alive) foes.push(e); if (g && g.owBoss && g.owBoss.home) foes.push({ x: g.owBoss.home.x, z: g.owBoss.home.z, big: true }); } catch (e) {}
+    const clear = (x, z) => {
+      if (!L) return true;
+      if (L.walkable && !L.walkable(x, z)) return false;
+      if (L.resolve) { const q = L.resolve(x, z, 0.9); if (Math.hypot(q.x - x, q.z - z) > 0.02) return false; }
+      if (L.terrainY) {
+        const y = L.terrainY(x, z);
+        for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (Math.abs(L.terrainY(x + dx, z + dz) - y) > 1.1) return false;
+      }
+      for (const e of foes) if (Math.hypot(e.x - x, e.z - z) < (e.big ? 30 : 14)) return false;
+      return true;
+    };
+    if (clear(tx, tz)) return { x: tx, z: tz };
+    for (let rad = 3; rad <= 60; rad += 3) {
+      const n = Math.max(12, Math.round(rad * 2));
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; const x = tx + Math.cos(a) * rad, z = tz + Math.sin(a) * rad; if (clear(x, z)) return { x, z }; }
+    }
+    return { x: tx, z: tz };
+  }
+  // once the destination chunks stream in, nudge the player out of any prop/building collider that was not loaded at teleport time
+  function settleSpot(x, z) {
+    let tries = 0;
+    const tick = () => {
+      tries++;
+      const g = window.__game, L = g && g.level;
+      if (L && L.resolve && Math.hypot(player.x - x, player.z - z) < 3) {
+        const q = L.resolve(player.x, player.z, 0.6);
+        if (Math.hypot(q.x - player.x, q.z - player.z) > 0.02) { const s = safeSpot(q.x, q.z); player.teleport(s.x, s.z); x = s.x; z = s.z; if (g.camera) g.camera.y = L.terrainY(s.x, s.z); }
+      }
+      if (tries < 8) setTimeout(tick, 350);
+    };
+    setTimeout(tick, 350);
+  }
+  function townFastTravel(t) {
+    closeMap();
+    let f = document.getElementById('nmFtFade');
+    if (!f) { f = document.createElement('div'); f.id = 'nmFtFade'; document.body.appendChild(f); }
+    f.classList.add('on');
+    setTimeout(() => {
+      const s = safeSpot(t.x, t.z), g = window.__game;
+      try { if (g && g.foes && g.foes.dropAggro) g.foes.dropAggro(); } catch (e) {}
+      player.teleport(s.x, s.z, Math.PI);
+      if (g && g.camera && g.level) g.camera.y = g.level.terrainY(s.x, s.z);
+      if (ui && ui.toast) ui.toast('Fast traveled to ' + t.name);
+      settleSpot(s.x, s.z);
+      setTimeout(() => f.classList.remove('on'), 140);
+    }, 320);
+  }
+  pop.querySelector('.pg').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const t = popTarget; if (!t) return;
+    closePop();
+    if (t.kind === 'town') { townFastTravel(t); return; }
+    if (!partyTravel) return;
+    closeMap();
+    if (t.away) { if (partyTravel.goAway) partyTravel.goAway(t.away.id); return; }
+    partyTravel.go(t.partyNr);   // existing mmo_social.js party fast travel (same map fade teleport / cross-map reload beside them)
+  });
+  function renderFtRow() {
+    const same = mapPlayers().filter((q) => q.party);
+    const away = awayParty();
+    const sig = same.map((q) => 'S' + q.nr + ':' + q.name + ':' + Math.round(dist2(player.x, player.z, q.x, q.z))).join('|') + '#' + away.map((m) => 'A' + m.id + ':' + m.name + ':' + m.map).join('|');
+    if (ftRow.dataset.sig === sig) return;
+    ftRow.dataset.sig = sig; ftRow.innerHTML = '';
+    for (const q of same) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.nr = q.nr;
+      b.append('\u2605 ' + q.name); const sm = document.createElement('small'); sm.textContent = fmtD(dist2(player.x, player.z, q.x, q.z)); b.appendChild(sm);
+      b.addEventListener('click', () => { selected = { name: q.name, x: q.x, z: q.z, type: 'party', partyNr: q.nr }; renderFooter(); openPop({ kind: 'party', name: q.name, x: q.x, z: q.z, partyNr: q.nr }); drawMap(); });
+      ftRow.appendChild(b);
+    }
+    for (const m of away) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.away = m.id;
+      b.append('\u2605 ' + m.name); const sm = document.createElement('small'); sm.textContent = m.map === 'prologue' ? 'Prologue' : 'Open World'; b.appendChild(sm);
+      b.addEventListener('click', () => { openPop({ kind: 'party', name: m.name, x: m.x, z: m.z, away: { ...m } }); });
+      ftRow.appendChild(b);
     }
   }
 
@@ -401,18 +549,30 @@ export function createNavMap({ player, camera, ui }) {
   function selectAt(cx, cy) {
     const r = mapCv.getBoundingClientRect(), { w, h } = mapSize(), mpp = metresPerPx();
     const sx = cx - r.left, sy = cy - r.top;
-    let best = null, bestD = 24;
+    // generous iPhone touch hitboxes (~30 px) for party pins and town pins
+    let ft = null, ftD = 31;
     for (const q of mapPlayers().filter((q) => q.party)) {
       const [mx, my] = toScreen(q.x, q.z, w, h, mpp);
-      const d = Math.hypot(mx - sx, my - sy) - 6;
-      if (d < bestD) { bestD = d; best = { name: q.name, x: q.x, z: q.z, type: 'party', partyNr: q.nr }; }
+      const d = Math.hypot(mx - sx, my - sy);
+      if (d < ftD) { ftD = d; ft = { kind: 'party', name: q.name, x: q.x, z: q.z, partyNr: q.nr }; }
     }
-    for (const it of [...TOWNS, ...AREAS]) {
+    for (const t of TOWNS) {
+      const [mx, my] = toScreen(t.x, t.z, w, h, mpp);
+      const d = Math.hypot(mx - sx, my - sy) - 2;
+      if (d < ftD) { ftD = d; ft = { kind: 'town', name: t.name, x: t.x, z: t.z }; }
+    }
+    if (ft) {
+      selected = ft.kind === 'party' ? { name: ft.name, x: ft.x, z: ft.z, type: 'party', partyNr: ft.partyNr } : { name: ft.name, x: ft.x, z: ft.z, type: 'town' };
+      renderFooter(); openPop(ft); drawMap(); return;
+    }
+    if (popTarget) { closePop(); return; }   // tapping empty map space dismisses the Fast Travel popover
+    let best = null, bestD = 24;
+    for (const it of AREAS) {
       const [mx, my] = toScreen(it.x, it.z, w, h, mpp);
-      const d = Math.hypot(mx - sx, my - sy) - (it.type === 'town' ? 4 : 0);
+      const d = Math.hypot(mx - sx, my - sy);
       if (d < bestD) { bestD = d; best = it; }
     }
-    if (best) { selected = { name: best.name, x: best.x, z: best.z, type: best.type }; if (best.partyNr != null) selected.partyNr = best.partyNr; }
+    if (best) { selected = { name: best.name, x: best.x, z: best.z, type: best.type }; }
     else { const [wx, wz] = toWorld(sx, sy, w, h, mpp); selected = { name: 'Waypoint', x: Math.round(wx), z: Math.round(wz), type: 'waypoint' }; }
     renderFooter(); drawMap();
   }
@@ -432,16 +592,18 @@ export function createNavMap({ player, camera, ui }) {
     mapOpen = true; zoom = 0; panned = false; viewX = player.x; viewZ = player.z;
     if (track && !selected) selected = { ...track, type: track.name === 'Waypoint' ? 'waypoint' : 'dest' };
     modal.classList.add('on');
+    closePop(); renderFtRow();
     renderFooter(); drawMap();
   }
-  function closeMap() { mapOpen = false; modal.classList.remove('on'); }
+  function closeMap() { mapOpen = false; closePop(); modal.classList.remove('on'); }
 
   function update() {
     // tracking a party member follows them live as they move
     if (track && track.partyNr != null) { const m = mapPlayers().find((q) => q.nr === track.partyNr); if (m) { track.x = m.x; track.z = m.z; if (m.name) track.name = m.name; } }
     if (track && track.partyNr == null && !track.story && dist2(player.x, player.z, track.x, track.z) <= ARRIVE_RADIUS) arrive();
     refreshButton();
-    if (mapOpen) drawMap();
+    if (mapOpen) { renderFtRow(); drawMap(); }
+    else if (popTarget) closePop();
   }
 
   function getState() {
@@ -449,7 +611,7 @@ export function createNavMap({ player, camera, ui }) {
     const t = currentTarget();
     return {
       mode, tracking: track ? { ...track } : null, mapOpen, zoom, zoomLabel: ZOOM_LABELS[zoom], panned,
-      selected: selected ? { ...selected } : null,
+      selected: selected ? { ...selected } : null, fastTravelPop: popTarget ? { ...popTarget } : null,
       players: mapPlayers().map((q) => ({ nr: q.nr, name: q.name, party: !!q.party, x: Math.round(q.x), z: Math.round(q.z) })),
       partyDots: mapPlayers().filter((q) => q.party).map((q) => { const { w, h } = mapSize(); const [sx, sy] = toScreen(q.x, q.z, w, h, metresPerPx()); return { nr: q.nr, name: q.name, sx: Math.round(sx), sy: Math.round(sy), inView: sx >= 0 && sy >= 0 && sx <= w && sy <= h }; }),
       target: t ? { name: t.name, x: t.x, z: t.z, kind: t.kind, dist: Math.round(dist2(player.x, player.z, t.x, t.z)) } : null,
@@ -465,6 +627,6 @@ export function createNavMap({ player, camera, ui }) {
   return {
     update, getState, setTrack, setPlayerSource: (fn) => { playerSource = typeof fn === 'function' ? fn : null; }, setPartyTravel: (h) => { partyTravel = h || null; }, clearTrack: () => clearTrack(true), openMap, closeMap, setZoom,
     getNearestTown: (x = player.x, z = player.z, radius = NEAR_TOWN_RADIUS) => { const n = pickNearbyTown(x, z, radius); return n.town ? { ...n.town, dist: Math.round(n.town.dist), candidates: n.candidates.map((c) => c.name) } : null; },
-    towns: TOWNS, areas: AREAS, NEAR_TOWN_RADIUS, ARRIVE_RADIUS,
+    safeSpot, towns: TOWNS, areas: AREAS, NEAR_TOWN_RADIUS, ARRIVE_RADIUS,
   };
 }
