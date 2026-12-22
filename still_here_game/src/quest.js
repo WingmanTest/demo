@@ -1,5 +1,5 @@
 import { fitHomesteader } from './homesteader.js?v=1';
-// Quest giver NPC + dog, dialogue, tracker objectives, the satchel pickup, encounter triggers and checkpoints.
+// Quest giver NPC + dog, dialogue, tracker objectives, encounter triggers and checkpoints.
 import * as THREE from 'three';
 import { CFG } from 'sh/config';
 import { bus } from 'sh/events';
@@ -42,13 +42,6 @@ export class Quest {
     this.currentLine = -1;
     this.portraitReady = fitHomesteader(this);
 
-    // satchel pickup
-    const sb = level.block('satchel'), st = level.trigger('t_satchel');
-    this.satchel = { x: sb.x, z: sb.z, taken: false };
-    this.satchelMesh = gfx.satchelVisual || new THREE.Mesh(new THREE.BoxGeometry(sb.sx, sb.sy, sb.sz), gfx.lambert(0x8a6a38, { emissive: 0x2a1c08 }));
-    this.satchelMesh.position.set(sb.x, level.terrainY(sb.x, sb.z) + sb.sy / 2, sb.z); this.satchelMesh.rotation.y = sb.rot || 0; this.satchelMesh.frustumCulled = false; gfx.scene.add(this.satchelMesh);
-    this.satchelGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), gfx.basic(0xffc060)); this.satchelGlow.frustumCulled = false; gfx.scene.add(this.satchelGlow);
-    this.satchelR = st.r;
 
     bus.on('foeDied', (d) => this.onFoeDied(d.foe));
     bus.on('respawned', () => this.onRespawn());
@@ -111,7 +104,7 @@ export class Quest {
   }
   refresh() {
     const o = this.objectives();
-    this.ui.setTracker({ title: 'A "Killed" Dog', objs: o.filter((_, i) => i === 0 || o[i - 1].done || o[i].done), items: this.satchel.taken || this.accepted ? this.items : null });
+    this.ui.setTracker({ title: 'A "Killed" Dog', objs: o.filter((_, i) => i === 0 || o[i - 1].done || o[i].done), items: null });
   }
   target() {
     const o = this.objectives(), pl = this.player;
@@ -127,8 +120,6 @@ export class Quest {
     this.portrait?.update();
     // markers + labels
     this.marker.visible = !this.accepted; this.lblNpc.classList.toggle('q', !this.accepted); this.marker.position.set(this.npc.x + 0.42, this.npc.y + 2.39 + Math.sin(time * 3) * 0.04, this.npc.z); this.marker.rotation.y = Math.sin(time * 2) * 0.16;
-    this.satchelMesh.visible = !this.satchel.taken; this.satchelGlow.visible = !this.satchel.taken;
-    this.satchelGlow.position.set(this.satchel.x, lvl.terrainY(this.satchel.x, this.satchel.z) + 0.9 + Math.sin(time * 3) * 0.08, this.satchel.z); this.satchelGlow.rotation.y = time * 2;
     const p = ui.sc;
     cam.worldToScreen(this.npc.x, this.npc.y + 2.0, this.npc.z, p);
     const nx=p.x, ny=p.y;
@@ -152,10 +143,6 @@ export class Quest {
       else if (t.id === 't_arena_enter' && this.accepted && !this.bossSeen) { this.bossSeen = true; this.foes.boss.wake(0.2); ui.toast('Something is rising from the pile...'); }
       else if (t.id === 't_enemy_house' && !this.reachedHouse) { this.reachedHouse = true; this.refresh(); }
       else if (t.id === 't_voice' && !this.fired.has(t.id)) { this.fired.add(t.id); ui.toast('A child\'s voice, far off, from inside the pile...'); }
-    }
-    // satchel
-    if (!this.satchel.taken && Math.hypot(pl.x - this.satchel.x, pl.z - this.satchel.z) < this.satchelR) {
-      this.satchel.taken = true; this.items.push('Family\'s satchel'); ui.toast('Picked up: the family\'s satchel (quest item)'); this.refresh(); bus.emit('satchel', {});
     }
     // compass
     const tg = this.target();

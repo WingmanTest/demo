@@ -10,12 +10,17 @@ import { damp } from 'sh/util';
 // sideMin / sideMax = Right zone 80..100 deg, Left zone -100..-80 deg (+-10 deg around full left/right); backDeg = Down zone (|angle| >= 165 deg). Everything else never turns.
 // minMag = minimum stick magnitude for a turn zone; releaseMag = below this the stick counts as released.
 // turn90 / turn180 = seconds for a 90 / 180 degree camera turn; ramp = fraction of the turn spent easing in/out.
-export const HOLD_DELAY = 1.25;
+// ECH-77 camera feel: shorter hold before a turn (1.25 s -> 0.45 s), faster 90/180 degree turns, and wider turn margins
+// (side zones 60..125 deg instead of 80..100, back zone from 150 deg instead of 165) so turning is easier on touch.
+export const HOLD_DELAY = 0.45;
 export const TURN = {
-  hold: HOLD_DELAY, minMag: 0.40, releaseMag: 0.15,
-  fwdDeg: 55, sideMin: 80, sideMax: 100, backDeg: 165,
-  turn90: 0.55, turn180: 0.95, ramp: 0.18
+  hold: HOLD_DELAY, minMag: 0.35, releaseMag: 0.15,
+  fwdDeg: 50, sideMin: 60, sideMax: 125, backDeg: 150,
+  turn90: 0.30, turn180: 0.50, ramp: 0.15
 };
+// Drag-to-orbit (slow drag on the world; a quick flick is still a dodge): degrees per CSS pixel, pitch and distance margins.
+export const GROUP_ZOOM_CAP = 5.4;   // m: max additive zoom-out from nearby players / party
+export const ORBIT = { yawPerPx: 0.42, pitchPerPx: 0.10, distPerPx: 0.035, pitchMin: 30, pitchMax: 68, distMin: 9, distMax: 24, baseDist: 16 };
 const D2R = Math.PI / 180;
 const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // exact true cardinals: 0 = North (0), 1 = East (+PI/2), 2 = South (PI), 3 = West (-PI/2)
@@ -35,7 +40,43 @@ export class CameraRig {
     this.turning = false; this.committed = false;  // committed: a turn started and its latch is still held
     this.targetYaw = 0; this.turnFrom = 0; this.turnDelta = 0; this.turnT = 0; this.turnDur = 1;
     this.releaseAfterTurn = false;
+    // free orbit from dragging the world (touch)
+    this.free = false; this.pitchOff = 0; this.distOff = 0; this.orbiting = false;
+    // dynamic multiplayer zoom-out (nearby players / party), eased
+    this.groupZoom = 0; this.groupZoomTarget = 0;
   }
+
+  // Nearby players within 20 m push the camera out proportionally (closer = more), plus a small bonus per party member.
+  // The party bonus adds on top of the nearby-crowd zoom; hard-capped so the player never gets tiny on portrait.
+  setGroupZoom({ nearby = [], partyMembers = 0 } = {}) {
+    let crowd = 0;
+    for (const d of nearby) if (d < 20) crowd += 2.0 * (1 - Math.max(0, d) / 20) + 0.3;
+    crowd = Math.min(crowd, 2.8);
+    const party = partyMembers > 0 ? Math.min(3, partyMembers) * 0.85 : 0;
+    this.groupZoomTarget = Math.min(GROUP_ZOOM_CAP, crowd + party);   // party bonus stacks on top of the nearby-crowd zoom
+  }
+
+  // Touch drag on the world: horizontal = orbit yaw (free, any angle), vertical = pitch + distance within wider margins.
+  orbitDrag(dx, dy) {
+    const O = ORBIT;
+    this.free = true; this.orbiting = true;
+    this.yaw = wrapPi(this.yaw - dx * O.yawPerPx * D2R * 1); 
+    this.turning = false; this.latched = false; this.committed = false; this.releaseAfterTurn = false;
+    const pitch = CFG.camera.pitch + this.pitchOff + dy * O.pitchPerPx;
+    this.pitchOff = Math.max(O.pitchMin, Math.min(O.pitchMax, pitch)) - CFG.camera.pitch;
+    const dist = O.baseDist + this.distOff - dy * O.distPerPx;
+    this.distOff = Math.max(O.distMin, Math.min(O.distMax, dist)) - O.baseDist;
+    this.moveRefYaw = this.yaw;
+  }
+  endOrbit() {
+    this.orbiting = false;
+    if (!this.free) return;
+    // settle the cardinal reference to the nearest cardinal so the next joystick turn steps from here
+    let best = 0, bd = Infinity;
+    for (let i = 0; i < 4; i++) { const d = Math.abs(wrapPi(CARD_YAW[i] - this.yaw)); if (d < bd) { bd = d; best = i; } }
+    this.cardinal = best; this.targetCardinal = best;
+  }
+  viewParams() { return { groupZoom: Math.round(this.groupZoom * 100) / 100, groupZoomTarget: Math.round(this.groupZoomTarget * 100) / 100, yawDeg: Math.round((this.yaw || 0) / D2R * 10) / 10, pitch: CFG.camera.pitch + this.pitchOff, dist: Math.min(ORBIT.distMax + GROUP_ZOOM_CAP, ORBIT.baseDist + this.distOff + this.groupZoom), free: this.free }; }
 
   // Input (ix, iz) is screen-relative: +ix = screen right, +iz = screen down (toward the camera).
   // Movement is rotated by moveRefYaw, which equals the live camera yaw except while a committed Left/Right/Down turn
@@ -83,6 +124,7 @@ export class CameraRig {
   _unlatch() { this.latched = false; this.committed = false; this.releaseAfterTurn = false; this.moveRefYaw = this.yaw; }
 
   resetTurn() {
+    this.free = false; this.pitchOff = 0; this.distOff = 0; this.orbiting = false;
     this.cardinal = 0; this.targetCardinal = 0; this.yaw = 0; this.moveRefYaw = 0; this.latched = false;
     this.holdT = 0; this.zone = 0; this.committed = false; this.turning = false; this.releaseAfterTurn = false;
   }
@@ -109,7 +151,7 @@ export class CameraRig {
       this.holdT = 0; this.zone = 0;
       this.latched = false; this.committed = false; this.releaseAfterTurn = false;
       this._advanceTurn(dt);
-      if (!this.turning) { this.cardinal = this.targetCardinal; this.yaw = CARD_YAW[this.cardinal]; }
+      if (!this.turning && !this.free) { this.cardinal = this.targetCardinal; this.yaw = CARD_YAW[this.cardinal]; }
       this.moveRefYaw = this.turning ? this.targetYaw : this.yaw;
       return;
     }
@@ -119,6 +161,11 @@ export class CameraRig {
         this.holdT += dt;
         if (this.holdT >= T.hold) {
           // always an exact true cardinal: right = next clockwise, left = next counter-clockwise, down = opposite
+          if (this.free) {   // coming from a free drag orbit: step from the nearest cardinal to the current view
+            let best = 0, bd = Infinity;
+            for (let i = 0; i < 4; i++) { const d = Math.abs(wrapPi(CARD_YAW[i] - this.yaw)); if (d < bd) { bd = d; best = i; } }
+            this.cardinal = best; this.free = false;
+          }
           const ref = CARD_YAW[this.cardinal];
           this.targetCardinal = (this.cardinal + (zone === 2 ? 2 : zone === 1 ? 1 : 3)) & 3;
           this.moveRefYaw = ref; this.latched = true; this.committed = true; this.releaseAfterTurn = false;
@@ -141,7 +188,7 @@ export class CameraRig {
     }
 
     this._advanceTurn(dt);
-    if (!this.turning) { this.cardinal = this.targetCardinal; this.yaw = CARD_YAW[this.cardinal]; } // rest exactly on the cardinal
+    if (!this.turning && !this.free) { this.cardinal = this.targetCardinal; this.yaw = CARD_YAW[this.cardinal]; } // rest exactly on the cardinal
     if (this.committed && !this.turning && this.releaseAfterTurn) this._unlatch();
     if (!this.latched) this.moveRefYaw = this.turning ? this.targetYaw : this.yaw;
   }
@@ -155,10 +202,11 @@ export class CameraRig {
   }
 
   place(cam, fx, fy, fz, ahead) {
-    const C = CFG.camera, p = C.pitch * Math.PI / 180, yw = this.yaw || 0, sy = Math.sin(yw), cy = Math.cos(yw);
+    const C = CFG.camera, p = (C.pitch + (this.pitchOff || 0)) * Math.PI / 180, yw = this.yaw || 0, sy = Math.sin(yw), cy = Math.cos(yw);
+    const dist = Math.min(ORBIT.distMax + GROUP_ZOOM_CAP, ORBIT.baseDist + (this.distOff || 0) + this.groupZoom);
     // yaw 0: look target ahead (-Z) of the focus, camera behind it (+Z). Yaw rotates that whole rig around the focus.
-    const lx = fx + sy * ahead, lz = fz - cy * ahead, back = C.dist * Math.cos(p);
-    cam.position.set(lx - sy * back, fy + C.dist * Math.sin(p), lz + cy * back);
+    const lx = fx + sy * ahead, lz = fz - cy * ahead, back = dist * Math.cos(p);
+    cam.position.set(lx - sy * back, fy + dist * Math.sin(p), lz + cy * back);
     cam.lookAt(lx, fy, lz);
     cam.updateMatrixWorld(true);
   }
@@ -217,6 +265,9 @@ export class CameraRig {
   shake(amp, dur) { if (amp >= this.shakeAmp * (this.shakeT / (this.shakeDur || 1))) { this.shakeAmp = amp; this.shakeDur = dur; this.shakeT = dur; } }
 
   update(dt, x, y, z) {
+    // eased group zoom: no snaps when players enter / leave the 20 m radius or join / leave the party
+    this.groupZoom += (this.groupZoomTarget - this.groupZoom) * (1 - Math.exp(-2.2 * Math.max(0, dt)));
+    if (Math.abs(this.groupZoomTarget - this.groupZoom) < 0.002) this.groupZoom = this.groupZoomTarget;
     this.y = damp(this.y, y, 8, dt);
     if (Math.abs(this.y - y) > 3) this.y = y;
     this.place(this.cam, x, this.y, z, this.ahead);

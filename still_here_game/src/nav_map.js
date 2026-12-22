@@ -122,11 +122,12 @@ export function createNavMap({ player, camera, ui }) {
     '<div class="hd"><h3>Map</h3><span class="zl"></span><button class="x" type="button" aria-label="Close map">×</button></div>' +
     '<div class="wrap"><canvas class="mc"></canvas><div class="north">▲ N</div>' +
     '<div class="zc"><button type="button" class="zi" aria-label="Zoom in">+</button><button type="button" class="zo" aria-label="Zoom out">−</button><button type="button" class="rc" aria-label="Recenter">◎</button></div></div>' +
-    '<div class="ft"><div class="sel"></div><div class="btns"><button type="button" class="go">Track</button><button type="button" class="clr">Clear Track</button></div><div class="chips"></div></div>';
+    '<div class="ft"><div class="sel"></div><div class="btns"><button type="button" class="go">Track</button><button type="button" class="ftr" style="display:none">Fast Travel</button><button type="button" class="clr">Clear Track</button></div><div class="chips"></div></div>';
   for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchmove', 'touchend']) modal.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
   const mapCv = modal.querySelector('canvas.mc'), zlEl = modal.querySelector('.zl'), selEl = modal.querySelector('.sel'), chipsEl = modal.querySelector('.chips');
   const btnIn = modal.querySelector('.zi'), btnOut = modal.querySelector('.zo'), btnRec = modal.querySelector('.rc');
-  const btnTrack = modal.querySelector('.go'), btnClear = modal.querySelector('.clr');
+  const btnTrack = modal.querySelector('.go'), btnClear = modal.querySelector('.clr'), btnFt = modal.querySelector('.ftr');
+  let partyTravel = null;   // mmo_social.js: { can: (nr) => bool, go: (nr) => void } fast travel to a far / other-zone party member
   modal.querySelector('.x').addEventListener('click', () => closeMap());
 
   // ---------- state ----------
@@ -212,7 +213,8 @@ export function createNavMap({ player, camera, ui }) {
     track = { name: String(dest.name || 'Destination'), x: +dest.x, z: +dest.z };
     if (dest.partyNr != null) track.partyNr = dest.partyNr;
     saveTrack();
-    if (dist2(player.x, player.z, track.x, track.z) <= ARRIVE_RADIUS) { arrive(); return true; }
+    // party tracking stays locked on the member (even when standing close) until you clear it or they leave
+    if (track.partyNr == null && dist2(player.x, player.z, track.x, track.z) <= ARRIVE_RADIUS) { arrive(); return true; }
     refreshButton();
     return true;
   }
@@ -351,8 +353,12 @@ export function createNavMap({ player, camera, ui }) {
     if (selected && selected.partyNr != null) { const m = mapPlayers().find((q) => q.nr === selected.partyNr); if (m) { selected.x = m.x; selected.z = m.z; selected.name = m.name; } }
     const isSelTracked = !!(track && selected && ((selected.partyNr != null && track.partyNr === selected.partyNr) || (selected.partyNr == null && track.partyNr == null && track.x === selected.x && track.z === selected.z)));
     btnTrack.disabled = !selected || isSelTracked;
-    btnTrack.textContent = isSelTracked ? 'Tracking' : 'Track';
+    btnTrack.textContent = isSelTracked ? 'Tracking' : (selected && selected.partyNr != null ? 'Track ' + selected.name : 'Track');
     btnClear.disabled = !track;
+    if (btnFt) {
+      const canFt = !!(partyTravel && selected && selected.partyNr != null && partyTravel.can(selected.partyNr));
+      btnFt.style.display = canFt ? '' : 'none';
+    }
     // quick list: towns first (by distance), then nearest areas
     const partyItems = mapPlayers().filter((q) => q.party).map((q) => ({ name: q.name, x: q.x, z: q.z, type: 'party', partyNr: q.nr, level: q.level }));
     const items = [
@@ -419,6 +425,7 @@ export function createNavMap({ player, camera, ui }) {
   btnRec.addEventListener('click', () => { panned = false; viewX = player.x; viewZ = player.z; renderFooter(); drawMap(); });
   btnTrack.addEventListener('click', () => { if (!selected) return; setTrack(selected); closeMap(); });
   btnClear.addEventListener('click', () => { clearTrack(true); });
+  if (btnFt) btnFt.addEventListener('click', () => { if (partyTravel && selected && selected.partyNr != null) { closeMap(); partyTravel.go(selected.partyNr); } });
 
   function openMap() {
     mapOpen = true; zoom = 0; panned = false; viewX = player.x; viewZ = player.z;
@@ -431,7 +438,7 @@ export function createNavMap({ player, camera, ui }) {
   function update() {
     // tracking a party member follows them live as they move
     if (track && track.partyNr != null) { const m = mapPlayers().find((q) => q.nr === track.partyNr); if (m) { track.x = m.x; track.z = m.z; if (m.name) track.name = m.name; } }
-    if (track && dist2(player.x, player.z, track.x, track.z) <= ARRIVE_RADIUS) arrive();
+    if (track && track.partyNr == null && dist2(player.x, player.z, track.x, track.z) <= ARRIVE_RADIUS) arrive();
     refreshButton();
     if (mapOpen) drawMap();
   }
@@ -455,7 +462,7 @@ export function createNavMap({ player, camera, ui }) {
 
   update();
   return {
-    update, getState, setTrack, setPlayerSource: (fn) => { playerSource = typeof fn === 'function' ? fn : null; }, clearTrack: () => clearTrack(true), openMap, closeMap, setZoom,
+    update, getState, setTrack, setPlayerSource: (fn) => { playerSource = typeof fn === 'function' ? fn : null; }, setPartyTravel: (h) => { partyTravel = h || null; }, clearTrack: () => clearTrack(true), openMap, closeMap, setZoom,
     getNearestTown: (x = player.x, z = player.z, radius = NEAR_TOWN_RADIUS) => { const n = pickNearbyTown(x, z, radius); return n.town ? { ...n.town, dist: Math.round(n.town.dist), candidates: n.candidates.map((c) => c.name) } : null; },
     towns: TOWNS, areas: AREAS, NEAR_TOWN_RADIUS, ARRIVE_RADIUS,
   };

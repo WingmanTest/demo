@@ -84,10 +84,14 @@ export class Input {
       const s = this.swipe; if (!s || e.pointerId !== s.id || s.done || !this.enabled) return;
       const dx = e.clientX - s.x, dy = e.clientY - s.y;
       if (Math.hypot(dx, dy) > SW.swipePx && performance.now() - s.t < SW.swipeMs) { s.done = true; this.events.push({ type: 'dodge', dx, dz: dy, swipe: true }); }
+      // slow drag on the world = orbit the camera (quick flicks above stay dodges). Touch-only, no keyboard.
+      if (!s.done && !s.orbit && Math.hypot(dx, dy) > 12 && performance.now() - s.t >= SW.swipeMs && this.camera && this.camera.orbitDrag) { s.orbit = true; s.lx = e.clientX; s.ly = e.clientY; }
+      if (s.orbit) { this.camera.orbitDrag(e.clientX - s.lx, e.clientY - s.ly); s.lx = e.clientX; s.ly = e.clientY; }
     });
     const end = (e) => {
       const s = this.swipe; if (!s || e.pointerId !== s.id) return;
-      if (e.type === 'pointerup' && !s.done && Math.hypot(e.clientX - s.x, e.clientY - s.y) < 12 && performance.now() - s.t < 300) this.events.push({ type: 'tap', x: e.clientX, y: e.clientY });
+      if (s.orbit && this.camera && this.camera.endOrbit) this.camera.endOrbit();
+      if (e.type === 'pointerup' && !s.done && !s.orbit && Math.hypot(e.clientX - s.x, e.clientY - s.y) < 12 && performance.now() - s.t < 300) this.events.push({ type: 'tap', x: e.clientX, y: e.clientY });
       this.swipe = null;
     };
     z.addEventListener('pointerup', end); z.addEventListener('pointercancel', end);

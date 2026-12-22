@@ -114,7 +114,7 @@ async function boot() {
     world = buildWorld(gfx, level, env ? env.hide : null);
   }
   const ui = new UI(); ui.setProjector((x, y, z, out) => camera.worldToScreen(x, level.terrainY(x, z) + y, z, out));
-  const input = new Input();
+  const input = new Input(); input.camera = camera;   // slow world drags orbit the camera (input.js -> camera.orbitDrag)
   const tele = new Telegraphs(gfx, level);
   const player = new Player(gfx, level, tele, { god: DBG.god });
   // The current playable slot is Human. Preserve any race supplied by the player system.
@@ -140,6 +140,9 @@ async function boot() {
     // Arriving from the prologue: southern edge of Z1, on the road north toward Corrick (z 1150), facing north.
     if (window.__arriveFromPrologue && !DBG.qs.has('zone')) player.teleport(-650, 1580, Math.PI);
     else player.teleport(sp.x, sp.z, Math.PI);
+    // party fast travel from another map: ?tp=x,z spawns right beside the party member (party id survives in localStorage)
+    const tpq = (DBG.qs.get('tp') || '').split(',').map(Number);
+    if (tpq.length === 2 && tpq.every((v) => isFinite(v))) { player.teleport(tpq[0] + 2, tpq[1] + 2, Math.PI); window.__partyTravel = { x: tpq[0], z: tpq[1] }; }
     if (mp) mp.spawnAt = { x: player.x, z: player.z };   // shared spawn: later arrivals stand beside players already here instead of inside them
     ow.update(0, player.x, player.z);
     dayNight.update(0);
@@ -159,7 +162,8 @@ async function boot() {
   if (isOpenWorld) { try { navMap = createNavMap({ player, camera, ui }); } catch (e) { console.warn('[nav map] skipped:', e); } }
   // MMO social layer (player nameplates, quick-chat/emotes, party, party dots on the map): open world only, in mmo_social.js.
   let social = null;
-  if (isOpenWorld) { try { social = createSocial({ mp, player, camera, level, rpg, skills, navMap, ui }); } catch (e) { console.warn('[social] skipped:', e); } }
+  // social + party also run in the prologue so party members can see each other across maps and fast travel (party strip only matters there)
+  try { social = createSocial({ mp, player, camera, level, rpg, skills, navMap, ui, isOpenWorld }); } catch (e) { console.warn('[social] skipped:', e); }
   // Open-world combat, skills & loot loop (enemy camps on the southern Corrick road): open world only, in ow_combat.js.
   let owCombat = null;
   if (!mp) { const cs = document.getElementById('netstat'); if (cs) cs.style.display = 'none'; }
@@ -174,6 +178,8 @@ async function boot() {
   if (isOpenWorld && rpg && skills) { try { owCombat = createOwCombat({ gfx, level, player, camera, ui, rpg, skills, foes, targeting, input, death }); owCombat.setCtx(ctx); } catch (e) { console.warn('[ow combat] skipped:', e); } }
 
   window.__game.owCombat = owCombat;
+  // shared open-world enemies: the room master simulates them, everyone else mirrors its snapshots (ow_combat.js setNet)
+  if (owCombat && mp && owCombat.setNet) { try { const h = mp.owNet(); owCombat.setNet(h); mp.owOut = (d, nr) => { if (h.onMsg) h.onMsg(d, nr); }; } catch (e) { console.warn('[ow sync] skipped:', e); } }
   try { footsteps = createFootsteps({ music, player, ui, isOpenWorld, qs: DBG.qs }); window.__game.footsteps = footsteps; } catch (e) { console.warn('[footsteps] skipped:', e); }
   // boss death -> collapse -> scripted death
   bus.on('foeDied', async (d) => {
@@ -196,6 +202,10 @@ async function boot() {
     if (s) { quest.accepted = true; level.gate.open = true; quest.reachedHouse = true; player.teleport(s[0], s[1], Math.PI); quest.setCheckpoint(s[0], s[1], Math.PI, true); camera.y = level.terrainY(s[0], s[1]); quest.refresh(); }
     if (DBG.at === 'arena' || DBG.at === 'pocket_c') { for (const f of foes.list) if (f.pocket === 'pocket_a' || f.pocket === 'pocket_b') f.hp = 0, f.state = 'dead', f.deadT = 9; }
     if (DBG.at === 'arena') { for (const f of foes.list) if (f.pocket === 'pocket_c') f.hp = 0, f.state = 'dead', f.deadT = 9; }
+  }
+  if (!isOpenWorld) {   // party fast travel from the open world: ?tp=x,z lands beside the party member
+    const tpq = (DBG.qs.get('tp') || '').split(',').map(Number);
+    if (tpq.length === 2 && tpq.every((v) => isFinite(v))) { player.teleport(tpq[0] + 1.5, tpq[1] + 1.5, Math.PI); window.__partyTravel = { x: tpq[0], z: tpq[1] }; }
   }
 
   // ---- sizing ----
@@ -277,6 +287,13 @@ async function boot() {
 
     // camera + view-dependent UI
     const py = level.terrainY(player.x, player.z);
+    if (mp && camera.setGroupZoom) {   // dynamic multiplayer / party zoom-out (camera.js)
+      const nearby = [];
+      for (const r of mp.remotes.values()) if (r.have) nearby.push(Math.hypot(r.x - player.x, r.z - player.z));
+      let partyMembers = 0;
+      if (social && social.partySize) { try { partyMembers = Math.max(0, social.partySize() - 1); } catch (e) { partyMembers = 0; } }
+      camera.setGroupZoom({ nearby, partyMembers });
+    }
     camera.update(dt, player.x, py, player.z);
     gfx.updateTorch(time, player.x, py, player.z, player.yaw);   // night torch glow around the player (CFG.torch)
     if (mp) mp.post(dt, time);

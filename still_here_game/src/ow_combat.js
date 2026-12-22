@@ -165,6 +165,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       radius: def.radius * def.scale, height: def.height * def.scale,
       state: 'idle', targetable: true, awake: false, alive: true, deadT: 0, respawnIn: 25 + rnd(0, 4), atkCd: rnd(0.2, 1), windup: 0,
       wanderT: rnd(1, 4), wanderTo: null, moving: false, kx: 0, kz: 0, engagedT: 0, hitFlash: 0, respawnDelay: 25,
+      contrib: new Set(), tgtNr: 0, nx: null, nz: 0, nyaw: 0, tags: '',
     };
     e.hp = e.maxHp;
     e.takeHit = (dmg, fx, fz, knock) => basicHit(e, dmg, fx, fz, knock);
@@ -259,6 +260,22 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   }
 
   // ---------- damage resolution ----------
+  // ---------- multiplayer sync (mp.js wires this through api.setNet) ----------
+  // The room's master client simulates every open-world enemy and broadcasts snapshots ~8 Hz. Other clients render those
+  // snapshots (same enemies, same positions, same HP) and send their hits / skill damage / debuffs to the master.
+  const net = { h: null, auth: true, lastSnap: 0, snapN: 0, rx: 0, hitsSent: 0, hitsApplied: 0 };
+  const ST = ['idle', 'chase', 'attack', 'return', 'dead'];
+  const isAuth = () => !net.h || !net.h.online() || net.auth;
+  const r2 = (v) => Math.round(v * 100) / 100;
+  function setNet(h) {
+    net.h = h || null;
+    if (!h) return;
+    h.onMsg = onNetMsg;
+    h.onAuthority = (on) => { net.auth = !!on; for (const e of enemies) { e.nx = null; if (on) e.tgtNr = e.tgtNr || 0; } };
+    h.onPeerJoin = () => { net.lastSnap = -99; };
+    net.auth = h.isAuthority();
+  }
+
   let combatT = 0;          // seconds since last combat action
   let basicCd = 0;
   const markCombat = () => { combatT = 0; };
@@ -270,6 +287,14 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   function applyDamage(e, amount, o = {}) {
     if (!e.alive || amount <= 0 && !o.allowZero) return 0;
     const dmg = Math.max(0, Math.round(amount));
+    if (!isAuth()) {   // replica: the master applies it; show the number right away
+      net.hitsSent++; net.h.send({ k: 'ow_hit', f: e.idx, d: dmg, c: o.crit ? 1 : 0, s: o.cls || '', y: o.dy || 0, p: o.pre ? 1 : 0 }, 'master');
+      e.hitFlash = 0.15; markCombat();
+      fct(e.x, e.height + 0.55 + (o.dy || 0), e.z, o.text || String(dmg), o.crit ? 'crit' : (o.cls || ''), e);
+      if (e.state !== 'chase' && e.state !== 'attack') e.engagedT = 6;
+      return dmg;
+    }
+    e.contrib.add(o.by || (net.h ? net.h.myNr() : 0));
     e.hp = Math.max(0, e.hp - dmg); e.hitFlash = 0.15; markCombat();
     fct(e.x, e.height + 0.55 + (o.dy || 0), e.z, o.text || String(dmg), o.crit ? 'crit' : (o.cls || ''), e);
     emit('hit', { enemy: e, amount: dmg, isCrit: !!o.crit, source: o.source || 'basic', skillId: o.skillId || null });
@@ -283,6 +308,11 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     const def = Math.max(0, e.defense * (1 + (mods.defensePct || 0)));
     const mit = Math.min(0.75, def / (def + 100));
     const final = Math.max(1, Math.round(dmg * (1 - mit) * Math.max(0, 1 + (mods.damageTakenPct || 0)) * (1 - Math.min(0.9, Math.max(0, mods.damageTakenFlatPct || 0)))));
+    if (!isAuth()) {   // replica: send the raw swing; the master mitigates it with the synced debuffs
+      net.hitsSent++; net.h.send({ k: 'ow_hit', f: e.idx, d: Math.round(dmg * 10) / 10, c: rpg && rpg.combat && rpg.combat.lastCrit ? 1 : 0, b: 1, x: r2(fx), z: r2(fz), n: knock || 0 }, 'master');
+      e.hitFlash = 0.15; markCombat();
+      return true;
+    }
     if (knock) { const l = Math.hypot(e.x - fx, e.z - fz) || 1; e.kx += (e.x - fx) / l * knock * 1.2; e.kz += (e.z - fz) / l * knock * 1.2; }
     applyDamage(e, final, { crit: !!(rpg && rpg.combat && rpg.combat.lastCrit), source: 'basic' });
     return true;
@@ -294,14 +324,39 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (skills) skills.clearEffects(e.id);
     if (targeting && targeting.current === e) { targeting.current = null; targeting.locked = false; }
     emit('death', { enemy: e, source });
-    const before = rpg.getLevel();
+    if (net.h && net.h.online()) {
+      const by = [...e.contrib];
+      net.h.send({ k: 'ow_dead', f: e.idx, by, x: r2(e.x), z: r2(e.z) });
+      rewardKill(e, by);
+    } else rewardKill(e, null);
+    e.contrib.clear();
+  }
+  // XP + loot pouch for this player if they fought it (or nobody is synced: solo). Others who fought it get theirs from ow_dead.
+  function rewardKill(e, by) {
+    const me = net.h ? net.h.myNr() : 0;
+    // co-op: everyone who damaged it, plus anyone standing near the kill (within 40 m), gets the XP and a loot pouch
+    if (by && by.length && !by.includes(me) && Math.hypot(e.x - player.x, e.z - player.z) > 40) return false;
+    if (e.rewarded) return false;
+    e.rewarded = true;
     rpg.addXp(e.xpReward);
     ui.toast(e.name + ' defeated · +' + e.xpReward + ' XP');
     dropPouch(e);
-    void before;
+    return true;
+  }
+  function remoteKill(e, by, x, z) {
+    if (e.alive) {
+      e.alive = false; e.targetable = false; e.state = 'dead'; e.awake = false; e.deadT = 0; e.hp = 0;
+      if (e.tele) e.tele.visible = false;
+      if (skills) skills.clearEffects(e.id);
+      if (targeting && targeting.current === e) { targeting.current = null; targeting.locked = false; }
+      emit('death', { enemy: e, source: 'net' });
+    }
+    if (x != null) { e.x = x; e.z = z; }
+    rewardKill(e, by);
+    e.contrib.clear();
   }
   function respawn(e) {
-    e.alive = true; e.targetable = true; e.state = 'idle'; e.hp = e.maxHp; e.x = e.home.x; e.z = e.home.z; e.awake = false; e.windup = 0; e.kx = e.kz = 0;
+    e.alive = true; e.targetable = true; e.state = 'idle'; e.hp = e.maxHp; e.x = e.home.x; e.rewarded = false; e.contrib.clear(); e.tgtNr = 0; e.z = e.home.z; e.awake = false; e.windup = 0; e.kx = e.kz = 0;
     if (e.group) { e.group.visible = true; e.group.rotation.x = 0; e.group.scale.setScalar(1); }
     syncMesh(e);
     emit('respawn', { enemy: e, object: e.group, respawn: true });
@@ -319,10 +374,18 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     const e = enemies.find((x) => x.id === d.targetId); if (!e || !e.alive) return;
     applyDamage(e, d.final, { crit: d.isCrit, source: 'skill', skillId: d.skillId });
   });
+  // debuffs / DoTs a replica's skill puts on an enemy are mirrored onto the master, which owns enemy modifiers and DoT ticks
+  bus.on('skills:effect', (d) => {
+    if (!d || !d.effect || isAuth() || !net.h || !net.h.online()) return;
+    if (d.action !== 'applied' && d.action !== 'stacked' && d.action !== 'refreshed') return;
+    const e = enemies.find((x) => x.id === d.targetId); if (!e || !e.alive) return;
+    net.h.send({ k: 'ow_fx', f: e.idx, e: d.effect.id, n: d.effect.stacks || 1 }, 'master');
+  });
   bus.on('skills:tick', (d) => {
     if (!d) return;
     if (d.kind === 'dot') {
       const e = enemies.find((x) => x.id === d.targetId); if (!e || !e.alive) return;
+      if (!isAuth()) return;   // the master ticks synced DoTs and broadcasts the HP
       applyDamage(e, d.amount, { cls: 'dot', source: 'dot', dy: 0.25 });
       emit('dotTick', { enemy: e, effectId: d.effectId, name: d.name, amount: d.amount, stacks: d.stacks });
     } else if (d.kind === 'hot' && d.targetId === 'player') {
@@ -447,7 +510,29 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   function separate(e) {
     for (const o of enemies) { if (o === e || !o.alive) continue; const dx = e.x - o.x, dz = e.z - o.z, d = Math.hypot(dx, dz), min = e.radius + o.radius + 0.2; if (d > 0.001 && d < min) { e.x += dx / d * (min - d) * 0.5; e.z += dz / d * (min - d) * 0.5; } }
   }
-  function enemyStrike(e) {
+  // players an enemy can chase: me + (multiplayer) the other players in the room
+  function candidates() {
+    const out = [{ nr: net.h ? net.h.myNr() : 0, x: player.x, z: player.z, alive: player.alive && !player.locked, me: true }];
+    if (net.h && net.h.online()) for (const r of net.h.remotes()) if (r.have) out.push({ nr: r.nr, x: r.x, z: r.z, alive: r.alive, me: false, r });
+    return out;
+  }
+  function pickFoe(e) {
+    const c = candidates();
+    let best = null, bd = Infinity;
+    for (const q of c) { if (!q.alive) continue; const d = Math.hypot(q.x - e.x, q.z - e.z); if (d < bd) { bd = d; best = q; } }
+    const cur = e.tgtNr ? c.find((q) => q.nr === e.tgtNr) : null;
+    if (best && cur && cur.alive && Math.hypot(cur.x - e.x, cur.z - e.z) < bd + 1.5) best = cur;   // sticky target
+    if (!best) best = c[0];
+    e.tgtNr = best.nr;
+    return best;
+  }
+  function nearestPlayerDist(e) {
+    let d = pdist(e);
+    if (net.h && net.h.online()) for (const r of net.h.remotes()) if (r.have) d = Math.min(d, Math.hypot(e.x - r.x, e.z - r.z));
+    return d;
+  }
+  function enemyStrike(e, tgt) {
+    if (tgt && !tgt.me) return enemyStrikeRemote(e, tgt);
     const d = pdist(e) - e.radius;
     e.tele.visible = false; e.windup = 0; e.atkCd = ATTACK_CD + rnd(0, 0.5);
     if (!player.alive || d > e.attackRange + 0.6) { emit('attackMiss', { enemy: e }); return; }
@@ -472,7 +557,46 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (dealt > 0) fct(player.x, 2.0, player.z, '-' + dealt, 'taken');
     emit('playerHit', { enemy: e, amount: dealt, blocked });
   }
+  // a remote player takes the hit: compute it with the enemy's modifiers and let that player apply it (their own i-frames / Defense)
+  function enemyStrikeRemote(e, tgt) {
+    const d = Math.hypot(tgt.x - e.x, tgt.z - e.z) - e.radius;
+    e.tele.visible = false; e.windup = 0; e.atkCd = ATTACK_CD + rnd(0, 0.5);
+    if (!tgt.alive || d > e.attackRange + 0.6) { emit('attackMiss', { enemy: e, target: tgt.nr }); return; }
+    const pm = skills ? skills.getStatModifiers(e.id) : { attackPct: 0 };
+    let dmg = e.attack * (1 + (pm.attackPct || 0)) * rnd(0.9, 1.1);
+    dmg = Math.max(1, Math.round(dmg));
+    net.h.send({ k: 'ow_hurt', f: e.idx, d: dmg, x: r2(e.x), z: r2(e.z) }, tgt.nr);
+    emit('remoteHit', { enemy: e, target: tgt.nr, amount: dmg });
+  }
+
+  function updateReplica(e, dt, t) {
+    if (!e.alive) {
+      e.deadT += dt;
+      if (e.group) {
+        if (e.rend.down) e.rend.down(dt);
+        else { const k = Math.min(1, e.deadT / 0.6); e.group.rotation.x = 0; e.rend.object.rotation.z = k * Math.PI / 2; }
+        if (e.deadT > 2.2) e.group.visible = false;
+      }
+      e.plate.style.display = 'none';
+      return;
+    }
+    e.engagedT = Math.max(0, e.engagedT - dt);
+    if (e.nx != null) {
+      const k = 1 - Math.exp(-12 * dt);
+      if (Math.hypot(e.nx - e.x, e.nz - e.z) > 8) { e.x = e.nx; e.z = e.nz; } else { e.x += (e.nx - e.x) * k; e.z += (e.nz - e.z) * k; }
+      let dy = e.nyaw - e.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); e.yaw += dy * k;
+    }
+    if (e.tele) {
+      if (e.windup > 0) { e.windup = Math.max(0, e.windup - dt); e.tele.visible = true; e.tele.material = PM.tele; const k = 1 - e.windup / TELEGRAPH; e.tele.scale.setScalar(0.8 + k * 0.6); }
+      else e.tele.visible = false;
+    }
+    syncMesh(e);
+    if (e.rend && e.rend.update) { try { e.rend.update(dt, t, e); } catch (err) { /* renderer error */ } }
+    if (e.hitFlash > 0) { e.hitFlash -= dt; e.rend.object.scale.setScalar(1 + e.hitFlash * 0.5); } else if (e.rend.object.scale.x !== 1) e.rend.object.scale.setScalar(1);
+  }
+
   function updateEnemy(e, dt, t) {
+    if (!isAuth()) return updateReplica(e, dt, t);
     if (!e.alive) {
       e.deadT += dt;
       if (e.group) {
@@ -481,7 +605,10 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
         if (e.deadT > 2.2) e.group.visible = false;
       }
       e.respawnIn -= dt;
-      if (e.respawnIn <= 0 && pdist(e) > 22 && Math.hypot(player.x - e.home.x, player.z - e.home.z) > 22) { e.rend.object.rotation.z = 0; respawn(e); }
+      const far = (q) => Math.hypot(q.x - e.x, q.z - e.z) > 22 && Math.hypot(q.x - e.home.x, q.z - e.home.z) > 22;
+      let clear = far(player);
+      if (clear && net.h && net.h.online()) for (const r of net.h.remotes()) if (r.have && !far(r)) clear = false;
+      if (e.respawnIn <= 0 && clear) { e.rend.object.rotation.z = 0; respawn(e); }
       else if (e.respawnIn <= 0) e.respawnIn = 1.5;
       e.plate.style.display = 'none';
       return;
@@ -489,8 +616,9 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     e.engagedT = Math.max(0, e.engagedT - dt);
     const mods = skills ? skills.getStatModifiers(e.id) : { moveSpeedPct: 0, staggered: false };
     const sp = e.def.speed * Math.max(0.1, 1 + (mods.moveSpeedPct || 0));
-    const dp = pdist(e), dh = Math.hypot(e.x - e.home.x, e.z - e.home.z);
-    const playerOK = player.alive && !player.locked;
+    const tg = pickFoe(e);
+    const dp = Math.hypot(e.x - tg.x, e.z - tg.z), dpMe = pdist(e), dh = Math.hypot(e.x - e.home.x, e.z - e.home.z);
+    const playerOK = candidates().some((q) => q.alive);
     e.moving = false;
     if (e.kx || e.kz) { e.x += e.kx * dt; e.z += e.kz * dt; const f = Math.exp(-8 * dt); e.kx *= f; e.kz *= f; if (Math.abs(e.kx) < 0.01) e.kx = 0; if (Math.abs(e.kz) < 0.01) e.kz = 0; }
     switch (e.state) {
@@ -503,20 +631,20 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       }
       case 'chase': case 'attack': {
         e.awake = true; markCombatSoft();
-        if (!player.alive || dh > e.leashRadius || dp > e.leashRadius + 6) { resetEnemy(e); break; }
-        e.yaw = Math.atan2(player.x - e.x, player.z - e.z);
+        if (!tg.alive || dh > e.leashRadius || dp > e.leashRadius + 6) { resetEnemy(e); break; }
+        e.yaw = Math.atan2(tg.x - e.x, tg.z - e.z);
         if (mods.staggered) { if(e.windup>0) e.rend.interrupt?.(); e.windup = 0; if (e.tele) e.tele.visible = false; break; }
         if (e.windup > 0) {
           e.windup -= dt;
           e.tele.visible = true; e.tele.material = PM.tele; const k = 1 - Math.max(0, e.windup) / TELEGRAPH; e.tele.scale.setScalar(0.8 + k * 0.6);
-          if (e.windup <= 0) enemyStrike(e);
+          if (e.windup <= 0) enemyStrike(e, tg);
           break;
         }
         e.atkCd -= dt;
         if (dp - e.radius <= e.attackRange - 0.4) {
           e.state = 'attack';
           if (e.atkCd <= 0) { e.windup = TELEGRAPH; e.tele.visible = true; emit('attackTelegraph', { enemy: e, windup: TELEGRAPH }); }
-        } else { e.state = 'chase'; moveToward(e, player.x, player.z, sp, dt); }
+        } else { e.state = 'chase'; moveToward(e, tg.x, tg.z, sp, dt); }
         break;
       }
       case 'return': {
@@ -570,7 +698,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       el.querySelector('.hb i').style.width = (100 * e.hp / e.maxHp).toFixed(1) + '%';
       const isT = tgt === e; if (el.classList.contains('tgt') !== isT) el.classList.toggle('tgt', isT);
       const tags = skills ? skills.getEffects(e.id).filter((x) => x.kind !== 'buff').map((x) => x.name + (x.stacks > 1 ? ' ' + x.stacks : '')) : [];
-      const txt = tags.join(' · '); const db = el.querySelector('.db'); if (db.textContent !== txt) db.textContent = txt;
+      const txt = isAuth() ? tags.join(' · ') : (e.tags || ''); const db = el.querySelector('.db'); if (db.textContent !== txt) db.textContent = txt;
     }
   }
   function updateFcts(dt) {
@@ -602,9 +730,90 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     }
   }
 
+  // ---------- multiplayer messages ----------
+  function snapshot() {
+    return enemies.map((e) => {
+      const tags = skills ? skills.getEffects(e.id).filter((x) => x.kind !== 'buff').map((x) => x.name + (x.stacks > 1 ? ' ' + x.stacks : '')).join(' · ') : '';
+      return [r2(e.x), r2(e.z), r2(e.yaw), Math.round(e.hp * 10) / 10, Math.max(0, ST.indexOf(e.state)), e.alive ? 1 : 0, r2(e.windup || 0), e.moving ? 1 : 0, e.tgtNr || 0, tags];
+    });
+  }
+  function applySnapshot(A) {
+    for (let i = 0; i < A.length && i < enemies.length; i++) {
+      const a = A[i], e = enemies[i];
+      const alive = !!a[5];
+      if (!alive && e.alive) remoteKill(e, null, a[0], a[1]);   // ow_dead normally arrives first (with the contributor list)
+      else if (alive && !e.alive) { e.rend.object.rotation.z = 0; respawn(e); }
+      if (alive && a[3] < e.hp - 0.05) e.hitFlash = 0.15;
+      e.hp = alive ? a[3] : 0;
+      e.state = ST[a[4]] || (alive ? 'idle' : 'dead');
+      e.awake = e.state === 'chase' || e.state === 'attack';
+      if (a[6] > 0 && !(e.windup > 0)) e.windup = a[6]; else if (!(a[6] > 0)) e.windup = 0;
+      e.moving = !!a[7]; e.tgtNr = a[8] || 0; e.tags = a[9] || '';
+      e.nx = a[0]; e.nz = a[1]; e.nyaw = a[2];
+      if (!alive) { e.x = a[0]; e.z = a[1]; }
+    }
+  }
+  function onNetMsg(d, nr) {
+    if (!d || typeof d.k !== 'string') return;
+    const e = d.f !== undefined ? enemies[d.f] : null;
+    switch (d.k) {
+      case 'ow_snap':
+        if (isAuth() || !Array.isArray(d.e)) return;
+        net.rx++; applySnapshot(d.e); break;
+      case 'ow_hit': {
+        if (!isAuth() || !e || !e.alive) return;
+        net.hitsApplied++;
+        if (d.b) {   // basic swing: mitigate here with the synced debuffs
+          const mods = skills ? skills.getStatModifiers(e.id) : { defensePct: 0, damageTakenPct: 0, damageTakenFlatPct: 0 };
+          const def = Math.max(0, e.defense * (1 + (mods.defensePct || 0)));
+          const mit = Math.min(0.75, def / (def + 100));
+          const final = Math.max(1, Math.round((+d.d || 0) * (1 - mit) * Math.max(0, 1 + (mods.damageTakenPct || 0)) * (1 - Math.min(0.9, Math.max(0, mods.damageTakenFlatPct || 0)))));
+          if (d.n) { const l = Math.hypot(e.x - d.x, e.z - d.z) || 1; e.kx += (e.x - d.x) / l * d.n * 1.2; e.kz += (e.z - d.z) / l * d.n * 1.2; }
+          applyDamage(e, final, { crit: !!d.c, source: 'basic', by: nr });
+          net.h.send({ k: 'ow_num', f: e.idx, d: final, c: d.c ? 1 : 0 }, nr);
+        } else applyDamage(e, Math.min(5000, +d.d || 0), { crit: !!d.c, cls: d.s || '', dy: +d.y || 0, source: 'remote', by: nr });
+        if (e.alive && nr) e.tgtNr = e.tgtNr || nr;
+        break;
+      }
+      case 'ow_fx': {
+        if (!isAuth() || !e || !e.alive || !skills) return;
+        try { skills.applyEffect(e.id, { effect: String(d.e), stacks: Math.max(1, d.n | 0) }, null, { casterId: 'player', source: 'remote' }); } catch (err) { /* unknown effect */ }
+        aggro(e, 'skill');
+        break;
+      }
+      case 'ow_dead':
+        if (isAuth() || !e) return;
+        remoteKill(e, Array.isArray(d.by) ? d.by : [], d.x, d.z); break;
+      case 'ow_num':
+        if (e) fct(e.x, e.height + 0.55, e.z, String(d.d), d.c ? 'crit' : '', e); break;
+      case 'ow_hurt': {   // an enemy struck me while another client hosts the enemies
+        if (!player.alive) return;
+        const flat = rpg ? (rpg.getStats().defense || 0) : 0;
+        const before = player.hp;
+        // remote strike carries the raw attack; apply my Defense curve like a local strike
+        const pl = skills ? skills.getStatModifiers('player') : { defensePct: 0, defenseFlat: 0, damageTakenFlatPct: 0 };
+        const pdef = Math.max(0, ((rpg ? rpg.getStats().defense : 0) + (pl.defenseFlat || 0)) * (1 + (pl.defensePct || 0)));
+        let dmg = (+d.d || 0) * (1 - Math.min(0.75, pdef / (pdef + 100))) * (1 - Math.min(0.9, Math.max(0, pl.damageTakenFlatPct || 0)));
+        dmg = Math.max(1, Math.round(dmg));
+        if (skills) dmg = skills.absorbDamage('player', dmg).remaining;
+        if (dmg <= 0) return;
+        markCombat();
+        player.takeHit(flat > 0 && !player.god ? dmg + flat : dmg, +d.x, +d.z, 0.6);
+        const dealt = Math.round(before - player.hp);
+        if (dealt > 0) fct(player.x, 2.0, player.z, '-' + dealt, 'taken');
+        break;
+      }
+    }
+  }
+
   let time = 0;
   function update(dt) {
     time += dt; clock += dt; combatT += dt; basicCd = Math.max(0, basicCd - dt);
+    if (net.h) {
+      const on = net.h.online(), a = !on || net.h.isAuthority();
+      if (a !== net.auth) { net.auth = a; for (const e of enemies) e.nx = null; }
+      if (on && net.auth && net.h.peers() > 0 && time - net.lastSnap >= 0.12) { net.lastSnap = time; net.snapN++; net.h.send({ k: 'ow_snap', e: snapshot() }); }
+    }
     for (const e of enemies) updateEnemy(e, dt, time);
     checkDefeat(dt);
     updatePouches(dt, time);
@@ -622,6 +831,10 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     state: () => ({ enemies: enemies.map((e) => ({ id: e.id, camp: e.camp, kind: e.kind, name: e.name, level: e.level, hp: e.hp, maxHp: e.maxHp, state: e.state, alive: e.alive, x: +e.x.toFixed(2), z: +e.z.toFixed(2), home: e.home, respawnIn: +e.respawnIn.toFixed(1) })),
       pouches: pouches.map((p) => ({ x: p.x, z: p.z, copper: p.copper, items: p.items })), engaged: engaged(), combatT: +combatT.toFixed(1) }),
     debugKill(id) { const e = enemies.find((x) => x.id === id || x.kind === id); if (e) applyDamage(e, 1e6, { source: 'debug' }); },
+    setNet,
+    netInfo: () => ({ authority: isAuth(), synced: !!net.h && net.h.online(), snapsSent: net.snapN, snapsRecv: net.rx, hitsSent: net.hitsSent, hitsApplied: net.hitsApplied,
+      visible: enemies.filter((e) => e.alive && e.group && e.group.visible).length,
+      enemies: enemies.map((e) => ({ id: e.id, hp: Math.round(e.hp * 10) / 10, alive: e.alive, state: e.state, x: r2(e.x), z: r2(e.z), tgt: e.tgtNr, vis: !!(e.group && e.group.visible), rig: !!(e.rend && !e.rend.placeholder) })) }),
   };
   const art = burdenPresentation({gfx,level,player,skills,enemies});
   player.skillPresentation = art;

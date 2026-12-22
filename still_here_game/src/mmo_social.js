@@ -7,6 +7,8 @@
 // soc_pacc (invite accepted), soc_pdec (invite declined), soc_pleave (left the party). Older clients ignore unknown "k" values.
 // Exposed at window.__game.social.
 
+import { CFG } from 'sh/config';
+
 export const NAME_KEY = 'sh_player_name_v1';
 export const PARTY_KEY = 'sh_party_v1';
 export const NAME_MAX = 14;
@@ -94,6 +96,15 @@ const CSS = [
   '#mmoParty .pm .hb{display:block;height:4px;margin-top:3px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}',
   '#mmoParty .pm .hb i{display:block;height:100%;background:linear-gradient(#8fe3ff,#2b8fd0);transition:width .3s}',
   '#mmoParty .pm .d{display:block;margin-top:2px;font-size:9px;color:var(--dim)}',
+  '#mmoParty .pm button{display:block;width:100%;margin-top:4px;min-height:24px;padding:3px 4px;border-radius:7px;border:1px solid rgba(120,190,255,.55);background:rgba(12,30,50,.9);color:#d6f1ff;font:600 9.5px/1.1 inherit;touch-action:manipulation;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+  '#mmoParty .pm button.on{border-color:#4ade80;color:#bbf7d0}',
+  '#mmoParty .pm button.ft{border-color:#f0c46a;background:rgba(60,42,12,.92);color:#ffe2a0}',
+  '#mmoParty .pm.away{border-style:dashed}',
+  '#mmoFade{position:fixed;inset:0;z-index:60;background:#000;opacity:0;pointer-events:none;transition:opacity .35s}',
+  '#mmoFade.on{opacity:1}',
+  '#socialSheet .pl .acts{display:flex;flex-direction:column;gap:4px;align-items:stretch}',
+  '#socialSheet .pl button.trk{border-color:#4ade80;color:#bbf7d0}',
+  '#socialSheet .pl button.ft{border-color:#f0c46a;color:#ffe2a0}',
   '#mmoInvite{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 150px);z-index:30;display:none;width:min(320px,88vw);padding:10px 12px;border-radius:14px;background:rgba(8,16,28,.95);border:1px solid #4cc9ff;box-shadow:0 6px 24px #000;color:#e3f2ff;font-size:12.5px;text-align:center}',
   '#mmoInvite.on{display:block}',
   '#mmoInvite .btns{display:flex;gap:8px;margin-top:8px}',
@@ -131,7 +142,7 @@ const CSS = [
   'body:has(#nmMap.on) #mmoChatPeek,body:has(#nmMap.on) #mmoChatTab,body:has(#socialSheet.on) #mmoChatPeek,body:has(#socialSheet.on) #mmoChatTab,body:has(#rsDrawer.on) #mmoChatPeek,body:has(#rsDrawer.on) #mmoChatTab{visibility:hidden}',
 ].join('\n');
 
-export function createSocial({ mp, player, camera, level, rpg, skills, navMap, ui }) {
+export function createSocial({ mp, player, camera, level, rpg, skills, navMap, ui, isOpenWorld = true }) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   const mk = (tag, id, parent, cls) => { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; (parent || document.body).appendChild(e); return e; };
   const toast = (t) => { if (ui && ui.toast) ui.toast(t); };
@@ -168,6 +179,74 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   const inParty = () => !!partyId && partyMembers().length > 0;
   const nameOf = (nr) => { const m = meta.get(nr); if (m && m.name) return m.name; const r = remotes().get(nr); return (r && r.name) || ('Player ' + nr); };
   const isPartyNr = (nr) => { const m = meta.get(nr); return !!partyId && !!m && m.partyId === partyId; };
+
+  // ---------- cross-map party presence ----------
+  // Prologue and open world are separate Photon rooms, so party members in different maps cannot see each other's room packets.
+  // While you are in a party, a second lightweight Photon connection joins a party room ("shpty-<partyId>") and everyone there
+  // broadcasts {map, zone, room, x, z}. That is how a player in the prologue and one in the open world know where each other are.
+  let cid = lsGet('sh_party_cid_v1'); if (!cid) { cid = 'c' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); lsSet('sh_party_cid_v1', cid); }
+  const beacon = { client: null, Photon: null, pid: '', joined: false, joinedAt: 0, members: new Map(), sendT: 0, retryT: 0, tries: 0 };
+  let lastAwayT = 0;
+  const myMap = () => (isOpenWorld ? 'openworld' : 'prologue');
+  const myRoom = () => (mp && mp.net ? mp.net.roomName || '' : '');
+  const myZone = () => { try { return isOpenWorld && level && level.zoneAt ? level.zoneAt(player.x, player.z).id : ''; } catch (e) { return ''; } };
+  function beaconStop() {
+    const c = beacon.client; beacon.client = null; beacon.joined = false; beacon.members.clear();
+    if (c) { try { c.onStateChange = () => {}; c.disconnect(); } catch (e) { /* already closed */ } }
+  }
+  async function beaconStart(pid) {
+    beaconStop(); beacon.pid = pid;
+    try {
+      if (!beacon.Photon) { const m = await import('../vendor/photon/photon-realtime.js?v=' + CFG.net.build); beacon.Photon = m.default; }
+    } catch (e) { return; }
+    if (beacon.pid !== pid || !partyId) return;
+    const P = beacon.Photon, N = CFG.net, LBC = P.LoadBalancing.LoadBalancingClient;
+    const qs = (mp && mp.net && mp.net.qs) || new URLSearchParams(location.search);
+    const c = beacon.client = new LBC(P.ConnectionProtocol.Wss, N.appId, N.appVersion);
+    c.setLogLevel(P.LogLevel.ERROR);
+    c.setNameServerAddress(qs.get('ns') || N.nameServer);
+    const room = 'shpty-' + pid;
+    c.onStateChange = (s) => {
+      if (beacon.client !== c) return;
+      const S = LBC.State;
+      if (s === S.ConnectedToMaster || s === S.JoinedLobby) { try { c.joinRoom(room, { createIfNotExists: true }, { maxPlayers: 8, isVisible: false, emptyRoomLiveTime: 0 }); } catch (e) { /* retry below */ } }
+      else if (s === S.Joined) { beacon.joined = true; beacon.joinedAt = performance.now() / 1000; beacon.tries = 0; beaconSend(); }
+      else if (s === S.Disconnected || s === S.Error) { beacon.joined = false; beacon.retryT = Math.min(20, 3 + beacon.tries++ * 3); }
+    };
+    c.onEvent = (code, data) => {
+      if (beacon.client !== c || code !== 9 || !data || data.p !== partyId || data.id === cid) return;
+      beacon.members.set(data.id, { id: data.id, name: clean(data.n, NAME_MAX) || 'Party member', map: data.m === 'prologue' ? 'prologue' : 'openworld', zone: clean(data.z, 8), room: clean(data.r, 40), x: num(data.x, 0), zz: num(data.y, 0), level: Math.max(1, data.l | 0), hp: num(data.h, 0), maxHp: Math.max(1, data.mh, 1), t: performance.now() / 1000 });
+    };
+    c.onActorLeave = () => {};
+    try { c.connectToRegionMaster(qs.get('region') || N.region); } catch (e) { beacon.retryT = 5; }
+  }
+  function beaconSend() {
+    const c = beacon.client; if (!c || !beacon.joined || !partyId) return;
+    try { c.raiseEvent(9, { id: cid, p: partyId, n: myName, m: myMap(), z: myZone(), r: myRoom(), x: Math.round(player.x * 10) / 10, y: Math.round(player.z * 10) / 10, l: myLevel(), h: Math.round(player.hp), mh: Math.round(player.maxHp) }); } catch (e) { /* ignore */ }
+  }
+  function beaconTick(dt) {
+    if (!partyId || !(mp && mp.net)) { if (beacon.pid) { beaconStop(); beacon.pid = ''; } return; }
+    if (beacon.pid !== partyId) { beacon.tries = 0; beaconStart(partyId); }
+    else if (!beacon.client || (!beacon.joined && beacon.retryT > 0)) {
+      beacon.retryT -= dt;
+      if (beacon.retryT <= 0 && beacon.tries < 12) beaconStart(partyId);
+    }
+    beacon.sendT -= dt;
+    if (beacon.sendT <= 0) { beacon.sendT = 1.5; beaconSend(); }
+    const now = performance.now() / 1000;
+    for (const [id, m] of beacon.members) if (now - m.t > 12) beacon.members.delete(id);
+  }
+  // party members who are not in my room (other map), from the party room
+  function remoteParty() {
+    const here = new Set(partyMembers().map(({ m }) => m.name));
+    // anyone heard in the party room who is not currently a party member in my game room: in the other map, another shard,
+    // or mid-switch (their last packet may still say my room while they reload into the other map)
+    const present = new Set(partyMembers().map(({ nr }) => nr));
+    const presentNames = new Set([...present].map((nr) => nameOf(nr)));
+    return [...beacon.members.values()].filter((m) => !presentNames.has(m.name));
+  }
+  const zoneOf = (x, z) => { try { return level && level.zoneAt ? level.zoneAt(x, z).id : ''; } catch (e) { return ''; } };
+  const mapLabel = (m) => (m === 'prologue' ? 'Prologue' : 'Open World');
 
   const send = (msg, to) => { if (mp && mp.sendSocial) mp.sendSocial(msg, to); };
   function myMeta() { return { k: 'soc_meta', n: myName, l: myLevel(), c: myClass(), h: Math.round(player.hp), m: Math.round(player.maxHp), p: partyId || '' }; }
@@ -426,9 +505,21 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   if (mp) mp.socialOut = onSocial;
 
   // ---------- sheet rendering ----------
-  function renderSheet() {
+  function updateSheetDists() {
+    for (const row of plistEl.querySelectorAll('.pl[data-nr]')) {
+      const nr = +row.dataset.nr, r = remotes().get(nr), sm = row.querySelector('small.dst'); if (!r || !sm) continue;
+      const m = meta.get(nr) || {}; const dist = r.have ? Math.hypot(r.x - player.x, r.z - player.z) : null;
+      sm.textContent = 'Lv ' + (m.level || '?') + (dist != null ? ' \u00b7 ' + fmtDist(dist) : '') + (m.hp != null ? ' \u00b7 HP ' + Math.round(m.hp) + '/' + Math.round(m.maxHp) : '');
+    }
+  }
+  let sheetSig = '';
+  function renderSheet(force) {
     if (!sheetOpen) return;
     netEl.textContent = online() ? '\u00b7 online \u00b7 ' + (mp.net.roomName || '') : '\u00b7 offline';
+    // Only rebuild the rows when something structural changed, so buttons are not replaced under a finger mid-tap.
+    const sig = JSON.stringify([[...remotes().entries()].map(([nr, r]) => { const m = meta.get(nr) || {}; return [nr, nameOf(nr), m.level, m.hp != null ? Math.round(m.hp) : null, m.maxHp, isPartyNr(nr), isTracking(nr), r.have && farInSameMap(r.x, r.z), (invitesOut.get(nr) || 0) > performance.now() / 1000]; }), (partyId ? remoteParty() : []).map((m) => [m.id, m.name, m.level, m.map, m.zone, Math.round(m.hp)]), partyId, online()]);
+    if (!force && sig === sheetSig && plistEl.children.length) { updateSheetDists(); return; }
+    sheetSig = sig;
     plistEl.innerHTML = '';
     const list = [...remotes().entries()];
     if (!list.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = online() ? 'No other players in this room yet.' : 'Offline: playing solo.'; plistEl.appendChild(e); }
@@ -438,9 +529,15 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       const row = document.createElement('div'); row.className = 'pl' + (isPartyNr(nr) ? ' party' : ''); row.dataset.nr = nr;
       const nm = document.createElement('div'); nm.className = 'nm';
       nm.textContent = (isPartyNr(nr) ? '\u2605 ' : '') + nameOf(nr);
-      const sm = document.createElement('small'); sm.textContent = 'Lv ' + (m.level || '?') + (dist != null ? ' \u00b7 ' + fmtDist(dist) : '') + (m.hp != null ? ' \u00b7 HP ' + Math.round(m.hp) + '/' + Math.round(m.maxHp) : '');
+      const sm = document.createElement('small'); sm.className = 'dst'; sm.textContent = 'Lv ' + (m.level || '?') + (dist != null ? ' \u00b7 ' + fmtDist(dist) : '') + (m.hp != null ? ' \u00b7 HP ' + Math.round(m.hp) + '/' + Math.round(m.maxHp) : '');
       nm.appendChild(sm); row.appendChild(nm);
-      if (isPartyNr(nr)) { const tg = document.createElement('span'); tg.className = 'tag'; tg.textContent = 'In Party'; row.appendChild(tg); }
+      if (isPartyNr(nr)) {
+        const acts = document.createElement('div'); acts.className = 'acts';
+        if (navMap) acts.appendChild(mkBtn('trk' + (isTracking(nr) ? ' on' : ''), isTracking(nr) ? 'Tracking' : 'Track ' + nameOf(nr), () => trackMember(nr), 'Track ' + nameOf(nr)));
+        else { const tg = document.createElement('span'); tg.className = 'tag'; tg.textContent = 'In Party'; acts.appendChild(tg); }
+        if (r.have && farInSameMap(r.x, r.z)) acts.appendChild(mkBtn('ft', 'Fast Travel', () => fastTravel({ name: nameOf(nr), map: myMap(), x: r.x, z: r.z, room: myRoom() }), 'Fast Travel to ' + nameOf(nr)));
+        row.appendChild(acts);
+      }
       else {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'inv';
         const pend = (invitesOut.get(nr) || 0) > performance.now() / 1000;
@@ -448,6 +545,15 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
         b.addEventListener('click', () => invite(nr)); row.appendChild(b);
       }
       plistEl.appendChild(row);
+    }
+    for (const m of (partyId ? remoteParty() : [])) {
+      const row = document.createElement('div'); row.className = 'pl party away'; row.dataset.cid = m.id;
+      const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = '\u2605 ' + m.name;
+      const sm = document.createElement('small'); sm.textContent = 'Lv ' + m.level + ' \u00b7 ' + mapLabel(m.map) + (m.zone ? ' \u00b7 ' + m.zone : '') + ' \u00b7 HP ' + Math.round(m.hp) + '/' + Math.round(m.maxHp);
+      nm.appendChild(sm); row.appendChild(nm);
+      const acts = document.createElement('div'); acts.className = 'acts';
+      acts.appendChild(mkBtn('ft', 'Fast Travel', () => fastTravel({ name: m.name, map: m.map, x: m.x, z: m.zz, room: m.room }), 'Fast Travel to ' + m.name));
+      row.appendChild(acts); plistEl.appendChild(row);
     }
     prowEl.innerHTML = '';
     if (partyId) {
@@ -458,17 +564,79 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
 
   // ---------- party strip ----------
   let stripSig = '';
+  const isTracking = (nr) => { const t = navMap && navMap.getState ? navMap.getState().tracking : null; return !!(t && t.partyNr === nr); };
+  function closeSheets() {
+    closeSheet(); closeFull();
+    if (navMap && navMap.closeMap) navMap.closeMap();
+    for (const id of ['nmMap', 'rsDrawer', 'owdrawer']) { const el = document.getElementById(id); if (el) el.classList.remove('on'); }
+  }
+  // "Track [Name]": lock the top-left 3D compass arrow (green + distance) onto the party member and close any open sheet/map.
   function trackMember(nr) {
     const r = remotes().get(nr); if (!r || !navMap || !navMap.setTrack) return false;
-    return navMap.setTrack({ name: nameOf(nr), x: r.x, z: r.z, partyNr: nr });
+    const ok = navMap.setTrack({ name: nameOf(nr), x: r.x, z: r.z, partyNr: nr });
+    closeSheets();
+    toast('Tracking ' + nameOf(nr));
+    stripSig = ''; renderParty();
+    return ok;
+  }
+
+  // ---------- fast travel to a party member ----------
+  function roomParamFor(roomName, map) {
+    let base = String(roomName || '').replace(/-\d+$/, '');
+    if (map === 'openworld') { if (base === 'openworld' || !base) return ''; return base.endsWith('-ow') ? base.slice(0, -3) : base; }
+    return base === 'prologue' ? '' : base;
+  }
+  function fadeTeleport(x, z, label) {
+    let f = document.getElementById('mmoFade');
+    if (!f) { f = mk('div', 'mmoFade'); }
+    f.classList.add('on');
+    setTimeout(() => {
+      player.teleport(x + 2, z + 2, Math.PI); player.tpN = (player.tpN || 0) + 1;
+      camera.y = level.terrainY(x + 2, z + 2);
+      toast('Fast traveled to ' + label);
+      setTimeout(() => f.classList.remove('on'), 120);
+    }, 380);
+  }
+  // dest: { name, map, x, z, room }
+  function fastTravel(dest) {
+    if (!dest || !isFinite(dest.x) || !isFinite(dest.z)) return false;
+    closeSheets();
+    if (dest.map === myMap()) { fadeTeleport(dest.x, dest.z, dest.name); return true; }
+    lsSet(PARTY_KEY, partyId || null);
+    const u = new URL(location.href);
+    if (dest.map === 'openworld') { u.searchParams.set('world', '1'); u.searchParams.set('arrive', 'prologue'); }
+    else { u.searchParams.delete('world'); u.searchParams.delete('zone'); u.searchParams.delete('mode'); u.searchParams.delete('arrive'); }
+    // the member's room can be briefly unknown right after they switch maps: custom ?room= groups share a base across maps, so keep ours
+    const rp = dest.room ? roomParamFor(dest.room, dest.map) : (new URL(location.href).searchParams.get('room') || '');
+    if (rp) u.searchParams.set('room', rp); else u.searchParams.delete('room');
+    u.searchParams.set('tp', (Math.round(dest.x * 10) / 10) + ',' + (Math.round(dest.z * 10) / 10));
+    u.searchParams.delete('v');
+    toast('Fast traveling to ' + dest.name + ' in the ' + mapLabel(dest.map) + '…');
+    setTimeout(() => { location.href = u.toString(); }, 350);
+    return true;
+  }
+  // same map: offer Fast Travel when the member is in another zone or far away (> 150 m)
+  function farInSameMap(x, z) {
+    if (!isOpenWorld) return false;
+    const d = Math.hypot(x - player.x, z - player.z);
+    return d > 150 || (zoneOf(x, z) && zoneOf(player.x, player.z) && zoneOf(x, z) !== zoneOf(player.x, player.z));
+  }
+  function mkBtn(cls, text, fn, label) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; if (label) b.setAttribute('aria-label', label);
+    b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+    return b;
   }
   function renderParty() {
     const mem = partyMembers();
-    partyEl.classList.toggle('on', mem.length > 0);
-    btn.classList.toggle('inparty', mem.length > 0);
     const trk = navMap && navMap.getState ? navMap.getState().tracking : null;
-    const sig = mem.map(({ nr, r, m }) => [nr, nameOf(nr), m.level, Math.round(m.hp), Math.round(m.maxHp), r.have ? Math.round(Math.hypot(r.x - player.x, r.z - player.z)) : -1, trk && trk.partyNr === nr ? 1 : 0].join(':')).join('|');
-    if (sig === stripSig) return;
+    const away = partyId ? remoteParty() : [];
+    partyEl.classList.toggle('on', mem.length > 0 || away.length > 0);
+    btn.classList.toggle('inparty', mem.length > 0 || away.length > 0);
+    const sig = away.map((m) => 'A' + [m.id, m.name, m.map, m.zone].join(':')).join('|') + '#' + mem.map(({ nr, r, m }) => [nr, nameOf(nr), m.level, Math.round(m.hp), Math.round(m.maxHp), trk && trk.partyNr === nr ? 1 : 0, r.have && farInSameMap(r.x, r.z) ? 1 : 0].join(':')).join('|');
+    if (sig === stripSig) {
+      for (const { nr, r } of mem) { const dd = partyEl.querySelector('.pm[data-nr="' + nr + '"] .d'); if (dd && r.have) dd.textContent = fmtDist(Math.hypot(r.x - player.x, r.z - player.z)) + (isOpenWorld && zoneOf(r.x, r.z) ? ' \u00b7 ' + zoneOf(r.x, r.z) : ''); }
+      return;
+    }
     stripSig = sig; partyEl.innerHTML = '';
     for (const { nr, r, m } of mem) {
       const d = document.createElement('div'); d.className = 'pm' + (trk && trk.partyNr === nr ? ' trk' : ''); d.dataset.nr = nr;
@@ -478,9 +646,23 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       const b = document.createElement('b'); b.textContent = '\u2605 ' + nameOf(nr); const l = document.createElement('span'); l.textContent = 'Lv ' + m.level;
       n.append(b, l);
       const hb = document.createElement('span'); hb.className = 'hb'; const hi = document.createElement('i'); hi.style.width = (100 * Math.max(0, Math.min(1, m.hp / m.maxHp))) + '%'; hb.appendChild(hi);
-      const dd = document.createElement('span'); dd.className = 'd'; dd.textContent = dist + (trk && trk.partyNr === nr ? ' \u00b7 tracking' : ' \u00b7 tap to track');
+      const dd = document.createElement('span'); dd.className = 'd'; dd.textContent = dist + (isOpenWorld && r.have && zoneOf(r.x, r.z) ? ' \u00b7 ' + zoneOf(r.x, r.z) : '');
       d.append(n, hb, dd);
-      d.addEventListener('click', () => { trackMember(nr); toast('Tracking ' + nameOf(nr)); });
+      if (navMap) {
+        d.appendChild(mkBtn('trk' + (trk && trk.partyNr === nr ? ' on' : ''), trk && trk.partyNr === nr ? 'Tracking' : 'Track ' + nameOf(nr), () => trackMember(nr), 'Track ' + nameOf(nr)));
+      }
+      if (r.have && farInSameMap(r.x, r.z)) d.appendChild(mkBtn('ft', 'Fast Travel', () => fastTravel({ name: nameOf(nr), map: myMap(), x: r.x, z: r.z, room: myRoom() }), 'Fast Travel to ' + nameOf(nr)));
+      d.addEventListener('click', () => { if (navMap) trackMember(nr); });
+      partyEl.appendChild(d);
+    }
+    for (const m of away) {
+      const d = document.createElement('div'); d.className = 'pm away'; d.dataset.cid = m.id;
+      const n = document.createElement('div'); n.className = 'n';
+      const b = document.createElement('b'); b.textContent = '\u2605 ' + m.name; const l = document.createElement('span'); l.textContent = 'Lv ' + m.level;
+      n.append(b, l);
+      const dd = document.createElement('span'); dd.className = 'd'; dd.textContent = mapLabel(m.map) + (m.zone ? ' \u00b7 ' + m.zone : '');
+      d.append(n, dd);
+      d.appendChild(mkBtn('ft', 'Fast Travel', () => fastTravel({ name: m.name, map: m.map, x: m.x, z: m.zz, room: m.room }), 'Fast Travel to ' + m.name));
       partyEl.appendChild(d);
     }
   }
@@ -511,16 +693,22 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     const cur = new Set(remotes().keys());
     for (const nr of knownNrs) if (!cur.has(nr)) gone.set(nr, now);
     for (const nr of cur) gone.delete(nr);
-    for (const [nr, t] of gone) if (now - t > 3) {
+    for (const [nr, t] of gone) if (now - t > 6) {
       const m = meta.get(nr);
-      if (m && partyId && m.partyId === partyId) { pushLog({ sys: true, text: m.name + ' left the party (disconnected).', t: Date.now() }); toast(m.name + ' left the party'); }
+      // a party member who moved to the other map (prologue <-> open world) leaves this room but stays in the party
+      const movedAway = m && partyId && m.partyId === partyId && remoteParty().some((q) => q.name === m.name);
+      if (movedAway) { pushLog({ sys: true, text: m.name + ' is in the other map. Use Fast Travel to join them.', t: Date.now() }); }
+      else if (m && partyId && m.partyId === partyId) { pushLog({ sys: true, text: m.name + ' left the party (disconnected).', t: Date.now() }); toast(m.name + ' left the party'); }
       meta.delete(nr); gone.delete(nr); invitesOut.delete(nr);
       const p = plates.get(nr); if (p) { p.el.remove(); plates.delete(nr); }
       const b = bubbles.get(nr); if (b) { b.el.remove(); bubbles.delete(nr); }
     }
     knownNrs = cur;
     if (partyMembers().length) hadParty = true;
-    if (partyId && hadParty && !partyMembers().length && gone.size === 0) { partyId = ''; saveParty(); hadParty = false; }   // everyone left / disconnected
+    if (partyId && remoteParty().length) { hadParty = true; lastAwayT = performance.now() / 1000; }
+    // keep the party while the cross-map party link is still connecting or a member may be switching maps
+    const beaconSettled = beacon.joined && performance.now() / 1000 - beacon.joinedAt > 10;
+    if (partyId && hadParty && !partyMembers().length && !remoteParty().length && gone.size === 0 && beaconSettled && performance.now() / 1000 - lastAwayT > 15) { partyId = ''; saveParty(); hadParty = false; }   // everyone left / disconnected
     if (inviteIn && (now > inviteIn.until || !remotes().has(inviteIn.nr))) { inviteIn = null; showInvite(); }
 
     // nameplates (replace the default remote label in the open world)
@@ -554,6 +742,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       if (!ok) b.el.style.display = 'none';
     }
 
+    beaconTick(dt);
     renderParty();
     const bdg = btn.querySelector('.bdg'); bdg.classList.toggle('on', !!inviteIn);
     sheetT -= dt; if (sheetOpen && sheetT <= 0) { sheetT = 0.5; renderSheet(); }
@@ -570,6 +759,10 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     return out;
   }
   if (navMap && navMap.setPlayerSource) navMap.setPlayerSource(mapPlayers);
+  if (navMap && navMap.setPartyTravel) navMap.setPartyTravel({
+    can: (nr) => { const r = remotes().get(nr); return !!(isPartyNr(nr) && r && r.have && farInSameMap(r.x, r.z)); },
+    go: (nr) => { const r = remotes().get(nr); if (r) fastTravel({ name: nameOf(nr), map: myMap(), x: r.x, z: r.z, room: myRoom() }); },
+  });
 
   renderLog(); update();
   return {
@@ -584,7 +777,10 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       bubbles: [...bubbles.entries()].filter(([, b]) => b.until > performance.now() / 1000 && b.el.style.display !== 'none').map(([k, b]) => ({ who: k, text: b.text })),
       mapPlayers: mapPlayers(),
     }),
-    rename: (n) => { nmIn.value = n; return doRename(); }, sendChat, invite, acceptInvite, declineInvite, leaveParty, trackMember,
+    rename: (n) => { nmIn.value = n; return doRename(); }, sendChat, invite, acceptInvite, declineInvite, leaveParty, trackMember, fastTravel,
+    awayParty: () => remoteParty().map((m) => ({ ...m })),
+    partySize: () => (partyId ? 1 + partyMembers().length + remoteParty().length : 0),
+    beaconInfo: () => ({ joined: beacon.joined, pid: beacon.pid, state: beacon.client && beacon.Photon ? beacon.Photon.LoadBalancing.LoadBalancingClient.StateToName(beacon.client.state()) : null, retryT: beacon.retryT, tries: beacon.tries, members: [...beacon.members.values()] }),
     openSheet, closeSheet, openChat: openFull, closeChat: closeFull, NAME_KEY, PARTY_KEY,
   };
 }
