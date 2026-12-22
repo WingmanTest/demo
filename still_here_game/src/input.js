@@ -20,7 +20,7 @@ export class Input {
   constructor() {
     this.move = { x: 0, y: 0, mag: 0 }; this.sMove = { x: 0, y: 0, mag: 0 }; this.events = []; this.enabled = true;
     this.btns = {}; this.stickId = null; this.swipe = null; this.knob = $('jknob'); this.base = $('jbase');
-    this.buildCluster(); this.bindStick(); this.bindSwipe();
+    this.buildCluster(); this.bindStick(); this.bindSwipe(); this.bindDialogueStick();
     // no scroll / pinch / long-press callouts
     // Scrollable overlays (Bag/Stats drawer, NPC dialogue, travel map) keep native iOS scrolling: never cancel their touches.
     const inScrollable = (e) => { const t = e.target; return !!(t && t.closest && t.closest('#rsDrawer, #rsDlg, #nmMap, #socialSheet, #mmoChatFull')); };
@@ -111,4 +111,22 @@ export class Input {
   }
   drain() { const e = this.events; this.events = []; return this.enabled ? e : []; }
   setEnabled(on) { this.enabled = on; if (!on) { this.events = []; } }
+
+  // Open-world quest dialogue panels (#rsDlg / #svDlg) sit over the bottom-right joystick. While one is open, a touch that starts
+  // inside the joystick circle but not on a dialogue button drives the joystick underneath (dialogue choices stay tappable).
+  bindDialogueStick() {
+    let relay = null;
+    const panelOf = (t) => (t && t.closest) ? t.closest('#rsDlg, #svDlg') : null;
+    const send = (type, e) => { const hit = $('jhit'); hit.dispatchEvent(new PointerEvent(type, { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, bubbles: true, cancelable: true })); };
+    document.addEventListener('pointerdown', (e) => {
+      if (!e.isTrusted || relay !== null || !this.enabled || !panelOf(e.target)) return;
+      if (e.target.closest('button')) return;
+      const r = $('jhit').getBoundingClientRect();
+      if (Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) > r.width / 2) return;
+      relay = e.pointerId; this.dialogueStick = true; send('pointerdown', e);
+    }, true);
+    document.addEventListener('pointermove', (e) => { if (e.isTrusted && relay !== null && e.pointerId === relay) send('pointermove', e); }, true);
+    const up = (e) => { if (e.isTrusted && relay !== null && e.pointerId === relay) { send(e.type === 'pointercancel' ? 'pointercancel' : 'pointerup', e); relay = null; setTimeout(() => { this.dialogueStick = false; }, 0); } };
+    document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true);
+  }
 }

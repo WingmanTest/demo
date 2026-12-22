@@ -142,10 +142,10 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
   const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
   const btn = (label, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls; b.addEventListener('pointerdown', stop); b.addEventListener('pointerup', (e) => { stop(e); fn(); }); b.addEventListener('click', (e) => e.stopPropagation()); return b; };
 
-  let panel = false, lockedByPanel = false, target = null;
+  let panel = false, lockedByPanel = false, target = null, panelFrom = null;   // walking ~7 m away from where the dialogue opened closes it
   function closePanel() { panel = false; dlg.style.display = 'none'; if (lockedByPanel) { player.locked = false; lockedByPanel = false; } refreshTracker(); syncCompass(); }
   function showPanel(who, text, buttons) {
-    panel = true; if (!player.locked) { player.locked = true; lockedByPanel = true; }
+    panel = true; panelFrom = { x: player.x, z: player.z };   // dialogue does not lock movement (Dec 15 backlog #3)
     act.style.display = 'none'; dlg.style.display = 'block'; dlg.innerHTML = '';
     const w = mk('div', null, dlg); w.className = 'who'; w.textContent = who;
     const t = mk('div', null, dlg); t.className = 'tx'; t.textContent = text;
@@ -264,6 +264,7 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
   }
   let hudT = 0;
   function update(dt) {
+    if (panel && panelFrom && (!player.alive || Math.hypot(player.x - panelFrom.x, player.z - panelFrom.z) > 7)) closePanel();
     const blocked = panel || (roadStops && roadStops.dialogueOpen && roadStops.dialogueOpen());
     let bestK = null, bestD = Infinity;
     const dists = {};

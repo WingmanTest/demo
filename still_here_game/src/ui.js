@@ -99,6 +99,7 @@ export class UI {
       };
       const onTap = (e) => {
         if (done || finished || e.target === btn) return;
+        if (e.target && e.target.closest && e.target.closest('#cluster')) return;   // using the joystick while he talks is not a skip tap
         const now = performance.now(); if (now - lastSkip < 250) return; lastSkip = now;
         if (i < cues.length - 1) { const n = i + 1; const t = cues[n].t; if (h) h.seek(t); else { wallOff = t; wall0 = performance.now(); } show(n); }
         else { if (h) h.seek(h.duration); finish(); }
@@ -106,8 +107,10 @@ export class UI {
       const timer = setInterval(tick, 50);
       window.addEventListener('pointerup', onTap, true);
       tick();
+      this._voCancel = () => { if (done) return; cleanup(); res('left'); };   // player walked away: close without accepting
     });
   }
+  cancelVoicedDialogue() { const c = this._voCancel; this._voCancel = null; if (c) c(); }
 
   // ---- v16: WoW-style speech bubble (positioned above the NPC by quest.update) ----
   bubble(name, text) {

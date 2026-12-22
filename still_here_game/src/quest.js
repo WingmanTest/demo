@@ -71,7 +71,8 @@ export class Quest {
     const say = i => { this.currentLine = i; this.portrait?.say(i); };
     if (!this.accepted) {
       // v16: his recorded intro (assets/audio/qg_intro.m4a), text chunks synced to the voice, auto-advancing
-      await this.ui.voicedDialogue(name, INTRO_CUES, "I'll look into it", this.voice, say);
+      const how = await this.ui.voicedDialogue(name, INTRO_CUES, "I'll look into it", this.voice, say);
+      if (how === 'left') { this.leftTalk = true; say(-1); this.talking = false; this.refresh(); return; }   // walked away mid-talk: quest not taken, talk again on return
       this.accepted = true; this.level.gate.open = true; this.ui.toast('Quest started: A "Killed" Dog');
     } else {
       // revisit line: no recording, shown as a speech bubble that fades out by itself
@@ -132,7 +133,10 @@ export class Quest {
 
     if (!pl.alive) return;
     // walk up to the NPC -> dialogue (first time only; later by tapping)
-    if (!this.accepted && !this.talking && Math.hypot(pl.x - this.npc.x, pl.z - this.npc.z) < CFG.quest.npcTalkRadius) this.talk();
+    const npcD = Math.hypot(pl.x - this.npc.x, pl.z - this.npc.z);
+    if (this.leftTalk && npcD > CFG.quest.npcTalkRadius + 0.6) this.leftTalk = false;
+    if (this.talking && !this.accepted && npcD > 6) this.ui.cancelVoicedDialogue?.();   // walked away: close the dialogue instead of trapping the player
+    if (!this.accepted && !this.talking && !this.leftTalk && npcD < CFG.quest.npcTalkRadius) this.talk();
     // gate before the quest starts
     this.gateToastT -= dt;
     if (!lvl.gate.open && pl.z < lvl.gate.z + 1.0 && this.gateToastT <= 0) { ui.toast('Talk to the homesteader first'); this.gateToastT = 4; }

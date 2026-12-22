@@ -277,20 +277,23 @@ async function boot() {
       } else if (!CAP30 && fpsShown < 48 && now > 4000) { lowWin++; if (lowWin >= 2 && gfx.dpr > CFG.world.minDpr) { gfx.dpr = Math.max(CFG.world.minDpr, gfx.dpr - 0.25); gfx.setSize(innerWidth, innerHeight); lowWin = 0; } } else lowWin = 0;
       if (DBG.fps) ui.setFps(Math.round(fpsShown) + ' fps · ' + gfx.renderer.info.render.calls + ' dc · ' + gfx.dpr.toFixed(2) + 'x');
     }
+    // Quest dialogue no longer freezes the game (Dec 15 backlog #3): the world keeps running and the joystick keeps moving the
+    // player while a quest / NPC dialogue is up. Real locks (death, collapse, boss burial, bag drawer) still use player.locked.
     const dlg = ui.dialogueOpen;
-    input.setEnabled(!dlg && !player.locked);
+    input.setEnabled(!player.locked);
+    { const cl = document.getElementById('cluster'); if (cl) { if (dlg) cl.style.pointerEvents = 'auto'; else if (cl.style.pointerEvents) cl.style.pointerEvents = ''; } }   // body.dlg disables cluster touches in CSS; re-enable hit-testing only (look unchanged)
     const mv = input.poll(); const events = input.drain();
     // sustained non-forward movement turns the camera to that exact heading; movement, dodges and aim follow the camera's heading
     const rawX = mv.x, rawY = mv.y;
     camera.syncTeleport(player.tpN || 0);
-    camera.updateTurn(dt, rawX, rawY, mv.mag > 0.12 && !dlg && !player.locked && player.alive && !player.dodging);
+    camera.updateTurn(dt, rawX, rawY, mv.mag > 0.12 && !player.locked && player.alive && !player.dodging);
     if (camera.yaw !== 0 || camera.latched || camera.turning) {
       camera.rotateInput(rawX, rawY, rot);
       mv.x = rot.x; mv.y = rot.z;
       for (const e of events) if (e.type === 'dodge' && (e.dx || e.dz)) { camera.rotateScreen(e.dx, e.dz, rot); e.dx = rot.x; e.dz = rot.z; }
     }
     if (mp) mp.pre(dt);
-    if (!dlg) {
+    {
       if (player.hitStop > 0) { player.hitStop -= dt; dt *= 0.08; }
       time += dt;
       for (const e of events) {
@@ -304,7 +307,7 @@ async function boot() {
       foes.update(dt, ctx);
       targeting.update(dt, player, foes, input);
       tele.update(dt); collapse.update(dt); quest.update(dt, time); death.update(dt);
-    } else { quest.update(0, time); if (mp && mp.active) { foes.update(dt, ctx); tele.update(dt); } }
+    }
     if (footsteps) footsteps.update(dt, dlg);
     if (sfx) sfx.update(dt);   // distance-synced footsteps; silent while idle, dodging, dead, locked or in dialogue
 

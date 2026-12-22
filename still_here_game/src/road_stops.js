@@ -252,12 +252,13 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   plates.rusk.querySelector('.nm').textContent = 'Rusk · Salvager & Trader';
 
   let panel = null;   // null | 'mabry' | 'rusk' | 'shop'
+  let lockedByPanel = false, panelFrom = null;   // walking ~7 m away from where the dialogue opened closes it
   const isOpen = () => panel !== null;
   const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
   const btn = (label, fn, cls, dis) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; if (dis) b.disabled = true; b.addEventListener('pointerdown', stop); b.addEventListener('pointerup', (e) => { stop(e); if (!b.disabled) fn(); }); b.addEventListener('click', (e) => e.stopPropagation()); return b; };
-  function closePanel() { panel = null; dlg.style.display = 'none'; player.locked = false; refreshHud(); }
+  function closePanel() { panel = null; dlg.style.display = 'none'; if (lockedByPanel) { player.locked = false; lockedByPanel = false; } refreshHud(); }
   function openPanel(kind) {
-    panel = kind; player.locked = true; act.style.display = 'none'; dlg.style.display = 'block'; dlg.innerHTML = '';
+    panel = kind; panelFrom = { x: player.x, z: player.z }; act.style.display = 'none'; dlg.style.display = 'block'; dlg.innerHTML = '';   // dialogue does not lock movement (Dec 15 backlog #3)
     const who = mk('div', null, dlg); who.className = 'who'; const tx = mk('div', null, dlg); tx.className = 'tx'; const row = mk('div', null, dlg); row.className = 'row';
     const fenN = st.fen.reduce((a, b) => a + b, 0), spN = st.spool.reduce((a, b) => a + b, 0);
     if (kind === 'mabry') {
@@ -630,6 +631,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   }
   let hudT = 0;
   function update(dt, time) {
+    if (panel && panelFrom && (!player.alive || Math.hypot(player.x - panelFrom.x, player.z - panelFrom.z) > 7)) closePanel();
     for (const f of fen) if (f.g.visible) { f.g.position.y = f.y + 0.06 + Math.sin(time * 2.1 + f.i) * 0.06; f.g.rotation.y = time * 0.6; }
     for (const f of spool) if (f.g.visible) { f.g.position.y = f.y + 0.02 + Math.sin(time * 2.6 + f.i) * 0.03; f.g.rotation.y = time * 0.9; }
     for (const l of lanterns) l.material.opacity = 0.14 + 0.05 * Math.sin(time * 6.3 + l.position.x);
