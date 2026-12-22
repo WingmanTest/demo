@@ -228,7 +228,8 @@ export function orchard(gfx, L) {
   }
   crown.pause(grove);
   ash(-5.18, -2.8, 1, 1);
-  // Deep silhouettes outside the playable corridor.
+  // Only generate the cone forest in the greybox fallback. Keep seeded picks stable.
+  pause(grove);
   for (let i = 0; i < 22; i++) {
     const z = 9 - R() * 50,
       x = L.pathXAtZ(z) + (i % 2 ? 1 : -1) * (9.2 + R() * 5),
@@ -245,12 +246,14 @@ export function orchard(gfx, L) {
         7,
       );
   }
+  pause(false);
   // Low split stones, grass and seed heads are passable dressing.
   for (let i = 0; i < 965; i++) {
     const z = 8 - R() * 34,
       x = L.pathXAtZ(z) + (R() > 0.5 ? 1 : -1) * (1.48 + R() ** 1.6 * 4.9),
       y = H(x, z) - 0.055;
     if (Math.hypot(x + 3.9, z - 3) < 1.53 || Math.hypot(x + 2.5, z - 4) < 1.44) continue;
+    if (L.data.surfaces.some(s => s.kind === "pool" && Math.hypot((x-s.x)/s.rx,(z-s.z)/s.rz)<1.08)) continue;
     let size = (0.115 + 0.33 * R()) * (0.73 + 0.28 * Math.sin(z * 2 + x));
     if (i % 8 === 0) oval(x, y, z, size * 1.17, size * 0.53, size, pick(slate), [R(), R(), R()]);
     for (let j = 0; j < 9; j++) {

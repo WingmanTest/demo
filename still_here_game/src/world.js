@@ -1,7 +1,8 @@
+import {pools} from './pools.js?v=1';
 import {field,doorstep} from './field07.js?v=8';
 import { court } from './court.js?v=20';
 // Builds the static prologue world from levels/prologue.json using instanced grey blocks (very few draw calls).
-import { orchard, wash } from './homestead.js?v=23';
+import { orchard, wash } from './homestead.js?v=24';
 import * as THREE from 'three';
 import { rng, lerp } from 'sh/util';
 
@@ -75,35 +76,7 @@ export function buildWorld(gfx, level, hide) {
     m.frustumCulled = false; m.renderOrder = 1; scene.add(m); W.path = m;
   }
 
-  // ---- draped surfaces: path, pockets, arena floor, pools (vertex-coloured, one draw call) ----
-  {
-    const P = [], C = [], I = [];
-    const col = new THREE.Color();
-    const addVert = (x, z, lift, hex) => { col.set(hex); P.push(x, level.terrainY(x, z) + lift, z); C.push(col.r, col.g, col.b); return P.length / 3 - 1; };
-    const ellipse = (cx, cz, rx, rz, rot, lift, hex, hexEdge) => {
-      const segs = 28, rings = 3, base = P.length / 3;
-      addVert(cx, cz, lift, hex);
-      for (let r = 1; r <= rings; r++) for (let s = 0; s < segs; s++) {
-        const a = s / segs * Math.PI * 2, ux = Math.cos(a) * rx * r / rings, uz = Math.sin(a) * rz * r / rings;
-        const wx = cx + ux * Math.cos(rot) - uz * Math.sin(rot), wz = cz + ux * Math.sin(rot) + uz * Math.cos(rot);
-        addVert(wx, wz, lift, r === rings && hexEdge ? hexEdge : hex);
-      }
-      for (let s = 0; s < segs; s++) { const s2 = (s + 1) % segs; I.push(base, base + 1 + s, base + 1 + s2); }
-      for (let r = 1; r < rings; r++) for (let s = 0; s < segs; s++) {
-        const s2 = (s + 1) % segs, a = base + 1 + (r - 1) * segs + s, b = base + 1 + (r - 1) * segs + s2, c = base + 1 + r * segs + s, d = base + 1 + r * segs + s2;
-        I.push(a, c, b, b, c, d);
-      }
-    };
-    for (const s of L.surfaces) {
-      if (s.shape !== 'ellipse') continue;
-      if (s.kind === 'arena') court(gfx, level, s);
-      else if (s.kind === 'pool') ellipse(s.x, s.z, s.rx, s.rz, s.rot || 0, 0.06, 0x2a4a70, 0x1b3350);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, gfx.lambert(0xffffff, { vertexColors: true, flatShading: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    m.frustumCulled = false; scene.add(m);
-  }
+  for (const s of L.surfaces) if (s.kind === 'arena' && s.shape === 'ellipse') court(gfx, level, s);
 
   // ---- collect instances ----
   const boxes = [], rocks = [], cones = [], mounds = [];
@@ -150,8 +123,8 @@ export function buildWorld(gfx, level, hide) {
     dummy.position.set(b.x + dx, b.y, b.z + dz); dummy.rotation.set(0, b.rot, 0); dummy.scale.set(b.sx, b.sy * 2 * sy, b.sz); dummy.updateMatrix(); mm.setMatrixAt(i, dummy.matrix); mm.instanceMatrix.needsUpdate = true;
   };
 
-  // ---- the fallen along the verges: lying grey capsules (atmosphere + what the enemies rise from) ----
-  {
+  // Only use greybox figures if the environment kit is absent.
+  if (!hide?.shrouds) {
     const geo = new THREE.CapsuleGeometry(0.24, 1.2, 3, 6); geo.rotateX(Math.PI / 2); geo.translate(0, 0.24, 0);
     const list = [];
     for (let i = 0; i < 22; i++) {
@@ -168,6 +141,7 @@ export function buildWorld(gfx, level, hide) {
     if (b) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), gfx.basic(0xffb060)); m.position.set(b.x + 0.3, level.terrainY(b.x, b.z) + b.sy - 0.25, b.z); m.frustumCulled = false; scene.add(m); }
   }
   const garden = orchard(gfx, level);
+  W.pondReady = pools(gfx, level, L.surfaces.filter(s => s.kind === 'pool'));
   wash(gfx,W);
   doorstep(garden);
   W.fieldReady=field(gfx,W,level,garden);

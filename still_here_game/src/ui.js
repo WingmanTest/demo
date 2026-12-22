@@ -63,18 +63,19 @@ export class UI {
   // no taps needed; a tap anywhere skips to the next chunk (and seeks the voice there, so text and voice stay in sync).
   // Resolves when the player presses the final button, which appears only after the last chunk has been spoken.
   // cues: [{ t, text }], t = seconds from the start of the voice. voice: initVoice() handle or null.
-  voicedDialogue(name, cues, finalLabel, voice) {
+  voicedDialogue(name, cues, finalLabel, voice, onCue) {
     return new Promise(async (res) => {
       const box = $('dlg'), btn = $('dbtn'), tx = $('dtx'); let i = -1, done = false, finished = false, h = null, wall0 = 0, wallOff = 0, lastSkip = 0;
       $('dwho').textContent = name; tx.textContent = ''; btn.style.display = 'none'; btn.onclick = null;
       document.body.classList.add('dlg'); box.classList.add('on', 'vo');
       this.bubble(name, '');
+      if (voice?.enabled === false) voice = null;
       if (voice) { voice.duckMusic(true); h = await voice.play(); }
       this.voiceMode = h ? 'voice' : 'timed';
       wall0 = performance.now();
       const clock = () => h ? h.time() : wallOff + (performance.now() - wall0) / 1000;
       const endT = h ? h.duration : cues.duration;
-      const show = (k) => { if (k === i) return; i = k; tx.textContent = cues[k].text; this.bubble(name, cues[k].text); };
+      const show = (k) => { if (k === i) return; i = k; tx.textContent = cues[k].text; this.bubble(name, cues[k].text); onCue?.(k); };
       const finish = () => {
         if (finished) return; finished = true; clearInterval(timer);
         if (h) h.stop(); if (voice) voice.duckMusic(false);

@@ -1,3 +1,4 @@
+import { fitHomesteader } from './homesteader.js?v=1';
 // Quest giver NPC + dog, dialogue, tracker objectives, the satchel pickup, encounter triggers and checkpoints.
 import * as THREE from 'three';
 import { CFG } from 'sh/config';
@@ -29,7 +30,7 @@ export class Quest {
     this.accepted = false; this.items = []; this.started = new Set(); this.fired = new Set(); this.reachedHouse = false; this.bossSeen = false; this.talking = false; this.gateToastT = 0;
     this.checkpoint = { x: -2.6, z: 3.9, yaw: Math.PI };
 
-    // NPC: grey-blue capsule with an amber quest marker; the dog lies in its basket
+    // Use the original resident until the independent civilian skin is ready.
     this.npc = { x: npcDef.x, z: npcDef.z };
     this.npcActor = makeActor(gfx, { radius: 0.38, height: 1.75, color: 0x5d6a82, noseColor: 0xc99a4a, shadow: 0.6 });
     this.npc.y = level.terrainY(npcDef.x, npcDef.z); this.npcActor.place(npcDef.x, this.npc.y, npcDef.z, Math.atan2(dogDef.x - npcDef.x, dogDef.z - npcDef.z));
@@ -38,10 +39,13 @@ export class Quest {
     this.dogActor.setLying(1); this.dogActor.roll.rotation.x = 0; this.dogActor.place(dogDef.x, level.terrainY(dogDef.x, dogDef.z) + 0.2, dogDef.z, 2.2); this.dog = { x: dogDef.x, z: dogDef.z };
     this.lblNpc = ui.makeLabel('Homesteader', true); this.lblDog = ui.makeLabel('Dog', false);
 
+    this.currentLine = -1;
+    this.portraitReady = fitHomesteader(this);
+
     // satchel pickup
     const sb = level.block('satchel'), st = level.trigger('t_satchel');
     this.satchel = { x: sb.x, z: sb.z, taken: false };
-    this.satchelMesh = new THREE.Mesh(new THREE.BoxGeometry(sb.sx, sb.sy, sb.sz), gfx.lambert(0x8a6a38, { emissive: 0x2a1c08 }));
+    this.satchelMesh = gfx.satchelVisual || new THREE.Mesh(new THREE.BoxGeometry(sb.sx, sb.sy, sb.sz), gfx.lambert(0x8a6a38, { emissive: 0x2a1c08 }));
     this.satchelMesh.position.set(sb.x, level.terrainY(sb.x, sb.z) + sb.sy / 2, sb.z); this.satchelMesh.rotation.y = sb.rot || 0; this.satchelMesh.frustumCulled = false; gfx.scene.add(this.satchelMesh);
     this.satchelGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), gfx.basic(0xffc060)); this.satchelGlow.frustumCulled = false; gfx.scene.add(this.satchelGlow);
     this.satchelR = st.r;
@@ -71,15 +75,18 @@ export class Quest {
   async talk() {
     if (this.talking) return; this.talking = true; this.ui.hideHint();
     const name = 'Homesteader';
+    const say = i => { this.currentLine = i; this.portrait?.say(i); };
     if (!this.accepted) {
       // v16: his recorded intro (assets/audio/qg_intro.m4a), text chunks synced to the voice, auto-advancing
-      await this.ui.voicedDialogue(name, INTRO_CUES, "I'll look into it", this.voice);
+      await this.ui.voicedDialogue(name, INTRO_CUES, "I'll look into it", this.voice, say);
       this.accepted = true; this.level.gate.open = true; this.ui.toast('Quest started: A "Killed" Dog');
     } else {
       // revisit line: no recording, shown as a speech bubble that fades out by itself
+      say(8);
       this.ui.bubble(name, 'Down the trail. The old house. Please.');
       await new Promise((r) => setTimeout(r, 4000)); this.ui.bubbleFade();
     }
+    say(-1);
     this.talking = false; this.refresh();
   }
 
@@ -117,14 +124,19 @@ export class Quest {
 
   update(dt, time) {
     const pl = this.player, ui = this.ui, lvl = this.level, cam = this.camera;
+    this.portrait?.update();
     // markers + labels
     this.marker.visible = !this.accepted; this.lblNpc.classList.toggle('q', !this.accepted); this.marker.position.set(this.npc.x + 0.42, this.npc.y + 2.39 + Math.sin(time * 3) * 0.04, this.npc.z); this.marker.rotation.y = Math.sin(time * 2) * 0.16;
     this.satchelMesh.visible = !this.satchel.taken; this.satchelGlow.visible = !this.satchel.taken;
     this.satchelGlow.position.set(this.satchel.x, lvl.terrainY(this.satchel.x, this.satchel.z) + 0.9 + Math.sin(time * 3) * 0.08, this.satchel.z); this.satchelGlow.rotation.y = time * 2;
     const p = ui.sc;
-    cam.worldToScreen(this.npc.x, this.npc.y + 2.0, this.npc.z, p); ui.place(this.lblNpc, p.x, p.y, p.vis);
+    cam.worldToScreen(this.npc.x, this.npc.y + 2.0, this.npc.z, p);
+    const nx=p.x, ny=p.y;
+    ui.place(this.lblNpc, nx, ny, p.vis && !ui.bubbleOn);
     if (ui.bubbleOn) { cam.worldToScreen(this.npc.x, this.npc.y + 2.75, this.npc.z, p); ui.placeBubble(p.x, p.y, p.vis); }   // v16 speech bubble above his name
-    cam.worldToScreen(this.dog.x, lvl.terrainY(this.dog.x, this.dog.z) + 0.8, this.dog.z, p); ui.place(this.lblDog, p.x, p.y, p.vis);
+    cam.worldToScreen(this.dog.x, lvl.terrainY(this.dog.x, this.dog.z) + 0.8, this.dog.z, p);
+    const nearName=Math.abs(p.x-nx)<74 && Math.abs(p.y-ny)<17;
+    ui.place(this.lblDog,p.x,nearName?ny-17:p.y,p.vis && !ui.bubbleOn);
 
     if (!pl.alive) return;
     // walk up to the NPC -> dialogue (first time only; later by tapping)
