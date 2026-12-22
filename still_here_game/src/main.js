@@ -20,6 +20,7 @@ import { Collapse } from 'sh/collapse';
 import { loadBurdenModel } from 'sh/burden';
 import { Multiplayer } from 'sh/mp';
 import { initMusic } from 'sh/music';
+import { createFootsteps } from 'sh/footsteps';
 import { initVoice } from 'sh/voice';
 import { DayNightCycle } from 'sh/daynight';
 import { OpenWorldLevel, OpenWorldBuilder } from 'sh/openworld';
@@ -163,6 +164,7 @@ async function boot() {
   let owCombat = null;
   if (!mp) { const cs = document.getElementById('netstat'); if (cs) cs.style.display = 'none'; }
   const music = initMusic(DBG.qs); // v15: ambient walking track, starts on first tap
+  let footsteps = null; // subtle footstep SFX (footsteps.js), created once music exists so it shares the unlocked context
   const voice = initVoice(music, DBG.qs); quest.voice = voice; // v16: Homesteader intro voice (shares the music context)
   window.__game = { owCombat, social, rpg, skills, roadStops, navMap, isOpenWorld, ow, dayNight, music, voice, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
 
@@ -172,6 +174,7 @@ async function boot() {
   if (isOpenWorld && rpg && skills) { try { owCombat = createOwCombat({ gfx, level, player, camera, ui, rpg, skills, foes, targeting, input, death }); owCombat.setCtx(ctx); } catch (e) { console.warn('[ow combat] skipped:', e); } }
 
   window.__game.owCombat = owCombat;
+  try { footsteps = createFootsteps({ music, player, ui, isOpenWorld, qs: DBG.qs }); window.__game.footsteps = footsteps; } catch (e) { console.warn('[footsteps] skipped:', e); }
   // boss death -> collapse -> scripted death
   bus.on('foeDied', async (d) => {
     if (d.foe.kind !== 'boss') return;
@@ -270,6 +273,7 @@ async function boot() {
       targeting.update(dt, player, foes, input);
       tele.update(dt); collapse.update(dt); quest.update(dt, time); death.update(dt);
     } else { quest.update(0, time); if (mp && mp.active) { foes.update(dt, ctx); tele.update(dt); } }
+    if (footsteps) footsteps.update(dt, dlg);   // distance-synced footsteps; silent while idle, dodging, dead, locked or in dialogue
 
     // camera + view-dependent UI
     const py = level.terrainY(player.x, player.z);
