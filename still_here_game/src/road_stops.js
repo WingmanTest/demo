@@ -173,6 +173,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     '#rsHud .rsrow{display:flex;gap:6px;align-items:center}',
     '#rsBag{pointer-events:auto;min-height:32px;padding:7px 11px;border-radius:10px;border:1px solid rgba(201,154,74,.7);background:rgba(20,16,11,.85);color:var(--bone);font:600 11px/1 inherit;letter-spacing:.05em;touch-action:manipulation}',
     '#rsDrawer{position:fixed;left:0;right:0;bottom:0;z-index:24;display:none;max-height:78vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:10px 14px calc(var(--sab) + 16px);border-radius:16px 16px 0 0;background:linear-gradient(rgba(18,19,24,.98),rgba(9,10,13,.99));border-top:1px solid rgba(201,154,74,.6);box-shadow:0 -8px 30px #000;color:var(--ink);font-size:12px}',
+    '#rsDrawer.gearOpen{inset:0;z-index:75;max-height:none;border:0;border-radius:0;overflow:hidden;touch-action:manipulation;background:#080a0f;padding:var(--sat,0px) var(--sar,0px) var(--sab,0px) var(--sal,0px)}',
     '#rsDrawer .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}',
     '#rsDrawer .hd b{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber)}',
     '#rsDrawer h5{margin:10px 0 4px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);font-weight:600}',
@@ -239,7 +240,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   const xpRow = mk('div', 'rsxp', hud); xpRow.innerHTML = '<b class="rslvl">Lv 1</b><span class="rsbar"><i></i></span><small class="rsxpt"></small>';
   const lvlEl = xpRow.querySelector('.rslvl'), xpFill = xpRow.querySelector('.rsbar i'), xpTxt = xpRow.querySelector('.rsxpt');
   const coinRow = mk('div', 'rsrow', hud);
-  const coin = mk('div', 'rscoin', coinRow); const bagBtn = mk('button', 'rsBag', coinRow); bagBtn.type = 'button'; bagBtn.textContent = 'Bag / Stats';
+  const coin = mk('div', 'rscoin', coinRow); const bagBtn = mk('button', 'rsBag', coinRow); bagBtn.type = 'button'; bagBtn.textContent = 'Bag / Gear';
   const questEl = mk('div', 'rsq', hud);
   // Quest tracker minimized by default; tap toggles; auto-expands ~5 s when an objective is met / a stage advances (ui.js makeTrackerToggle).
   let questToggle = null, questKey = null;
@@ -309,7 +310,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
           if (b.qty > 1) r.append(btn('All', () => sell(b.id, b.qty), 'sec'));
         }
         const worn = Object.values(rpg.getEquipment()).map((id) => ITEMS[id] && ITEMS[id].name).filter(Boolean);
-        if (worn.length) { const w = mk('div', null, dlg); w.className = 'worn'; w.textContent = 'Worn and protected (take it off in Bag / Stats to sell): ' + worn.join(', '); }
+        if (worn.length) { const w = mk('div', null, dlg); w.className = 'worn'; w.textContent = 'Worn and protected (take it off in Bag / Gear to sell): ' + worn.join(', '); }
       }
       const purse = mk('div', null, dlg); purse.className = 'purse'; purse.innerHTML = 'Your coin: ' + formatCoin(copper());
       row.append(btn('Back', () => openPanel('rusk'), 'sec'), btn('Leave', closePanel, 'sec'));
@@ -386,14 +387,14 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     const key = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
     if (html) questToggle.update(questKey === null ? (questKey = key) : key);
     if (html && questKey === null) questKey = key;
-    if (drawerOpen) renderDrawer();
+    if (drawerOpen && drawerTab!=='gear') renderDrawer();
   }
   refreshHud();
 
   // ---------- Bag / Stats drawer (temporary, self-contained; Astra's Phase 20 screens replace it via window.__game.rpg) ----------
   const SLOT_LABEL = { weapon: 'Weapon', chest: 'Chest', shoulders: 'Shoulders', wrists: 'Wrists', feet: 'Feet', trinket: 'Trinket' };
   const statText = (stt) => { if (!stt) return ''; return Object.keys(stt).filter((k) => stt[k]).map((k) => '+' + (k === 'critChance' ? Math.round(stt[k] * 100) + '%' : stt[k]) + ' ' + ({ maxHp: 'Max HP', attack: 'Attack', defense: 'Defense', critChance: 'Crit' }[k] || k)).join(', '); };
-  let drawerTab = 'character', skCat = 'class', skClass = null, skWeapon = null;
+  let drawerTab = 'gear', skCat = 'class', skClass = null, skWeapon = null;
   const TARGET_LABEL = { enemy: 'Single enemy', enemies_aoe: 'All nearby enemies', ally: 'Self or one ally', allies_aoe: 'Self + nearby allies', self: 'Self' };
   function renderSkillsTab() {
     const lv = rpg.getLevel();
@@ -527,13 +528,44 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     const ft = mk('div', null, drawer); ft.className = 'ft';
     ft.textContent = 'Progress auto-saves locally on every change. Copy your Save Code anytime to back up or switch devices.';
   }
+  // Load the fitting room only on demand. Keep one renderer and pause it while hidden.
+  let fittingRoom=null, loadingGear=false;
+  function switchTab(next) {
+    fittingRoom?.hide();
+    drawer.classList.remove('gearOpen');
+    drawerTab=next;
+    drawer.scrollTop=0;
+    renderDrawer();
+  }
+  function showGear() {
+    if (fittingRoom) {
+      drawer.classList.add('gearOpen');
+      fittingRoom.show(drawer);
+      return;
+    }
+    if (loadingGear) return;
+    loadingGear=true;
+    drawer.replaceChildren(btn('Close', closeDrawer, 'sec'),document.createTextNode('  Loading gear…'));
+    import('./gear20/panel.js').then(({createGearPanel})=>{
+      loadingGear=false;
+      if(!drawerOpen || drawerTab!=='gear')return;
+      fittingRoom=createGearPanel({rpg,skills,player,close:closeDrawer,openTab:switchTab});
+      showGear();
+    }).catch(error=>{
+      loadingGear=false;
+      console.warn('[Gear] using character sheet',error);
+      if(drawerOpen && drawerTab==='gear')switchTab('character');
+    });
+  }
   function renderDrawer() {
+    if(drawerTab==='gear'){showGear();return;}
     const sn = rpg.getSnapshot(), eq = sn.equipment;
     drawer.innerHTML = '';
     const hd = mk('div', null, drawer); hd.className = 'hd'; hd.innerHTML = '<b>Character &amp; Bag</b>';
     hd.append(btn('Close', closeDrawer, 'sec'));
     {
       const tabs = mk('div', null, drawer); tabs.className = 'tabs';
+      tabs.append(btn('Gear', () => switchTab('gear'), 'sec'));
       tabs.append(btn('Character', () => { drawerTab = 'character'; renderDrawer(); }, drawerTab === 'character' ? 'on' : 'sec'));
       if (skills) tabs.append(btn('Skills', () => { drawerTab = 'skills'; renderDrawer(); }, drawerTab === 'skills' ? 'on' : 'sec'));
       tabs.append(btn('Save', () => { drawerTab = 'save'; renderDrawer(); }, drawerTab === 'save' ? 'on' : 'sec'));
@@ -570,16 +602,17 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
       if (it.kind === 'equipment') r.append(btn(eq[it.slot] ? 'Swap' : 'Equip', () => rpg.equip(b.id)));
       else if (it.kind === 'consumable') r.append(btn('Use', () => rpg.useItem(b.id), '', it.heal ? player.hp >= player.maxHp : false));
     }
-    const ft = mk('div', null, drawer); ft.className = 'ft'; ft.textContent = 'Temporary character sheet · Astra\'s Phase 20 menus will plug into the same RPG engine.';
+
   }
   function openDrawer() {
-    if (drawerOpen || isOpen()) return;
-    drawerOpen = true; drawer.style.display = 'block'; drawer.scrollTop = 0;
+    if (drawerOpen || isOpen() || !player.alive || player.hp <= 0) return;
+    drawerTab='gear'; drawerOpen = true; drawer.style.display = 'block'; drawer.scrollTop = 0;
     if (!player.locked) { player.locked = true; lockedByDrawer = true; }
     act.style.display = 'none'; renderDrawer();
   }
   function closeDrawer() {
     if (!drawerOpen) return;
+    fittingRoom?.hide(); drawer.classList.remove('gearOpen');
     drawerOpen = false; drawer.style.display = 'none';
     if (lockedByDrawer) { player.locked = false; lockedByDrawer = false; }
   }
@@ -631,6 +664,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   }
   let hudT = 0;
   function update(dt, time) {
+    if (drawerOpen && (!player.alive || player.hp <= 0)) { lockedByDrawer=false; closeDrawer(); }
     if (panel && panelFrom && (!player.alive || Math.hypot(player.x - panelFrom.x, player.z - panelFrom.z) > 7)) closePanel();
     for (const f of fen) if (f.g.visible) { f.g.position.y = f.y + 0.06 + Math.sin(time * 2.1 + f.i) * 0.06; f.g.rotation.y = time * 0.6; }
     for (const f of spool) if (f.g.visible) { f.g.position.y = f.y + 0.02 + Math.sin(time * 2.6 + f.i) * 0.03; f.g.rotation.y = time * 0.9; }

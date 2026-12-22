@@ -1,0 +1,87 @@
+export const layout = `<style>
+
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent} :host{line-height:normal;letter-spacing:normal;text-shadow:none;margin:0;background:#0b0a0e;display:grid;place-items:center;height:100dvh;color:#fdf1e0;font-family:Georgia,'Times New Roman',serif;overflow:hidden}button{appearance:none;color:inherit;font:inherit;border:0;background:transparent;padding:0;cursor:pointer;touch-action:manipulation}button:active{filter:brightness(1.26)} button:focus-visible{outline:2px solid #f3d297}
+main{
+ --gold:#d3b37a;--bone:#eee5d1;--dim:#bbb7ae;--cut:polygon(3.6% 0,96.4% 0,100% 20%,100% 80%,96.4% 100%,3.6% 100%,0 80%,0 20%);
+ position:relative;container-type:size;isolation:isolate;width:min(100vw,55dvh);height:min(100dvh,225vw);overflow:hidden;color:var(--bone);background:#080a0f;box-shadow:0 0 50px #000
+}
+main:before,main:after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
+main:before{background:url(./assets/gear20/bg.webp) center/100% 100%;filter:grayscale(.9) contrast(1.3) brightness(.68)}
+main:after{background:
+ linear-gradient(180deg,#07090efc 0%,#090c11f7 8%,#090d15ef 14%,#0a0f1a7d 21%,transparent 33%,transparent 55%,#090b11a1 63%,#080a0ffe 69%),
+ radial-gradient(ellipse 51% 32% at 50% 39%,#44486530,#11162663 58%,#070911df 105%),
+ linear-gradient(135deg,#15233280,#1e213765 43%,#10212e66)}
+header{position:absolute;inset:0 0 auto;height:15.2%;padding:2.75cqh 5cqw 0;z-index:3}
+h1{font-size:7.25cqw;font-weight:400;letter-spacing:.125em;padding-left:.125em;text-transform:uppercase;margin:0;text-align:center;line-height:1.1;text-shadow:0 2px 5px black}
+#level{position:absolute;left:7.5%;top:2.8cqh;width:8.5cqw;height:8.5cqw;transform:rotate(45deg);background:linear-gradient(140deg,#393139,#151721 51%,#0c0d13);border:1px solid var(--gold);outline:1px solid #8b7148;outline-offset:2px;box-shadow:inset 0 0 1cqw #000,0 0 3cqw #cba6751a;display:grid;place-items:center}
+#level span{transform:rotate(-45deg);font-size:4.9cqw;color:#f2ddb1}
+#closeGear{position:absolute;right:5cqw;top:2cqh;width:12cqw;height:12cqw;color:#bca780}#closeGear svg{width:6.1cqw}
+nav{display:flex;justify-content:space-around;position:absolute;bottom:0;left:5%;right:5%;height:5.85cqh}
+nav:before,nav:after{content:'';position:absolute;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,#93826799 22%,#d3b47b99 50%,#93826799 78%,transparent)}
+nav:before{top:0;opacity:.48}nav:after{bottom:0}
+nav button{position:relative;width:30%;height:100%;font:400 4.25cqw Georgia,serif;letter-spacing:.095em;text-transform:uppercase;color:var(--dim)}
+nav .selected{color:#f2d39b;text-shadow:0 0 2.4cqw #eab66966;background:radial-gradient(ellipse at bottom,#ceb06a26,transparent 75%)}
+nav .selected:before{content:'';position:absolute;inset:auto 0 0;height:2px;background:linear-gradient(90deg,transparent,#c9a363 20%,#fae7b9,#c9a363 80%,transparent)}
+nav .selected:after{content:'';position:absolute;width:1.55cqw;height:1.55cqw;bottom:1px;left:50%;background:#ffe2a6;border:2px solid #372a1a;outline:1px solid #d3b37a;transform:translate(-50%,50%) rotate(45deg);z-index:1}
+#stage{position:absolute;top:14.7%;height:51.5%;width:100%;touch-action:none;cursor:grab}
+canvas{width:100%;height:100%;display:block;position:absolute;inset:0;touch-action:none}
+#shadow{position:absolute;bottom:3.4%;left:22%;width:56%;height:7%;background:radial-gradient(ellipse,#050109ed 0%,#130c20a6 38%,transparent 70%)}
+#slots{position:absolute;top:21%;height:39.5%;inset-inline:3%;display:grid;grid-template-columns:19% 19%;justify-content:space-between;align-content:space-between;pointer-events:none}
+.slot{pointer-events:auto;display:flex;align-items:center;flex-direction:column;gap:0.5cqh;font:500 3.4cqw Georgia,serif;text-shadow:0 1px 3px #000,0 0 4px #08040b}
+.slot span{background:linear-gradient(90deg,transparent,#0c0d12be 17%,#0c0d12be 85%,transparent);padding:.25cqh 3cqw;white-space:nowrap}
+.tile{position:relative;display:block;width:15.4cqw;aspect-ratio:1;background:linear-gradient(125deg,#c1b193,#534d46 60%,#c4b398);clip-path:polygon(13% 0,88% 0,100% 12%,100% 89%,88% 100%,12% 100%,0 88%,0 12%);padding:.49cqw}
+.icon{display:block;position:absolute;inset:.44cqw;background-color:#100d13;background-image:url(./assets/gear20/icons.webp);background-position:var(--x) var(--y);background-size:300% 300%;background-repeat:no-repeat;clip-path:inherit}.on .icon{inset:.62cqw}
+.plate .icon{filter:grayscale(.85) brightness(1.32) hue-rotate(187deg)}
+.slot.on,.item.on{filter:drop-shadow(0 0 5px #d7a95499)}
+.on .tile{background:linear-gradient(135deg,#a77c41,#ffeabe 30%,#c2944d 63%,#ffedbc);padding:.8cqw}
+.empty .icon{filter:grayscale(1) brightness(.54)}
+#spinbar{position:absolute;bottom:31.3%;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:3cqw;z-index:1}
+#spinbar button{color:var(--gold);font-size:5.4cqw;width:11cqw;height:10cqw;display:grid;place-items:center}
+#spinbar button svg{width:6cqw}#spinbar em{font:italic 3.8cqw Georgia,serif;letter-spacing:.04em;color:#b6b5b8;text-shadow:0 1px 3px black}
+footer{position:absolute;bottom:0;height:30.9%;width:100%;text-align:center;padding:1.45cqh 4cqw 1cqh;background:linear-gradient(180deg,#151720cc,#090a10 50%,#07080c)}
+footer:before{content:'';position:absolute;top:0;left:4%;width:92%;height:1px;background:linear-gradient(90deg,transparent,#977f57 25%,#d8bd83 50%,#977f57 75%,transparent)}
+#options{display:flex;gap:2.4cqw;justify-content:center;margin:.2cqh 0 1.35cqh}
+.item{position:relative} .item .tile{width:12.2cqw}.check{position:absolute;right:-.6cqw;bottom:-.8cqw;border-radius:50%;border:1px solid #dbc6a9;background:#17131b;color:#f4dc9f;font:600 3cqw Arial;width:4.7cqw;line-height:4.5cqw}
+#tag{font:600 2.65cqw Arial;letter-spacing:.15em;text-transform:uppercase;color:var(--gold)}
+h2{font-size:6.1cqw;font-weight:400;letter-spacing:-.02em;margin:.75cqh 0 .8cqh}
+#bonus{font:3.8cqw Georgia,serif;color:#cac8c2}#bonus b{color:#b9dcaa}#bonus span{color:#ffb599}
+#action{position:absolute;bottom:2.15cqh;left:10%;width:80%;height:6.4cqh;display:grid;place-items:center;isolation:isolate;text-transform:uppercase;letter-spacing:.15em;padding-left:.15em;font:500 4.7cqw Georgia,serif;color:#f9e5bd;text-shadow:0 2px 3px #000;filter:drop-shadow(0 .65cqw 1.1cqw #000)}
+#action:before,#action:after{content:'';position:absolute;inset:0;clip-path:var(--cut);z-index:-2;background:linear-gradient(105deg,#745731,#c09d5d 15%,#fae3af 48%,#ab834d 83%,#745731)}
+#action:after{inset:1.5px;z-index:-1;background:linear-gradient(90deg,#080a1080,transparent 29%,transparent 71%,#080a1080),linear-gradient(180deg,#454049 0%,#292932 8%,#1a1b23 56%,#121219 93%,#37313a);box-shadow:inset 0 0 0 2px #090b11,inset 0 0 0 3px #96805e66}
+#action i{position:absolute;left:9%;width:1.45cqw;aspect-ratio:1;transform:rotate(45deg);outline:1px solid var(--gold);background:#8d7147;box-shadow:inset 0 0 0 1.5px #201e21}#action i:last-child{left:auto;right:9%}
+#action:active{filter:brightness(1.42);transform:translateY(1px)}
+#action:disabled{opacity:.52}
+#other{position:absolute;top:16.5%;bottom:31.5%;left:4%;width:92%;background:linear-gradient(135deg,#0c0f15fa,#14161efa);border:1px solid #bc9e8559;z-index:4;padding:5cqw;text-align:center;overflow:auto;box-shadow:0 4px 12px #0006}
+#other h2{font-size:6cqw;margin-bottom:2cqh}.group{display:grid;grid-template-columns:repeat(3,1fr);gap:2cqw} .group button{font-size:3.4cqw;line-height:1.2}.group .tile{margin:0 auto 1cqw;width:19cqw}.stat{display:flex;justify-content:space-between;font-size:4.6cqw;line-height:2.3;border-bottom:1px solid #dac5af4d}
+#note{position:absolute;top:86.7%;width:100%;text-align:center;color:#f8e6c7;font-size:3.65cqw;z-index:6;pointer-events:none}
+#note span{color:#c0b394;font-style:italic}
+main.focus #slots{visibility:hidden}main.focus #stage{background:#130d2011}
+[hidden]{display:none!important}
+@media(max-aspect-ratio: 4/9){main{height:100dvh}}
+
+:host{height:100%;width:100%;overflow:hidden;touch-action:manipulation}
+main{height:min(100%,225vw);width:min(100%,55dvh)}
+#other{bottom:3%;background:#0c0f16f7;touch-action:pan-y;overscroll-behavior:contain}
+#options{min-height:12.2cqw}
+#closeGear{display:grid;place-items:center}
+#notice{position:absolute;top:42%;width:58%;left:21%;text-align:center;font-size:4.2cqw;text-shadow:0 1px 6px black}
+.line,.links{display:flex;gap:3cqw;align-items:center;justify-content:space-between;padding:2cqw 0;border-bottom:1px solid #b997573b}
+.line{text-align:left;font-size:4.2cqw}
+.line small{display:block;color:#bdb8ac;font-size:3.45cqw;margin-top:1cqw}
+.links button,.line button{border:1px solid #9a804b;background:#1b1b22;padding:2.6cqw;color:#f1daae;font-size:3.9cqw;min-width:18cqw;min-height:10cqw}
+.links button{flex:1}.links{margin-bottom:2cqh}
+#other h2{margin-top:1cqh}
+#other p{font-size:4cqw;color:#c9c1ae}
+#note{top:86.1%;font-size:3.25cqw}
+#action:disabled{opacity:.52}
+#action{bottom:1.8cqh}
+#title{font-size:min(6.1cqw,3.1cqh);white-space:nowrap}
+#bonus{font-size:min(3.8cqw,1.95cqh)}
+@media(max-aspect-ratio: 4/9){main{height:100%}}
+</style>
+<main>
+<header><div id="level"><span></span></div><h1>Inventory</h1><button id="closeGear" aria-label="Close inventory"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4l16 16M20 4L4 20"/></svg></button><nav><button>Bag</button><button class="selected">Gear</button><button>Stats</button></nav></header>
+<div id="stage"><div id="shadow"></div></div><div id="notice">Fitting armor…</div><div id="slots"></div>
+<div id="spinbar"><button id="left" aria-label="Turn left">‹</button><em>Drag to rotate</em><button id="right" aria-label="Turn right">›</button><button id="zoom" aria-label="Inspect selected slot"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M6 10h8M10 6v8"/></svg></button></div>
+<section id="other" hidden></section><div id="note" role="status"></div>
+<footer><div id="options"></div><div id="tag"></div><h2 id="title"></h2><div id="bonus"></div><button id="action" ><i></i><span>Equip</span><i></i></button></footer></main>`;
