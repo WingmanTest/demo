@@ -32,6 +32,7 @@ import { createNavMap } from 'sh/nav_map';
 import { createStoryVein } from 'sh/story_vein';
 import { createSocial } from 'sh/mmo_social';
 import { createOwCombat } from 'sh/ow_combat';
+import { createOwBoss } from 'sh/ow_boss';
 
 function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui) {
   const btn = document.getElementById('owbtn');
@@ -185,6 +186,10 @@ async function boot() {
   window.__game.storyVein = storyVein;
   // shared open-world enemies: the room master simulates them, everyone else mirrors its snapshots (ow_combat.js setNet)
   if (owCombat && mp && owCombat.setNet) { try { const h = mp.owNet(); owCombat.setNet(h); mp.owOut = (d, nr) => { if (h.onMsg) h.onMsg(d, nr); }; } catch (e) { console.warn('[ow sync] skipped:', e); } }
+  // Z1 group encounter: Cullane Grist at Peat-Rack Cut (ow_boss.js). Created after the enemy sync wiring so it can share mp.owOut for its ow_b_* messages.
+  let owBoss = null;
+  if (isOpenWorld && owCombat && rpg && skills) { try { owBoss = createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes, targeting, owCombat, storyVein, mp }); } catch (e) { console.warn('[ow boss] skipped:', e); } }
+  window.__game.owBoss = owBoss;
   try { footsteps = createFootsteps({ music, player, ui, isOpenWorld, qs: DBG.qs }); window.__game.footsteps = footsteps; } catch (e) { console.warn('[footsteps] skipped:', e); }
   // boss death -> collapse -> scripted death
   bus.on('foeDied', async (d) => {
@@ -314,6 +319,7 @@ async function boot() {
     if (navMap) navMap.update();
     if (social) social.update();
     if (owCombat && !dlg) owCombat.update(dt);
+    if (owBoss) owBoss.update(dt);
     for (const f of foes.list) {
       const b = bars.get(f); if (!b) continue;   // open-world enemies draw their own nameplates (ow_combat.js)
       if (f.targetable || f.state === 'rising') { camera.worldToScreen(f.x, level.terrainY(f.x, f.z) + f.height + 0.45, f.z, sc); b.fill.style.width = (100 * f.hp / f.maxHp) + '%'; ui.place(b.el, sc.x, sc.y, sc.vis && f.state !== 'rising'); }

@@ -137,7 +137,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   }
   function registerEnemyRenderer(kind, fn) {
     if (fn) renderers.set(kind, fn); else renderers.delete(kind);
-    for (const e of enemies) if (e.kind === kind || kind === '*') rebuild(e);
+    for (const e of enemies) if (!e.owExternal && (e.kind === kind || kind === '*')) rebuild(e);
     return true;
   }
   function rebuild(e) {
@@ -287,6 +287,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     e.engagedT = 6;
   }
   function applyDamage(e, amount, o = {}) {
+    if (e.owExternal && e.extDamage) return e.extDamage(amount, o);   // Cullane Grist + his summoned hounds resolve their own damage (ow_boss.js)
     if (!e.alive || amount <= 0 && !o.allowZero) return 0;
     const dmg = Math.max(0, Math.round(amount));
     if (!isAuth()) {   // replica: the master applies it; show the number right away
@@ -305,6 +306,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   }
   // Basic swings arrive through the existing player swing (rpg.js already scaled it by Attack and rolled the crit).
   function basicHit(e, dmg, fx, fz, knock) {
+    if (e.owExternal) return e.takeHit(dmg, fx, fz, knock);
     if (!e.alive) return false;
     const mods = skills ? skills.getStatModifiers(e.id) : { defensePct: 0, damageTakenPct: 0, damageTakenFlatPct: 0 };
     const def = Math.max(0, e.defense * (1 + (mods.defensePct || 0)));
@@ -368,7 +370,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (!e.alive) return;
     e.state = 'return'; e.windup = 0; if (e.tele) e.tele.visible = false;
   }
-  function resetAll() { for (const e of enemies) if (e.alive && (e.state === 'chase' || e.state === 'attack')) resetEnemy(e); }
+  function resetAll() { for (const e of enemies) { if (e.owExternal) continue; if (e.alive && (e.state === 'chase' || e.state === 'attack')) resetEnemy(e); } }
 
   // skills.js events -> enemy HP / floating text
   bus.on('skills:hit', (d) => {
@@ -679,7 +681,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     player.teleport(best.x, best.z, Math.PI); player.fullRestore();
     camera.y = gy(best.x, best.z);
     if (skills) skills.clearEffects('player');
-    for (const e of enemies) if (e.alive) { e.state = 'idle'; e.awake = false; e.windup = 0; e.hp = e.maxHp; if (e.tele) e.tele.visible = false; if (skills) skills.clearEffects(e.id); }
+    for (const e of enemies) if (e.alive && !e.owExternal) { e.state = 'idle'; e.awake = false; e.windup = 0; e.hp = e.maxHp; if (e.tele) e.tele.visible = false; if (skills) skills.clearEffects(e.id); }
     combatT = 99; recoverPending = false;
     ui.toast('You come to on ' + best.name + ', whole again');
     emit('playerRecovered', { spot: best });
@@ -689,6 +691,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   function updatePlates() {
     const tgt = targeting && targeting.current;
     for (const e of enemies) {
+      if (e.owExternal) continue;   // Cullane Grist uses the boss bar; his hounds draw their own plates (ow_boss.js)
       const el = e.plate, d = pdist(e);
       if (!e.alive || d > 34 || recoverPending) { el.style.display = 'none'; continue; }
       project(e.x, gy(e.x, e.z) + e.height + 0.55, e.z);
@@ -734,14 +737,15 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
 
   // ---------- multiplayer messages ----------
   function snapshot() {
-    return enemies.map((e) => {
+    return enemies.filter((e) => !e.owExternal).map((e) => {
       const tags = skills ? skills.getEffects(e.id).filter((x) => x.kind !== 'buff').map((x) => x.name + (x.stacks > 1 ? ' ' + x.stacks : '')).join(' · ') : '';
       return [r2(e.x), r2(e.z), r2(e.yaw), Math.round(e.hp * 10) / 10, Math.max(0, ST.indexOf(e.state)), e.alive ? 1 : 0, r2(e.windup || 0), e.moving ? 1 : 0, e.tgtNr || 0, tags];
     });
   }
   function applySnapshot(A) {
-    for (let i = 0; i < A.length && i < enemies.length; i++) {
-      const a = A[i], e = enemies[i];
+    const L = enemies.filter((x) => !x.owExternal);
+    for (let i = 0; i < A.length && i < L.length; i++) {
+      const a = A[i], e = L[i];
       const alive = !!a[5];
       if (!alive && e.alive) remoteKill(e, null, a[0], a[1]);   // ow_dead normally arrives first (with the contributor list)
       else if (alive && !e.alive) { e.rend.object.rotation.z = 0; respawn(e); }
@@ -816,7 +820,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       if (a !== net.auth) { net.auth = a; for (const e of enemies) e.nx = null; }
       if (on && net.auth && net.h.peers() > 0 && time - net.lastSnap >= 0.12) { net.lastSnap = time; net.snapN++; net.h.send({ k: 'ow_snap', e: snapshot() }); }
     }
-    for (const e of enemies) updateEnemy(e, dt, time);
+    for (const e of enemies) if (!e.owExternal) updateEnemy(e, dt, time);
     checkDefeat(dt);
     updatePouches(dt, time);
     updatePlates();
