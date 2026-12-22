@@ -1,4 +1,5 @@
-// Still Here Z1 group encounter: Cullane Grist, Lv 5 crowned peat-cut overseer at Peat-Rack Cut (open world only).
+// Still Here Z1 group encounter: Cullane Grist, Lv 5 crowned peat-cut overseer at Pine-Hush Hollow (open world only; moved here from
+// Peat-Rack Cut after the Dec 21 playtest so he stands at the first objective after Nesta Quill's lead).
 // Self-contained in this module. Gameplay / sync / rewards live here; the body is a visual stand-in built from the existing
 // rigged brawny human (assets/burden/burden_anim_v8_jpg.glb, build_heavy + shoulders_broad morphs) scaled ~1.3x with a subtle
 // Dominion crown glow. Astra can replace the body, crown and telegraph look later (Phase 15) through registerBossRenderer /
@@ -16,7 +17,7 @@ import { formatCoin } from 'sh/rpg';
 import { KINDS, copperRangeFor } from 'sh/ow_combat';
 
 export const BOSS = {
-  id: 'ow_boss_cullane_grist', name: 'Cullane Grist', level: 5, hpSolo: 1400, perExtra: 0.6, maxPlayers: 4,
+  id: 'ow_boss_cullane_grist', name: 'Cullane Grist', level: 5, hpSolo: 650, perExtra: 0.6, maxPlayers: 4,
   scaleRange: 35, engageRange: 28, aggroRadius: 13, leashRadius: 46, creditRange: 40,
   defense: 14, radius: 0.95, height: 2.45, speed: 3.1, bodyScale: 1.3,
   sweepArcDeg: 110, sweepReach: 4.8, sweepTele: 0.8, sweepDmg: 40,
@@ -35,7 +36,8 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   const rnd = (a, b) => a + Math.random() * (b - a);
   const ri = (a, b) => Math.floor(rnd(a, b + 1));
   const r2 = (v) => Math.round(v * 100) / 100;
-  const spot = (storyVein && storyVein.spots && storyVein.spots.peat) || { x: -580, z: 780 };
+  const sp0 = storyVein && storyVein.spots;
+  const spot = (sp0 && (sp0.grist || sp0.pine)) || { x: -971, z: 967 };
   const HOME = { x: spot.x, z: spot.z };
 
   // ---------- net ----------
@@ -247,20 +249,22 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
 
   // ---------- fight state (master) ----------
   const threat = new Map();        // nr -> {total, recent}
-  const participants = new Set();  // nr engaged in this pull (drives HP scaling; only grows during a fight)
+  const participants = new Set();  // nr engaged in this pull (drives HP scaling; grows when players join, shrinks when one leaves / disconnects for 6 s)
   const contrib = new Set();       // nr who damaged the boss (kill credit)
   let fightOn = false, pullGrace = 0, cd = { melee: 1.2, sweep: 4.5, mire: 7 }, castCd = 0, callout = '', calloutT = 0;
   let leashT = 0, deadClock = 0, rewardedHere = false, snapT = 0, time = 0;
   const stats = { pulls: 0, sweeps: 0, mires: 0, whistles: 0, kills: 0, snapsSent: 0, snapsRecv: 0 };
 
   function players() {
-    const out = [{ nr: net.myNr(), x: player.x, z: player.z, alive: player.alive && !player.locked, me: true }];
+    const out = [{ nr: net.myNr(), x: player.x, z: player.z, alive: !!player.alive && player.state !== 'dead' && player.state !== 'downed', me: true }];
     if (net.online()) for (const r of net.remotes()) if (r.have) out.push({ nr: r.nr, x: r.x, z: r.z, alive: r.alive !== false, me: false });
     return out;
   }
   const byNr = (nr) => players().find((q) => q.nr === nr) || null;
   const dTo = (e, q) => Math.hypot(e.x - q.x, e.z - q.z);
   function scaledMax(n) { return Math.round(BOSS.hpSolo * (1 + BOSS.perExtra * (Math.max(1, Math.min(BOSS.maxPlayers, n)) - 1))); }
+  let stuckT = 0, lastAct = { x: HOME.x, z: HOME.z, hp: BOSS.hpSolo }, simNow = 0;
+  const goneT = new Map();   // participant nr -> seconds spent dead / away / disconnected mid-fight
   function refreshScale() {
     const n = Math.max(1, participants.size);
     if (n === b.players) return;
@@ -285,7 +289,8 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       if (!near) continue;
       if (score > bs + 0.01 || (Math.abs(score - bs) <= 0.01 && best && dTo(b, q) < dTo(b, best))) { bs = score; best = q; }
     }
-    if (!best) best = ps.find((q) => q.alive) || ps[0];
+    if (!best) best = ps.find((q) => q.alive && dTo(b, q) <= BOSS.leashRadius + 8) || null;
+    if (!best) { b.tgtNr = 0; return null; }
     // sticky: switch only when another player clearly out-threats the current target (lets a burst peel him off)
     const cur = b.tgtNr !== null ? ps.find((q) => q.nr === b.tgtNr && q.alive) : null;
     if (cur && best && cur !== best && dTo(b, cur) <= BOSS.leashRadius) {
@@ -307,17 +312,23 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   function basicHit(e, dmg, fx, fz) {
     if (!e.alive || (e.bossAdd && !e.active)) return false;
     const crit = !!(rpg && rpg.combat && rpg.combat.lastCrit);
-    if (!isAuth()) { net.send({ k: 'ow_b_hit', f: e.bossAdd ? e.slot : -1, d: r2(dmg), c: crit ? 1 : 0, b: 1 }, 'master'); e.hitFlash = 0.15; return true; }
+    if (!isAuth()) {
+      net.send({ k: 'ow_b_hit', f: e.bossAdd ? e.slot : -1, d: r2(dmg), c: crit ? 1 : 0, b: 1 }, 'master');
+      if (!takeover) { e.hitFlash = 0.15; return true; }
+      applyDamage(e, mitigate(e, dmg), { crit, source: 'basic', by: net.myNr(), local: true }); return true;   // stalled master fallback
+    }
     applyDamage(e, mitigate(e, dmg), { crit, source: 'basic', by: net.myNr() });
     return true;
   }
   function applyDamage(e, amount, o = {}) {
     if (!e.alive || (e.bossAdd && !e.active)) return 0;
     const dmg = Math.max(0, Math.round(amount));
-    if (!isAuth()) {
+    if (!isAuth() && !o.local) {
       net.send({ k: 'ow_b_hit', f: e.bossAdd ? e.slot : -1, d: dmg, c: o.crit ? 1 : 0, s: o.cls || '' }, 'master');
+      if (!takeover) {
       e.hitFlash = 0.15; fct(e.x, e.height + 0.55, e.z, o.text || String(dmg), o.crit ? 'crit' : (o.cls || ''));
       return dmg;
+      }
     }
     const by = o.by != null ? o.by : net.myNr();
     e.hp = Math.max(0, e.hp - dmg); e.hitFlash = 0.15;
@@ -341,7 +352,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
 
   // ---------- fight flow ----------
   function startFight(why) {
-    fightOn = true; pullGrace = 1.0; stats.pulls++;
+    fightOn = true; pullGrace = 1.0; stats.pulls++; stuckT = 0; lastAct = { x: b.x, z: b.z, hp: b.hp };
     b.state = 'chase'; b.awake = true;
     for (const q of players()) if (q.alive && dTo(b, q) <= BOSS.scaleRange) participants.add(q.nr);
     refreshScale();
@@ -352,7 +363,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   function resetBoss(reason) {
     fightOn = false; threat.clear(); participants.clear(); contrib.clear();
     b.hp = b.maxHp = BOSS.hpSolo; b.players = 1; b.x = HOME.x; b.z = HOME.z; b.state = 'idle'; b.awake = false; b.cast = ''; b.castT = 0; b.whistleN = 0; b.tgtNr = 0;
-    mire.on = false; clearAdds(); leashT = 0;
+    mire.on = false; clearAdds(); leashT = 0; goneT.clear(); stuckT = 0; lastAct = { x: b.x, z: b.z, hp: b.hp };
     cd = { melee: 1.2, sweep: 4.5, mire: 7 }; castCd = 0;
     if (skills) skills.clearEffects(b.id);
     if (rend && rend.reset) rend.reset();
@@ -558,24 +569,35 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       if (near.length) { startFight('proximity'); for (const q of near) participants.add(q.nr); refreshScale(); }
       return;
     }
-    // scaling: anyone who joins the fight area mid-fight counts (never shrinks during a fight)
+    // scaling: anyone who joins the fight area mid-fight counts; a participant who dies, disconnects or leaves (> 35 m from
+    // the boss and the cut) for 6 s stops counting, so HP scales back down. HP% is preserved both ways (refreshScale).
     pullGrace = Math.max(0, pullGrace - dt);
-    let grew = false;
-    for (const q of ps) if (q.alive && dTo(b, q) <= BOSS.scaleRange && !participants.has(q.nr)) { participants.add(q.nr); grew = true; }
-    if (grew) refreshScale();
+    let changed = false;
+    for (const q of ps) if (q.alive && dTo(b, q) <= BOSS.scaleRange && !participants.has(q.nr)) { participants.add(q.nr); goneT.delete(q.nr); changed = true; }
+    for (const nr of [...participants]) {
+      const q = ps.find((x) => x.nr === nr);
+      const present = !!q && q.alive && (dTo(b, q) <= BOSS.scaleRange || Math.hypot(q.x - HOME.x, q.z - HOME.z) <= BOSS.scaleRange);
+      if (present) { goneT.delete(nr); continue; }
+      const g = (goneT.get(nr) || 0) + dt; goneT.set(nr, g);
+      if (g >= 6 && participants.size > 1) { participants.delete(nr); goneT.delete(nr); changed = true; }
+    }
+    if (changed) refreshScale();
     // leash / wipe: nobody alive near the cut -> reset cleanly
     const aliveNear = ps.some((q) => q.alive && (dTo(b, q) <= BOSS.leashRadius || Math.hypot(q.x - HOME.x, q.z - HOME.z) <= BOSS.leashRadius));
     if (!aliveNear) { leashT += dt; if (leashT > 4) { resetBoss('leash'); return; } } else leashT = 0;
     const dh = Math.hypot(b.x - HOME.x, b.z - HOME.z);
     if (dh > BOSS.leashRadius + 8) { resetBoss('leash'); return; }
     const tgt = pickThreat();
-    if (!tgt) return;
+    if (!tgt) { b.moving = false; return; }
     const dp = dTo(b, tgt);
     b.moving = false;
+    // watchdog: a live fight must keep acting. If he has neither moved, cast nor lost HP for 5 s while a target is up, re-arm him.
+    if (Math.hypot(b.x - lastAct.x, b.z - lastAct.z) > 0.3 || b.cast || Math.abs(b.hp - lastAct.hp) > 0.5) { stuckT = 0; lastAct = { x: b.x, z: b.z, hp: b.hp }; }
+    else { stuckT += dt; if (stuckT > 5) { stuckT = 0; stats.unstuck = (stats.unstuck || 0) + 1; b.cast = ''; mire.on = false; castCd = 0; cd.melee = Math.min(cd.melee, 0.2); b.state = 'chase'; } }
     if (b.cast) {
       b.castT += dt;
       if (b.cast !== 'mire') b.yaw = b.cast === 'sweep' ? b.castYaw : Math.atan2(tgt.x - b.x, tgt.z - b.z);
-      if (b.castT >= b.castDur) endCast(tgt);
+      if (b.castT >= b.castDur || b.castT > 4) endCast(tgt);   // a cast can never hang (bad duration / lost target)
       b.state = 'attack';
       return;
     }
@@ -634,14 +656,14 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   function snapshot() {
     return {
       x: r2(b.x), z: r2(b.z), y: r2(b.yaw), hp: r2(b.hp), mh: b.maxHp, a: b.alive ? 1 : 0, st: b.state, p: b.players, t: b.tgtNr || 0, m: b.moving ? 1 : 0,
-      c: b.cast || '', ct: r2(b.castT), cd: r2(b.castDur), cy: r2(b.castYaw), w: b.whistleN,
+      c: b.cast || '', ct: r2(b.castT), cd: r2(b.castDur), cy: r2(b.castYaw), w: b.whistleN, fo: fightOn ? 1 : 0,
       mr: mire.on ? [mire.nr, r2(mire.x), r2(mire.z)] : 0,
       adds: adds.map((e) => [e.active ? 1 : 0, e.alive ? 1 : 0, r2(e.x), r2(e.z), r2(e.yaw), r2(e.hp), r2(e.windup), e.moving ? 1 : 0, e.state]),
     };
   }
   function pushSnap() { if (net.online() && isAuth()) { stats.snapsSent++; net.send({ k: 'ow_b_snap', b: snapshot() }); } }
   function applySnap(s) {
-    stats.snapsRecv++;
+    stats.snapsRecv++; lastSnapAt = simNow; takeover = false;
     const wasAlive = b.alive;
     if (!s.a && wasAlive) remoteKillBoss(null, s.x, s.z);
     if (s.a && !wasAlive) { b.alive = true; b.targetable = true; b.deadT = 0; rewardedHere = false; holder.visible = true; if (rend && rend.reset) rend.reset(); }
@@ -651,6 +673,8 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     if (s.c && s.c !== b.cast) { b.cast = s.c; b.castT = s.ct; callout = CAST_NAME[s.c] || ''; calloutT = 2.2; if (s.c === 'mire' && s.mr && s.mr[0] === net.myNr()) ui.toast('Mire Drag — move out of the ring!'); }
     else if (!s.c) b.cast = '';
     b.castDur = s.cd; b.castYaw = s.cy; b.whistleN = s.w;
+    // remember the master's fight flag so a client promoted to master (old master left) resumes the fight instead of idling
+    if (s.fo != null) replicaFight = !!s.fo; else replicaFight = b.awake || b.hp < b.maxHp;
     if (s.mr) { mire.on = true; mire.nr = s.mr[0]; mire.x = s.mr[1]; mire.z = s.mr[2]; } else mire.on = false;
     b.nx = s.x; b.nz = s.z; b.nyaw = s.y;
     if (!s.a || b.nx === null) { b.x = s.x; b.z = s.z; }
@@ -692,7 +716,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     return true;
   }
   if (mp) { const prev = mp.owOut; mp.owOut = (d, nr) => { if (onMsg(d, nr)) return; if (prev) prev(d, nr); }; }
-  let helloT = 0, wasOnline = false;
+  let helloT = 0, wasOnline = false, replicaFight = false, wasAuth = isAuth(), lastSnapAt = 0, takeover = false, wallLast = 0;
 
   // ---------- visuals per frame ----------
   function placeGround(m, x, z) { m.position.set(x, gy(x, z) + 0.07, z); }
@@ -747,14 +771,43 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   }
 
   function update(dt) {
-    time += dt;
-    if (isAuth()) { updateAuth(dt); updateAddsAuth(dt); }
-    else updateReplica(dt);
+    // Wall-clock time for the boss simulation. The main loop clamps dt to 0.05 s, so a slow client (e.g. a headless tab that is
+    // the room master) simulated the boss in slow motion; here the boss keeps real-time speed down to ~4 fps (cap 0.25 s).
+    const wall = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+    let sdt = wallLast ? wall - wallLast : dt; wallLast = wall;
+    sdt = Math.max(dt, Math.min(0.25, sdt));
+    if (!(sdt > 0)) sdt = dt;
+    dt = sdt;
+    time += dt; simNow += dt;
+    const auth = isAuth();
+    if (auth && !wasAuth) {
+      // promoted to master: continue the fight the old master was running
+      if (b.alive && (replicaFight || b.state === 'chase' || b.state === 'attack' || b.hp < b.maxHp - 0.5)) {
+        fightOn = true; b.awake = true; leashT = 0;
+        for (const q of players()) if (q.alive && dTo(b, q) <= BOSS.scaleRange) participants.add(q.nr);
+        refreshScale();
+      }
+      takeover = false;
+    }
+    wasAuth = auth;
+    if (auth) { updateAuth(dt); updateAddsAuth(dt); }
+    else {
+      // Fallback: if the master stops sending boss snapshots for 1.5 s (stalled / frozen master tab), keep the fight alive
+      // locally until its snapshots resume, so the boss never stands frozen on the other players' screens.
+      const stale = net.online() && lastSnapAt > 0 && simNow - lastSnapAt > 1.5;
+      if (stale) {
+        if (!takeover) {
+          takeover = true; stats.takeovers = (stats.takeovers || 0) + 1;
+          if (b.alive && (replicaFight || b.state === 'chase' || b.state === 'attack' || b.hp < b.maxHp - 0.5)) fightOn = true;
+        }
+        updateAuth(dt); updateAddsAuth(dt);
+      } else { takeover = false; updateReplica(dt); }
+    }
     // snapshots ~8 Hz while anyone is in the room; new peers get one right away
     const online = net.online();
     if (online && !wasOnline) helloT = 0.5;
     wasOnline = online;
-    if (online && !isAuth() && helloT > 0) { helloT -= dt; if (helloT <= 0) net.send({ k: 'ow_b_hello' }, 'master'); }
+    if (online && !isAuth() && helloT > 0) { helloT -= dt; if (helloT <= 0) { net.send({ k: 'ow_b_hello' }, 'master'); helloT = lastSnapAt > 0 ? 0 : 2; } }
     snapT += dt;
     if (online && isAuth() && snapT >= 0.125) { snapT = 0; if (!mp.remotes || mp.remotes.size) pushSnap(); }
     for (let i = pouches.length - 1; i >= 0; i--) {
@@ -769,7 +822,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     update, boss: b, adds, home: HOME, registerBossRenderer, registerTelegraphStyle,
     state: () => ({
       auth: isAuth(), alive: b.alive, hp: Math.round(b.hp), maxHp: b.maxHp, players: b.players, state: b.state, cast: b.cast, castT: r2(b.castT),
-      x: r2(b.x), z: r2(b.z), tgt: b.tgtNr, me: net.myNr(), fightOn, whistleN: b.whistleN, mire: mire.on ? { nr: mire.nr, x: r2(mire.x), z: r2(mire.z) } : null,
+      x: r2(b.x), z: r2(b.z), tgt: b.tgtNr, me: net.myNr(), fightOn, takeover, whistleN: b.whistleN, mire: mire.on ? { nr: mire.nr, x: r2(mire.x), z: r2(mire.z) } : null,
       threat: [...threat.entries()].map(([nr, t]) => ({ nr, total: Math.round(t.total), recent: Math.round(t.recent) })),
       participants: [...participants], contrib: [...contrib],
       adds: adds.filter((e) => e.active).map((e) => ({ slot: e.slot, alive: e.alive, hp: Math.round(e.hp), x: r2(e.x), z: r2(e.z), rig: !!e.rig, tgt: e.tgtNr })),

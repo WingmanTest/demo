@@ -1,5 +1,6 @@
 // Still Here main-story vein (open world only): one continuous, persistent Act I story quest, "The Hunt for Death",
-// threaded across every playable Z1 area: Southern Road (Mabry Tull -> Rusk) -> Corrick market -> Pine-Hush Hollow -> Peat-Rack Cut.
+// threaded across every playable Z1 area: Southern Road (Mabry Tull -> Rusk) -> Corrick market -> Pine-Hush Hollow (Cullane Grist).
+// Dec 21 playtest: after Nesta Quill's lead the boss now waits at the FIRST objective (Pine-Hush Hollow) instead of a second ~400 m hike to Peat-Rack Cut.
 // Self-contained so Astra's Phase 18 (rigged residents) and Phase 20 (HUD) can restyle it later: it adds NO world geometry
 // (Corrick residents are Astra's rigged market cast; story spots only get a floating name / marker plate) and reuses the
 // existing road-stop quest tracker (#rsHud .rsq via roadStops.setStoryHud) and the top-left compass arrow (nav_map.js setTrack).
@@ -19,6 +20,8 @@ const PEAT = poi('Peat-Rack Cut') || { x: -580, z: 780 };
 export const SPOTS = {
   nesta: { x: -650.41, z: 1175.07, name: 'Nesta Quill', role: 'Market Keeper' },
   pine: { x: PINE.x, z: PINE.z, name: 'Pine-Hush Hollow', role: 'Carrier cairns' },
+  // Cullane Grist's clearing: Pine-Hush Hollow, a short step north-east of the carrier cairns (ow_boss.js reads spots.grist).
+  grist: { x: PINE.x + 9, z: PINE.z + 7, name: 'Pine-Hush Hollow', role: 'Cullane Grist' },
   peat: { x: PEAT.x, z: PEAT.z, name: 'Peat-Rack Cut', role: '' },
 };
 const MABRY = { x: -646.7, z: 1450, name: 'Mabry Tull' };
@@ -29,11 +32,11 @@ const LINES = {
   nestaEarly: 'Road dust still on you? Most carriers coming up from Pye\'s Bend stop at Mabry Tull\'s herb basket first, then Rusk\'s cart. Whatever news you\'re carrying north, bring it to me once you\'ve heard theirs.',
   nestaOffer: 'You came up the south road? Then you\'ve heard it too. Nine days ago a peat-cut crew of six went down to Peat-Rack Cut with their hounds and never came back up. Yesterday their hounds came home alone—torn, and pulling at nothing. And last night the night-watch saw dead standing on the racks, straight-backed, like someone had called them to their feet. Only the crowned dead stand.',
   nestaAfter: 'The crew\'s tally-boy ran west to Pine-Hush Hollow and never came back either. The carriers keep cairns there. If anyone saw where those hounds were driven, it\'s written in the stones. Go and read them.',
-  nestaDone: 'Pine-Hush Hollow, west through the black pines. Mind the cairns.',
+  nestaDone: 'Pine-Hush Hollow, west through the black pines. Mind the cairns—and whatever is keeping them.',
   pineLocked: 'Stacked carrier stones, each one scratched with a name. Nothing here means anything to you yet.',
-  pineRead: 'A tally-stick is wedged between the cairn stones, notched six times—one for each of the crew. Scratched beneath, in a hard overseer\'s hand: GRIST. Hound tracks circle the cairn, then run north-east, straight for Peat-Rack Cut. Cullane Grist has gathered the lost crew\'s hounds there.',
-  pineDone: 'The tally-stick still points the way: Peat-Rack Cut.',
-  gristDone: 'The overseer\'s Dominion crown lies shattered in the peat. Only the crowned dead stand—and the trail of crowned dead leads north, toward the road out of Corrick.',
+  pineRead: 'A tally-stick is wedged between the cairn stones, notched six times—one for each of the crew. Scratched beneath, in a hard overseer\'s hand: GRIST. Hound tracks circle the cairn, fresh ones, pressed deep. Cullane Grist has gathered the lost crew\'s hounds right here in the hollow.',
+  pineDone: 'The tally-stick still carries his name: GRIST.',
+  gristDone: 'The overseer\'s Dominion crown lies shattered among the cairn stones. Only the crowned dead stand—and the trail of crowned dead leads north, toward the road out of Corrick.',
 };
 
 const fresh = () => ({ v: 1, nesta: 'new', pine: 'new', grist: 'new' });
@@ -46,14 +49,14 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
   const road = () => (roadStops ? roadStops.state() : { mabry: 'new', rusk: 'new', fen: [], spool: [] });
 
   // ---------- stage ----------
-  // 1 Mabry (Southern Road) · 2 Rusk (Southern Road) · 3 Nesta Quill (Corrick market) · 4 Pine-Hush Hollow · 5 Peat-Rack Cut
+  // 1 Mabry (Southern Road) · 2 Rusk (Southern Road) · 3 Nesta Quill (Corrick market) · 4 Cullane Grist at Pine-Hush Hollow · 5 (legacy) · 6 done
+  // The cairns at Pine-Hush are now an optional read on the way to / during the boss step (their reward is kept).
   function stage() {
     const r = road();
     if (r.mabry !== 'done') return 1;
     if (r.rusk !== 'done') return 2;
     if (st.nesta !== 'done') return 3;
-    if (st.pine !== 'done') return 4;
-    if (st.grist !== 'done') return 5;
+    if (st.grist !== 'done') return 4;
     return 6;
   }
   function nearestOpen(list, flags) {
@@ -75,8 +78,7 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
       return { stage: 2, title: 'Dropped Spools', text: 'Find Rusk at his overturned cart, west verge', target: RUSK };
     }
     if (s === 3) return { stage: 3, title: 'Racks Without Cutters', text: st.nesta === 'heard' ? 'Hear Nesta Quill out at the Corrick market stalls' : 'Ask after the peat-cut crew at the Corrick market stalls', target: SPOTS.nesta };
-    if (s === 4) return { stage: 4, title: 'Cairns at Pine-Hush', text: 'Read the carrier cairns at Pine-Hush Hollow', target: SPOTS.pine };
-    if (s === 5) return { stage: 5, title: 'Peat-Rack Cut', text: 'Bring down Cullane Grist at Peat-Rack Cut (Group Encounter · 2–4 players)', target: SPOTS.peat };
+    if (s === 4) return { stage: 4, title: 'Grist at Pine-Hush', text: 'Bring down Cullane Grist at Pine-Hush Hollow (Group Encounter · 2–4 players)', target: SPOTS.grist };
     // Stage 6: Z1 vertical slice climax complete. The trail leads north out of Corrick (Zone 2 comes later).
     return { stage: 6, title: 'The Crown Shattered', text: 'Cullane Grist is down. The trail of crowned dead leads north, toward the road out of Corrick.', target: { name: 'Road north out of Corrick', x: SPOTS.peat.x, z: SPOTS.peat.z - 60 } };
   }
@@ -85,7 +87,7 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   function hudHtml() {
     const o = objective();
-    return '<h4>Main Story · ' + esc(VEIN_TITLE) + '</h4><div><b style="color:#f0c46a">' + esc(o.title) + '</b> <span style="color:var(--dim)">· ' + (o.stage >= 6 ? 'Z1 complete' : Math.min(o.stage, 5) + '/5') + '</span></div><div class="' + (o.stage >= 5 ? 'done' : '') + '">' + esc(o.text) + '</div>';
+    return '<h4>Main Story · ' + esc(VEIN_TITLE) + '</h4><div><b style="color:#f0c46a">' + esc(o.title) + '</b> <span style="color:var(--dim)">· ' + (o.stage >= 6 ? 'Z1 complete' : Math.min(o.stage, 4) + '/4') + '</span></div><div class="' + (o.stage >= 5 ? 'done' : '') + '">' + esc(o.text) + '</div>';
   }
   if (roadStops && roadStops.setStoryHud) roadStops.setStoryHud(hudHtml);
 
@@ -160,7 +162,7 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
   function openNesta() {
     const who = SPOTS.nesta.name + ' · ' + SPOTS.nesta.role, s = stage();
     if (s < 3) return showPanel(who, LINES.nestaEarly, [['Leave', closePanel, 'sec']]);
-    if (s > 3) return showPanel(who, st.pine === 'done' ? 'So it was Grist. Peat-Rack Cut, then. Take someone with you—nobody should walk down into that cut alone.' : LINES.nestaDone, [['Leave', closePanel, 'sec']]);
+    if (s > 3) return showPanel(who, s === 6 ? 'So it was Grist, out at Pine-Hush. And you brought him down.' : LINES.nestaDone, [['Leave', closePanel, 'sec']]);
     if (st.nesta === 'new') return showPanel(who, LINES.nestaOffer, [['Ask what happened next', () => { st.nesta = 'heard'; save(); openNesta(); }], ['Leave', closePanel, 'sec']]);
     return showPanel(who, LINES.nestaAfter, [['Take the Lead', completeNesta], ['Leave', closePanel, 'sec']]);
   }
@@ -170,14 +172,13 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     rpg.addCoin(REWARD.nesta.coin);
     ui.toast('Racks Without Cutters · +' + REWARD.nesta.xp + ' XP · +' + coinPlain(REWARD.nesta.coin));
     rpg.addXp(REWARD.nesta.xp);
-    showPanel(SPOTS.nesta.name + ' · ' + SPOTS.nesta.role, 'Racks Without Cutters complete. Next: read the carrier cairns at Pine-Hush Hollow.', [['Leave', closePanel]]);
+    showPanel(SPOTS.nesta.name + ' · ' + SPOTS.nesta.role, 'Racks Without Cutters complete. Next: west to Pine-Hush Hollow — Cullane Grist has the lost crew\'s hounds there. Take someone with you if you can.', [['Leave', closePanel]]);
     refreshTracker();
   }
   function openPine() {
     const who = 'Carrier Cairns · Pine-Hush Hollow', s = stage();
-    if (s < 4) return showPanel(who, LINES.pineLocked, [['Leave', closePanel, 'sec']]);
-    if (s === 6) return showPanel(who, LINES.gristDone, [['Leave', closePanel, 'sec']]);
-    if (s > 4) return showPanel(who, LINES.pineDone, [['Leave', closePanel, 'sec']]);
+    if (st.nesta !== 'done') return showPanel(who, LINES.pineLocked, [['Leave', closePanel, 'sec']]);
+    if (st.pine === 'done') return showPanel(who, s === 6 ? LINES.gristDone : LINES.pineDone, [['Leave', closePanel, 'sec']]);
     return showPanel(who, LINES.pineRead, [['Follow the Trail', completePine], ['Leave', closePanel, 'sec']]);
   }
   function completePine() {
@@ -186,20 +187,27 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     rpg.addCoin(REWARD.pine.coin);
     ui.toast('Cairns at Pine-Hush · +' + REWARD.pine.xp + ' XP · +' + coinPlain(REWARD.pine.coin));
     rpg.addXp(REWARD.pine.xp);
-    showPanel('Carrier Cairns · Pine-Hush Hollow', 'Cairns at Pine-Hush complete. Head to Peat-Rack Cut — Cullane Grist awaits.', [['Leave', closePanel]]);
+    showPanel('Carrier Cairns · Pine-Hush Hollow', st.grist === 'done' ? 'Cairns at Pine-Hush complete.' : 'Cairns at Pine-Hush complete. Cullane Grist is here in the hollow.', [['Leave', closePanel]]);
     refreshTracker();
   }
-  // Stage 5 climax: ow_boss.js calls this when this player gets kill credit on Cullane Grist.
-  // Only a player standing on Stage 5 gets the quest XP + coin; the completion is saved to localStorage.
+  // Climax: ow_boss.js calls this when this player gets kill credit on Cullane Grist.
+  // Only a player standing on the boss step (Stage 4, Nesta's lead taken) gets the quest XP + coin; saved to localStorage.
+  // The optional cairn read's reward (Cairns at Pine-Hush) is granted here too if the player never read them, so no XP/silver is lost.
   function completeGrist() {
-    if (stage() !== 5 || st.grist === 'done') return null;
+    if (stage() !== 4 || st.grist === 'done') return null;
+    let pineBonus = null;
+    if (st.pine !== 'done') {
+      st.pine = 'done'; pineBonus = { xp: REWARD.pine.xp, coin: REWARD.pine.coin };
+      rpg.addCoin(REWARD.pine.coin); rpg.addXp(REWARD.pine.xp);
+      ui.toast('Cairns at Pine-Hush · +' + REWARD.pine.xp + ' XP · +' + coinPlain(REWARD.pine.coin));
+    }
     st.grist = 'done'; save();
     rpg.addCoin(GRIST_REWARD.coin);
     ui.toast('The Hunt for Death · Cullane Grist · +' + GRIST_REWARD.xp + ' XP · +' + coinPlain(GRIST_REWARD.coin));
     rpg.addXp(GRIST_REWARD.xp);
-    setTimeout(() => { if (!panel && player.alive) showPanel('The Hunt for Death · Peat-Rack Cut', LINES.gristDone, [['Leave', closePanel]]); }, 2600);
+    setTimeout(() => { if (!panel && player.alive) showPanel('The Hunt for Death · Pine-Hush Hollow', LINES.gristDone, [['Leave', closePanel]]); }, 2600);
     refreshTracker(); syncCompass();
-    return { xp: GRIST_REWARD.xp, coin: GRIST_REWARD.coin };
+    return { xp: GRIST_REWARD.xp, coin: GRIST_REWARD.coin, pineBonus };
   }
   function interact() {
     if (panel || !target || !player.alive) return;
@@ -215,7 +223,7 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
   function marker(k) {
     const s = stage();
     if (k === 'nesta') { if (s < 3) return ''; if (s === 3) return st.nesta === 'heard' ? '!' : '?'; return ''; }
-    if (s === 4) return '!';
+    if (st.nesta === 'done' && st.pine !== 'done') return st.grist === 'done' ? '?' : '!';
     return '';
   }
   let hudT = 0;

@@ -70,6 +70,20 @@ export const CAMPS = [
   { id: 'peat_cut', name: 'Peat-Cut Bank', x: -631.5, z: 1384, members: [['pulled_hound', 2, 0, 0], ['brush_prowler', 3, 3.4, -2.2]] },
   { id: 'west_hollow', name: 'West Hollow', x: -670.5, z: 1356, members: [['moor_stray', 3, 0, 0], ['brush_prowler', 3, -3.2, -2.6]] },
   { id: 'north_scrub', name: 'North Scrub', x: -632, z: 1236, members: [['brush_prowler', 4, 0, 0], ['pulled_hound', 3, 3.4, 2.2], ['moor_stray', 4, -2.8, 3]] },
+  // Dec 21 playtest: Corrick felt empty ("like a walking simulator"). Extra roadside & flanking packs along the player's route
+  // arrival -> Mabry -> Rusk -> Corrick town -> west to Pine-Hush Hollow (Cullane Grist). Same rules: >= 15 m off the south road
+  // centre, clear of Mabry / Rusk / their pickups and the Corrick market stalls; levels rise from Lv 1 near arrival to Lv 4 near the boss.
+  { id: 'arrival_east', name: 'Arrival East Reeds', x: -631, z: 1562, members: [['moor_stray', 1, 0, 0], ['pulled_hound', 1, 3, 2.2]] },
+  { id: 'arrival_west', name: 'Arrival West Scrub', x: -670, z: 1552, members: [['pulled_hound', 1, 0, 0], ['moor_stray', 1, -3, -2]] },
+  { id: 'mabry_east', name: 'Mabry East Bank', x: -629, z: 1470, members: [['pulled_hound', 2, 0, 0], ['moor_stray', 1, 3.2, -2.4]] },
+  { id: 'lane_west', name: 'West Lane Brush', x: -672, z: 1418, members: [['moor_stray', 2, 0, 0], ['pulled_hound', 2, -3, 2.4]] },
+  { id: 'rusk_east', name: 'Rusk East Ditch', x: -630, z: 1322, members: [['pulled_hound', 2, 0, 0], ['brush_prowler', 3, 3, 2.4]] },
+  { id: 'rusk_north_west', name: 'Rusk North-West Rise', x: -673, z: 1272, members: [['moor_stray', 3, 0, 0], ['pulled_hound', 2, -3.2, -2.2]] },
+  { id: 'south_gate_east', name: 'South Gate East', x: -630, z: 1258, members: [['brush_prowler', 3, 0, 0], ['moor_stray', 3, 3, -2.4]] },
+  { id: 'pine_trail_1', name: 'Pine Trail Verge', x: -724, z: 1102, members: [['pulled_hound', 3, 0, 0], ['moor_stray', 3, -2.8, 2.6]] },
+  { id: 'pine_trail_2', name: 'Black Pine Stand', x: -806, z: 1118, members: [['brush_prowler', 3, 0, 0], ['pulled_hound', 4, 3.2, 2]] },
+  { id: 'pine_trail_3', name: 'Hollow Approach', x: -872, z: 1016, members: [['pulled_hound', 4, 0, 0], ['brush_prowler', 4, -3, -2.4], ['moor_stray', 3, 2.6, -2.8]] },
+  { id: 'hollow_flank', name: 'Pine-Hush Flank', x: -944, z: 922, members: [['brush_prowler', 4, 0, 0], ['pulled_hound', 4, -3.2, 2.2]] },
 ];
 
 const BASIC_CD = 0.45;          // basic attack cadence (matches the swing animation)
