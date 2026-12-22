@@ -15,21 +15,12 @@ import { makeAnimator } from 'sh/burden_loader';
 import { bus } from 'sh/events';
 import { formatCoin } from 'sh/rpg';
 import { KINDS, copperRangeFor } from 'sh/ow_combat';
+import { getZoneBoss } from 'sh/zone_templates';
 
-export const BOSS = {
-  id: 'ow_boss_cullane_grist', name: 'Cullane Grist', level: 5, hpSolo: 650, perExtra: 0.6, maxPlayers: 4,
-  scaleRange: 35, engageRange: 28, aggroRadius: 13, leashRadius: 46, creditRange: 40,
-  defense: 14, radius: 0.95, height: 2.45, speed: 3.1, bodyScale: 1.3,
-  sweepArcDeg: 110, sweepReach: 4.8, sweepTele: 0.8, sweepDmg: 40,
-  mireTele: 1.0, mireRadius: 2.7, mireDmg: 58, mireEvery: 11,
-  whistleAt: [0.70, 0.35], houndLevel: 5,
-  meleeRange: 3.0, meleeDmg: 24, meleeTele: 0.6, meleeCd: 2.3,
-  xp: 220, coinMin: 400, coinMax: 650, respawn: 105,
-};
-export const LOOT_ROLL = [
-  { id: 'corded_girdle', chance: 0.25 }, { id: 'lantern_charm', chance: 0.25 }, { id: 'grist_iron_knife', chance: 0.20 },
-];
-const CAST_NAME = { sweep: 'Cut-Hook Sweep', whistle: 'Whistle Up the Pack', mire: 'Mire Drag', melee: '' };
+const Z1_BOSS = getZoneBoss('Z1');
+export const BOSS = Z1_BOSS.config;
+export const LOOT_ROLL = Z1_BOSS.lootRoll;
+const CAST_NAME = Z1_BOSS.castNames;
 
 export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes, targeting, owCombat, storyVein, mp }) {
   const gy = (x, z) => level.terrainY(x, z);

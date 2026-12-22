@@ -21,6 +21,8 @@ import { loadBurdenModel } from 'sh/burden';
 import { Multiplayer } from 'sh/mp';
 import { initMusic } from 'sh/music';
 import { createFootsteps } from 'sh/footsteps';
+import { createAudioSfx } from 'sh/audio_sfx';
+import { createSaveSync } from 'sh/save_sync';
 import { initVoice } from 'sh/voice';
 import { DayNightCycle } from 'sh/daynight';
 import { OpenWorldLevel, OpenWorldBuilder } from 'sh/openworld';
@@ -191,6 +193,10 @@ async function boot() {
   if (isOpenWorld && owCombat && rpg && skills) { try { owBoss = createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes, targeting, owCombat, storyVein, mp }); } catch (e) { console.warn('[ow boss] skipped:', e); } }
   window.__game.owBoss = owBoss;
   try { footsteps = createFootsteps({ music, player, ui, isOpenWorld, qs: DBG.qs }); window.__game.footsteps = footsteps; } catch (e) { console.warn('[footsteps] skipped:', e); }
+  let sfx = null;
+  try { sfx = createAudioSfx({ music, footsteps, player, isOpenWorld, qs: DBG.qs }); window.__game.sfx = sfx; } catch (e) { console.warn('[sfx] skipped:', e); }
+  let saveSync = null;
+  try { saveSync = createSaveSync(); window.__game.saveSync = saveSync; } catch (e) { console.warn('[saveSync] skipped:', e); }
   // boss death -> collapse -> scripted death
   bus.on('foeDied', async (d) => {
     if (d.foe.kind !== 'boss') return;
@@ -293,7 +299,8 @@ async function boot() {
       targeting.update(dt, player, foes, input);
       tele.update(dt); collapse.update(dt); quest.update(dt, time); death.update(dt);
     } else { quest.update(0, time); if (mp && mp.active) { foes.update(dt, ctx); tele.update(dt); } }
-    if (footsteps) footsteps.update(dt, dlg);   // distance-synced footsteps; silent while idle, dodging, dead, locked or in dialogue
+    if (footsteps) footsteps.update(dt, dlg);
+    if (sfx) sfx.update(dt);   // distance-synced footsteps; silent while idle, dodging, dead, locked or in dialogue
 
     // camera + view-dependent UI
     const py = level.terrainY(player.x, player.z);

@@ -15,7 +15,9 @@ export class Net {
     const custom = qs.get('room');
     this.openWorld = !!(opts && opts.openWorld);
     this.roomBase = this.openWorld ? (custom ? custom + '-ow' : (N.openWorldRoom || 'openworld')) : (custom || N.room); this.roomIdx = 1; this.roomName = '';
-    this.maxPlayers = Math.max(1, Math.min(4, parseInt(qs.get('maxp') || N.maxPlayers, 10) || N.maxPlayers));
+    const defMax = this.openWorld ? (N.openWorldMaxPlayers || 20) : N.maxPlayers;
+    const maxCap = this.openWorld ? 20 : 4;
+    this.maxPlayers = Math.max(1, Math.min(maxCap, parseInt(qs.get('maxp') || defMax, 10) || defMax));
     this.myNr = 0; this.masterNr = 0; this.name = '';
     this.joining = false; this.everJoined = false; this.retries = 0; this.dead = false; this.err = '';
     // callbacks (set by mp.js)

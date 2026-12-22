@@ -111,7 +111,7 @@ export const CFG = {
     appVersion: 'still-here-mp1',       // clients only meet when this matches (bump when the wire format changes)
     region: 'usw',                      // fixed region so everyone lands in the same place (usw = US West / San Jose); override with ?region=
     nameServer: 'wss://ns.photonengine.io:443',   // 443 so it passes strict networks; Photon then hands out :443 master/game addresses
-    room: 'prologue', maxPlayers: 4,
+    room: 'prologue', maxPlayers: 4, openWorldMaxPlayers: 20,
     sendHz: 12.5,                       // local player state
     foeHz: 10,                          // enemy snapshots (master only)
     interpDelay: 0.12,                  // render remote things this far in the past (s)

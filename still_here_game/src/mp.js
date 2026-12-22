@@ -89,8 +89,9 @@ export class Multiplayer {
     // stand beside the others instead of inside them (only if we have not moved from the spawn yet)
     const p = this.player, sp = this.spawnAt || this.quest.checkpoint;
     if (!this.joinedOnce && Math.hypot(p.x - sp.x, p.z - sp.z) < 0.6) {
-      const slot = [...net.actors()].map((a) => a.actorNr).sort((x, y) => x - y).indexOf(net.myNr), offs = [0, 1.1, -1.1, 2.2][Math.max(0, slot) % 4];
-      this.level.moveCircle(p, offs, 0, CFG.player.radius); p._ax = p.x; p._az = p.z;
+      const slot = Math.max(0, [...net.actors()].map((a) => a.actorNr).sort((x, y) => x - y).indexOf(net.myNr));
+      const offsX = [0, 1.1, -1.1, 2.2, -2.2][slot % 5], offsZ = Math.floor(slot / 5) * 1.15;
+      this.level.moveCircle(p, offsX, offsZ, CFG.player.radius); p._ax = p.x; p._az = p.z;
     }
     this.joinedOnce = true; this.lastSent = null; this.sendPlayer(performance.now() / 1000, true);
     this.setChip('online');
@@ -214,7 +215,7 @@ export class Multiplayer {
   // for tests / debugging
   info() {
     const net = this.net, r = [...this.remotes.values()].map((q) => ({ nr: q.nr, name: q.name, x: +q.x.toFixed(2), z: +q.z.toFixed(2), yaw: +q.yaw.toFixed(2), state: q.state, hp: q.hp, clip: q.clip, have: q.have, atkN: q.atk.n, buf: q.buf.length }));
-    return { status: net.status, room: net.roomName, me: net.myNr, master: net.masterNr, isMaster: net.isMaster, authority: this.authority, count: net.playerCount(), remotes: r, name: net.name, stats: this.stats, rtt: net.rtt(), err: net.err, log: net.log.slice(-12),
+    return { status: net.status, room: net.roomName, maxPlayers: net.maxPlayers, me: net.myNr, master: net.masterNr, isMaster: net.isMaster, authority: this.authority, count: net.playerCount(), remotes: r, name: net.name, stats: this.stats, rtt: net.rtt(), err: net.err, log: net.log.slice(-12),
       foes: this.foes.list.map((f) => ({ i: f.idx, k: f.kind, s: f.state, hp: Math.round(f.hp * 10) / 10, x: +f.x.toFixed(2), z: +f.z.toFixed(2), auth: f.authority, t: f.tgt ? (f.tgt === this.player ? 'me' : f.tgt.nr) : null })) };
   }
 }

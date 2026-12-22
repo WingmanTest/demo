@@ -7,6 +7,7 @@
 // soc_pacc (invite accepted), soc_pdec (invite declined), soc_pleave (left the party). Older clients ignore unknown "k" values.
 // Exposed at window.__game.social.
 
+import { bus } from 'sh/events';
 import { CFG } from 'sh/config';
 
 export const NAME_KEY = 'sh_player_name_v1';
@@ -587,12 +588,14 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
         const t = clean(d.t, CHAT_MAX); if (!t) return;
         showBubble(nr, t); bubbles.get(nr).el.classList.add('wh');
         pushLog({ from: nr, name: nameOf(nr), text: t, t: Date.now(), whisper: true });
+        try { bus.emit('social:whisper', { from: nr, name: nameOf(nr) }); } catch (e) {}
         break;
       }
       case 'soc_pinv': {
         if (partyId && d.p && d.p === partyId) return;
         inviteIn = { nr, name: clean(d.n, NAME_MAX) || nameOf(nr), partyId: clean(d.p, 40), until: now + 45 };
         showInvite();
+        try { bus.emit('social:invite', { from: nr, name: inviteIn.name }); } catch (e) {}
         break;
       }
       case 'soc_pacc': {
@@ -837,16 +840,17 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       if (r.lbl) r.lbl.style.display = 'none';
       const p = plateFor(nr);
       if (!r.have) { p.el.style.display = 'none'; continue; }
+      const d = Math.hypot(r.x - player.x, r.z - player.z);
+      const fade = d <= 30 ? 1 : Math.max(0, 1 - (d - 30) / 35);
+      if (fade <= 0.02) { if (p.el.style.display !== 'none') p.el.style.display = 'none'; continue; }
       const m = meta.get(nr);
       const party = isPartyNr(nr);
-      const d = Math.hypot(r.x - player.x, r.z - player.z);
       const txt = (party ? '\u2605 ' : '') + (m && m.name ? m.name : r.name) + ' \u00b7 Lv ' + (m ? m.level : '?');
       if (p.tx.textContent !== txt) p.tx.textContent = txt;
       p.el.classList.toggle('party', party);
       const hp = m ? m.hp : r.hp, mhp = m ? m.maxHp : r.maxHp;
-      p.hpEl.style.width = (100 * Math.max(0, Math.min(1, hp / (mhp || 1)))) + '%';
-      const fade = d <= 30 ? 1 : Math.max(0, 1 - (d - 30) / 35);
-      if (fade <= 0.02) { p.el.style.display = 'none'; continue; }
+      const wPct = Math.round(100 * Math.max(0, Math.min(1, hp / (mhp || 1)))) + '%';
+      if (p.hpEl.style.width !== wPct) p.hpEl.style.width = wPct;
       placeOver(p.el, r.x, r.z, HEAD + 0.42, 0, fade);
     }
     for (const [nr, p] of plates) if (!remotes().has(nr)) p.el.style.display = 'none';

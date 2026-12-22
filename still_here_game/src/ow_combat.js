@@ -11,80 +11,28 @@ import { dressRoad } from './encounter15.js?v=1';
 import * as THREE from 'three';
 import { bus } from 'sh/events';
 import { formatCoin } from 'sh/rpg';
+import { getMergedEnemyKinds, getAllCamps, getAllSafeSpots } from 'sh/zone_templates';
 
 export const ROAD_X = -650;
-// Safe roadside spots used when the player falls (all on the road, well away from camp aggro).
-export const SAFE_SPOTS = [
-  { x: -650, z: 1580, name: 'the southern road' },
-  { x: -650, z: 1470, name: 'the road by Mabry Tull' },
-  { x: -650, z: 1330, name: "the road by Rusk's cart" },
-  { x: -650, z: 1232, name: 'the road south of Corrick' },
-];
+// Safe roadside & zone respawn spots (data-driven from sh/zone_templates: Z1 Corrick + Z2 Vessmoor Bog-Beds).
+export const SAFE_SPOTS = getAllSafeSpots();
 
-// ---------- enemy kinds ----------
-// stats at level 1; each extra level adds hp/attack/defense. copper in copper units.
-export const KINDS = {
-  pulled_hound: {
-    kind: 'pulled_hound', name: 'Pulled Hound', shape: 'hound', hp: 50, hpPerLv: 22, attack: 7, atkPerLv: 2.2, defense: 3, defPerLv: 2,
-    xp: 16, xpPerLv: 6, speed: 3.5, radius: 0.55, height: 1.05, scale: 1.3,
-    loot: [
-      { id: 'hound_pelt', chance: 0.55 }, { id: 'cracked_fang', chance: 0.30 }, { id: 'salve', chance: 0.12 },
-      { id: 'peatcutter_axe', chance: 0.02 }, { id: 'corded_girdle', chance: 0.02 },
-    ],
-  },
-  moor_stray: {
-    kind: 'moor_stray', name: 'Moor Stray', shape: 'hound', hp: 42, hpPerLv: 19, attack: 6, atkPerLv: 2, defense: 2, defPerLv: 2,
-    xp: 14, xpPerLv: 5, speed: 3.8, radius: 0.5, height: 0.95, scale: 1.15,
-    loot: [
-      { id: 'hound_pelt', chance: 0.40 }, { id: 'bog_sinew', chance: 0.35 }, { id: 'broth', chance: 0.12 },
-      { id: 'corded_girdle', chance: 0.015 }, { id: 'lantern_charm', chance: 0.015 },
-    ],
-  },
-  brush_prowler: {
-    kind: 'brush_prowler', name: 'Brush Prowler', shape: 'prowler', hp: 66, hpPerLv: 26, attack: 9, atkPerLv: 2.6, defense: 5, defPerLv: 2.5,
-    xp: 22, xpPerLv: 7, speed: 3.3, radius: 0.62, height: 1.2, scale: 1.4,
-    loot: [
-      { id: 'bog_sinew', chance: 0.45 }, { id: 'cracked_fang', chance: 0.40 }, { id: 'wire_scrap', chance: 0.25 }, { id: 'salve', chance: 0.15 },
-      { id: 'peatcutter_axe', chance: 0.03 }, { id: 'lantern_charm', chance: 0.03 },
-    ],
-  },
-};
+// ---------- enemy kinds (merged from sh/zone_templates) ----------
+export const KINDS = getMergedEnemyKinds();
 
-// Coin drops by level (copper units), approved Z1 Lv 1-5 sheet: Lv 1 25-55c, Lv 2 40-80c, Lv 3 60c-1s 10c,
-// Lv 4 90c-1s 60c, Lv 5+ 1s 20c-2s. Copper and silver only, never direct gold.
+// Coin drops by level (copper units), approved Z1 Lv 1-5 sheet + Z2 Lv 6+ progression.
+// Copper and silver only, never direct gold.
 export function copperRangeFor(level) {
   if (level <= 1) return [25, 55];
   if (level === 2) return [40, 80];
   if (level === 3) return [60, 110];
   if (level === 4) return [90, 160];
-  return [120, 200];
+  if (level === 5) return [120, 200];
+  return [150, 250];
 }
 
-// ---------- camps along the sides of the southern Corrick road ----------
-// Road runs north from the prologue arrival (-650, 1580) toward Corrick (z 1150). Mabry Tull (-646.7, 1450) with Fen-Rime at
-// z 1444..1422, Rusk (-653.3, 1310) with spools at z 1304..1284. Every spawn is >= 15 m off the road centre and every camp
-// centre is >= 50 m from Mabry, Rusk and their pickups, so aggro (11-13 m) never reaches the road stops.
-export const CAMPS = [
-  { id: 'ditch_south', name: 'South Ditch', x: -632.5, z: 1531, members: [['pulled_hound', 1, 0, 0], ['moor_stray', 1, 3.2, 2.4]] },
-  { id: 'west_verge', name: 'West Verge Brush', x: -668.5, z: 1496, members: [['moor_stray', 1, 0, 0], ['pulled_hound', 2, -3, 2.6]] },
-  { id: 'peat_cut', name: 'Peat-Cut Bank', x: -631.5, z: 1384, members: [['pulled_hound', 2, 0, 0], ['brush_prowler', 3, 3.4, -2.2]] },
-  { id: 'west_hollow', name: 'West Hollow', x: -670.5, z: 1356, members: [['moor_stray', 3, 0, 0], ['brush_prowler', 3, -3.2, -2.6]] },
-  { id: 'north_scrub', name: 'North Scrub', x: -632, z: 1236, members: [['brush_prowler', 4, 0, 0], ['pulled_hound', 3, 3.4, 2.2], ['moor_stray', 4, -2.8, 3]] },
-  // Dec 21 playtest: Corrick felt empty ("like a walking simulator"). Extra roadside & flanking packs along the player's route
-  // arrival -> Mabry -> Rusk -> Corrick town -> west to Pine-Hush Hollow (Cullane Grist). Same rules: >= 15 m off the south road
-  // centre, clear of Mabry / Rusk / their pickups and the Corrick market stalls; levels rise from Lv 1 near arrival to Lv 4 near the boss.
-  { id: 'arrival_east', name: 'Arrival East Reeds', x: -631, z: 1562, members: [['moor_stray', 1, 0, 0], ['pulled_hound', 1, 3, 2.2]] },
-  { id: 'arrival_west', name: 'Arrival West Scrub', x: -670, z: 1552, members: [['pulled_hound', 1, 0, 0], ['moor_stray', 1, -3, -2]] },
-  { id: 'mabry_east', name: 'Mabry East Bank', x: -629, z: 1470, members: [['pulled_hound', 2, 0, 0], ['moor_stray', 1, 3.2, -2.4]] },
-  { id: 'lane_west', name: 'West Lane Brush', x: -672, z: 1418, members: [['moor_stray', 2, 0, 0], ['pulled_hound', 2, -3, 2.4]] },
-  { id: 'rusk_east', name: 'Rusk East Ditch', x: -630, z: 1322, members: [['pulled_hound', 2, 0, 0], ['brush_prowler', 3, 3, 2.4]] },
-  { id: 'rusk_north_west', name: 'Rusk North-West Rise', x: -673, z: 1272, members: [['moor_stray', 3, 0, 0], ['pulled_hound', 2, -3.2, -2.2]] },
-  { id: 'south_gate_east', name: 'South Gate East', x: -630, z: 1258, members: [['brush_prowler', 3, 0, 0], ['moor_stray', 3, 3, -2.4]] },
-  { id: 'pine_trail_1', name: 'Pine Trail Verge', x: -724, z: 1102, members: [['pulled_hound', 3, 0, 0], ['moor_stray', 3, -2.8, 2.6]] },
-  { id: 'pine_trail_2', name: 'Black Pine Stand', x: -806, z: 1118, members: [['brush_prowler', 3, 0, 0], ['pulled_hound', 4, 3.2, 2]] },
-  { id: 'pine_trail_3', name: 'Hollow Approach', x: -872, z: 1016, members: [['pulled_hound', 4, 0, 0], ['brush_prowler', 4, -3, -2.4], ['moor_stray', 3, 2.6, -2.8]] },
-  { id: 'hollow_flank', name: 'Pine-Hush Flank', x: -944, z: 922, members: [['brush_prowler', 4, 0, 0], ['pulled_hound', 4, -3.2, 2.2]] },
-];
+// ---------- camps (data-driven from sh/zone_templates: 16 Z1 Corrick packs + Z2 handoff packs) ----------
+export const CAMPS = getAllCamps();
 
 const BASIC_CD = 0.45;          // basic attack cadence (matches the swing animation)
 const SKILL_REACH = 4.4;        // single-target skill reach (edge distance)

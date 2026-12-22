@@ -2,6 +2,8 @@
 // Self-contained so Astra's Phase 18 (rigged NPC / stall replacement) and Phase 20 (HUD / inventory / vendor UI) can swap
 // the placeholder props and the DOM panels here without touching gameplay code elsewhere.
 // Placeholder props are plain primitives in the game's dark-fantasy palette, seated on level.terrainY and bent with gfx materials.
+import { bus } from 'sh/events';
+import { exportSaveCode, validateSaveCode, importSaveCode } from 'sh/save_sync';
 import * as THREE from 'three';
 import { formatCoinHtml, formatCoin as coinPlain, ITEMS as RPG_ITEMS } from 'sh/rpg';
 
@@ -46,7 +48,7 @@ const fresh = () => ({ v: 1, mabry: 'new', rusk: 'new', fen: [0, 0, 0, 0, 0], sp
 export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = null }) {
   let st = fresh();
   try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const p = JSON.parse(raw); if (p && p.v === 1) st = Object.assign(fresh(), p); } } catch (e) { /* storage blocked: session only */ }
-  const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); } catch (e) { /* ignore */ } };
+  const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); bus.emit('roadStops:save'); } catch (e) { /* ignore */ } };
 
   // Strip legacy economy fields from the quest save once rpg.js has migrated them (rpg is created first in main.js).
   if (rpg && (st.copper !== undefined || st.bag !== undefined || st.gear !== undefined || st.owned !== undefined)) { delete st.copper; delete st.bag; delete st.gear; delete st.owned; save(); }
@@ -197,6 +199,11 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     '#rsDrawer .skcard.locked{opacity:.62}',
     '#rsDrawer .skcard .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}',
     '#rsDrawer .skcard .top b{font-size:13px;color:var(--bone)}#rsDrawer .skcard .top span{font-size:10px;color:var(--dim);white-space:nowrap}',
+      '#rsDrawer .svbox{padding:10px;margin-top:8px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(232,223,200,.14)}',
+      '#rsDrawer .svstat{font-size:11.5px;color:#a8e070;margin-bottom:4px;font-weight:600}',
+      '#rsDrawer .svta{width:100%;min-height:66px;margin:6px 0;padding:8px;border-radius:8px;border:1px solid rgba(232,223,200,.24);background:rgba(6,8,12,.82);color:var(--bone);font:500 11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;-webkit-user-select:text;user-select:text;touch-action:manipulation;resize:none}',
+      '#rsDrawer .svrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}#rsDrawer .svrow button{flex:1;min-width:110px}',
+      '#rsDrawer .svmsg{font-size:11px;margin-top:6px;line-height:1.35;color:var(--dim)}#rsDrawer .svmsg.ok{color:#a8e070}#rsDrawer .svmsg.err{color:#e07b6a}',
     '#rsDrawer .skcard .tag{display:inline-block;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:1px 5px;border-radius:5px;margin-left:5px;border:1px solid rgba(201,154,74,.5);color:var(--amber);vertical-align:1px}',
     '#rsDrawer .skcard .tag.ult{border-color:rgba(195,166,255,.6);color:#c3a6ff}#rsDrawer .skcard .tag.var{border-color:rgba(232,223,200,.3);color:var(--dim)}',
     '#rsDrawer .skcard p{margin:4px 0 0;font-size:11.5px;line-height:1.38;color:var(--ink)}',
@@ -310,7 +317,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     st.mabry = 'done'; st.fen = [1, 1, 1, 1, 1]; save(); syncPickups();
     rpg.addCoin(QUEST_COIN.mabry); rpg.addItem('broth', 2); const where = rpg.giveGear('shoulders');
     ui.toast('Curtain-Herb · +' + coinText(QUEST_COIN.mabry) + ' · 2x Smoked Peat-Broth' + (where === 'bag' ? ' · Shoulder Wrap added to bag' : ''));
-    rpg.addXp(QUEST_XP.mabry);
+    rpg.addXp(QUEST_XP.mabry); try { bus.emit('story:stage', { key: 'mabry', stage: 2 }); } catch (e) {}
     panel = 'mabry'; dlg.innerHTML = ''; const who = mk('div', null, dlg); who.className = 'who'; who.textContent = 'Mabry Tull · Herb-Cutter';
     const tx = mk('div', null, dlg); tx.className = 'tx'; tx.textContent = 'Curtain-Herb complete. ' + LINES.mabryDone; const row = mk('div', null, dlg); row.className = 'row'; row.append(btn('Leave', closePanel));
     refreshHud();
@@ -319,7 +326,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     st.rusk = 'done'; st.spool = [1, 1, 1, 1]; st.discount = true; save(); syncPickups();
     rpg.addCoin(QUEST_COIN.rusk); const where = rpg.giveGear('wrists');
     ui.toast('Dropped Spools · +' + coinText(QUEST_COIN.rusk) + ' · 10% off at Rusk\'s cart' + (where === 'bag' ? ' · Wrist-Wraps added to bag' : ''));
-    rpg.addXp(QUEST_XP.rusk);
+    rpg.addXp(QUEST_XP.rusk); try { bus.emit('story:stage', { key: 'rusk', stage: 3 }); } catch (e) {}
     openPanel('rusk');
   }
   // Rusk's Sell tab: only unequipped bag stacks are listed, so worn gear can never be sold from here.
@@ -417,16 +424,107 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     const ft = mk('div', null, drawer); ft.className = 'ft';
     ft.textContent = 'Numbers use your current stats (Lv ' + lv + '). Damage shown vs 0 Defense, no crit; crit in brackets. Math only: animations, effects and the action bar come with Astra\'s phases.';
   }
+  let svDraft = '', svPending = null, svMsg = '', svMsgCls = '';
+  function fmtAgo(ts) {
+    if (!ts) return 'Not yet';
+    const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+    if (s < 10) return 'Just now';
+    if (s < 60) return s + 's ago';
+    const m = Math.round(s / 60);
+    if (m < 60) return m + 'm ago';
+    return Math.round(m / 60) + 'h ago';
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(() => true).catch(() => fallbackCopy(text));
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+  function fallbackCopy(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy');
+      ta.remove(); return ok;
+    } catch (e) { return false; }
+  }
+  function renderSaveTab() {
+    const sync = window.__game && window.__game.saveSync;
+    const stInfo = sync ? sync.getStatus() : null;
+    const exp = sync ? sync.exportCode() : exportSaveCode();
+    const box1 = mk('div', null, drawer); box1.className = 'svbox';
+    const stat = mk('div', null, box1); stat.className = 'svstat';
+    stat.textContent = '● Auto-Save Active' + (stInfo ? ' · Saved ' + fmtAgo(stInfo.lastSavedAt) : '');
+    const info = mk('div', null, box1); info.className = 'note';
+    info.textContent = exp.summary.name + ' · Lv ' + exp.summary.level + ' · ' + coinText(exp.summary.copper) + ' · Story Stage ' + exp.summary.storyStage + ' (' + exp.bytes + ' chars)';
+    const outTa = mk('textarea', null, box1); outTa.className = 'svta'; outTa.readOnly = true; outTa.value = exp.code;
+    outTa.addEventListener('focus', () => { try { outTa.select(); } catch (e) {} });
+    const row1 = mk('div', null, box1); row1.className = 'svrow';
+    row1.append(btn('Copy Save Code', () => {
+      copyText(exp.code).then((ok) => {
+        svMsg = ok ? 'Save code copied! Paste it on any other phone or browser to restore.' : 'Tap the code box above and copy manually.';
+        svMsgCls = ok ? 'ok' : '';
+        ui.toast(ok ? 'Save code copied' : 'Select and copy the save code');
+        renderDrawer();
+      });
+    }));
+
+    const box2 = mk('div', null, drawer); box2.className = 'svbox';
+    const h = mk('h5', null, box2); h.textContent = 'Load Save Code'; h.style.marginTop = '0';
+    const note2 = mk('div', null, box2); note2.className = 'note';
+    note2.textContent = 'Paste a Save Code from another device to restore your level, coin, gear, skills and story stage.';
+    const inTa = mk('textarea', null, box2); inTa.className = 'svta'; inTa.placeholder = 'Paste SH1.... code here'; inTa.value = svDraft;
+    inTa.addEventListener('input', () => { svDraft = inTa.value; svPending = null; });
+    const row2 = mk('div', null, box2); row2.className = 'svrow';
+    if (!svPending) {
+      row2.append(btn('Preview & Restore', () => {
+        const v = validateSaveCode(inTa.value);
+        if (!v.ok) { svMsg = v.error; svMsgCls = 'err'; svPending = null; renderDrawer(); return; }
+        svPending = { code: inTa.value, summary: v.summary };
+        svMsg = 'Ready to restore ' + v.summary.name + ' · Lv ' + v.summary.level + ' · ' + coinText(v.summary.copper) + ' · Stage ' + v.summary.storyStage + '. Tap Confirm Restore to apply.';
+        svMsgCls = 'ok';
+        renderDrawer();
+      }));
+    } else {
+      row2.append(btn('Confirm Restore', () => {
+        const res = importSaveCode(svPending.code);
+        if (!res.ok) { svMsg = res.error; svMsgCls = 'err'; svPending = null; renderDrawer(); return; }
+        svPending = null; svDraft = '';
+        ui.toast('Save restored! Reloading…');
+        setTimeout(() => location.reload(), 350);
+      }));
+      row2.append(btn('Cancel', () => { svPending = null; svMsg = ''; svMsgCls = ''; renderDrawer(); }, 'sec'));
+    }
+    if (svMsg) { const m = mk('div', null, box2); m.className = 'svmsg ' + svMsgCls; m.textContent = svMsg; }
+
+    const sfx = window.__game && window.__game.sfx;
+    if (sfx && sfx.enabled) {
+      const box3 = mk('div', null, drawer); box3.className = 'svbox';
+      const h3 = mk('h5', null, box3); h3.textContent = 'Audio & Ambience'; h3.style.marginTop = '0';
+      const row3 = mk('div', null, box3); row3.className = 'svrow';
+      row3.append(btn(sfx.muted ? 'Unmute Sound & Ambience' : 'Mute Sound & Ambience', () => {
+        const m = sfx.toggleMute();
+        ui.toast(m ? 'Audio muted' : 'Audio unmuted');
+        renderDrawer();
+      }, sfx.muted ? 'sec' : ''));
+    }
+    const ft = mk('div', null, drawer); ft.className = 'ft';
+    ft.textContent = 'Progress auto-saves locally on every change. Copy your Save Code anytime to back up or switch devices.';
+  }
   function renderDrawer() {
     const sn = rpg.getSnapshot(), eq = sn.equipment;
     drawer.innerHTML = '';
     const hd = mk('div', null, drawer); hd.className = 'hd'; hd.innerHTML = '<b>Character &amp; Bag</b>';
     hd.append(btn('Close', closeDrawer, 'sec'));
-    if (skills) {
+    {
       const tabs = mk('div', null, drawer); tabs.className = 'tabs';
       tabs.append(btn('Character', () => { drawerTab = 'character'; renderDrawer(); }, drawerTab === 'character' ? 'on' : 'sec'));
-      tabs.append(btn('Skills', () => { drawerTab = 'skills'; renderDrawer(); }, drawerTab === 'skills' ? 'on' : 'sec'));
-      if (drawerTab === 'skills') { hd.querySelector('b').textContent = 'Skills'; renderSkillsTab(); return; }
+      if (skills) tabs.append(btn('Skills', () => { drawerTab = 'skills'; renderDrawer(); }, drawerTab === 'skills' ? 'on' : 'sec'));
+      tabs.append(btn('Save', () => { drawerTab = 'save'; renderDrawer(); }, drawerTab === 'save' ? 'on' : 'sec'));
+      if (drawerTab === 'skills' && skills) { hd.querySelector('b').textContent = 'Skills'; renderSkillsTab(); return; }
+      if (drawerTab === 'save') { hd.querySelector('b').textContent = 'Save & Audio'; renderSaveTab(); return; }
     }
     const xp = mk('div', null, drawer); xp.className = 'xp';
     xp.innerHTML = '<b style="color:#f0c46a">Level ' + sn.level + '</b><span class="rsbar"><i style="width:' + (sn.xpToNext ? Math.min(100, 100 * sn.xp / sn.xpToNext) : 100).toFixed(1) + '%"></i></span><span>' + (sn.xpToNext ? sn.xp + ' / ' + sn.xpToNext + ' XP' : 'Max level') + '</span><span>' + formatCoin(sn.copper) + '</span>';
