@@ -29,6 +29,7 @@ import { createRoadStops } from 'sh/road_stops';
 import { createRpg } from 'sh/rpg';
 import { createSkills } from 'sh/skills';
 import { createNavMap } from 'sh/nav_map';
+import { createStoryVein } from 'sh/story_vein';
 import { createSocial } from 'sh/mmo_social';
 import { createOwCombat } from 'sh/ow_combat';
 
@@ -178,6 +179,10 @@ async function boot() {
   if (isOpenWorld && rpg && skills) { try { owCombat = createOwCombat({ gfx, level, player, camera, ui, rpg, skills, foes, targeting, input, death }); owCombat.setCtx(ctx); } catch (e) { console.warn('[ow combat] skipped:', e); } }
 
   window.__game.owCombat = owCombat;
+  // Main-story vein (Act I: The Hunt for Death) across Z1: Mabry -> Rusk -> Corrick market -> Pine-Hush Hollow -> Peat-Rack Cut.
+  let storyVein = null;
+  if (isOpenWorld && rpg && roadStops) { try { storyVein = createStoryVein({ player, camera, ui, rpg, roadStops, navMap, level }); } catch (e) { console.warn('[story vein] skipped:', e); } }
+  window.__game.storyVein = storyVein;
   // shared open-world enemies: the room master simulates them, everyone else mirrors its snapshots (ow_combat.js setNet)
   if (owCombat && mp && owCombat.setNet) { try { const h = mp.owNet(); owCombat.setNet(h); mp.owOut = (d, nr) => { if (h.onMsg) h.onMsg(d, nr); }; } catch (e) { console.warn('[ow sync] skipped:', e); } }
   try { footsteps = createFootsteps({ music, player, ui, isOpenWorld, qs: DBG.qs }); window.__game.footsteps = footsteps; } catch (e) { console.warn('[footsteps] skipped:', e); }
@@ -304,6 +309,7 @@ async function boot() {
     if (env) env.update(player.x, player.z);
     if (isOpenWorld) { dayNight.update(dt); const zNow = ow.update(dt, player.x, player.z); owHud.update(time, zNow, py); }
     if (roadStops) roadStops.update(dt, time);
+    if (storyVein) storyVein.update(dt);
     if (skills) skills.tick(dt);
     if (navMap) navMap.update();
     if (social) social.update();

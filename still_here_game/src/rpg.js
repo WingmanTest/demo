@@ -15,8 +15,14 @@ export const SLOTS = ['weapon', 'chest', 'shoulders', 'wrists', 'feet', 'trinket
 export const SLOT_NAMES = { weapon: 'Weapon', chest: 'Chest', shoulders: 'Shoulders', wrists: 'Wrists', feet: 'Feet', trinket: 'Trinket' };
 export const STAT_NAMES = { maxHp: 'Max HP', attack: 'Attack', defense: 'Defense', critChance: 'Crit' };
 
-// XP needed to go from level L to L+1: 100, 175, 250, 325 ... (+75 per level). Mabry 60 + Rusk 75 = 135 -> Lv 2 with 35/175.
-export function xpToNext(level) { return level >= MAX_LEVEL ? 0 : 100 + 75 * (level - 1); }
+// XP needed to go from level L to L+1 (approved Z1 Lv 1-5 sheet, Dec 21 2026): 160, 260, 380, 500, 640 (1,300 XP to Lv 5);
+// Lv 6+ keeps growing by +140 per level (780, 920 ...) until the Z2 sheet is written.
+const Z1_XP = [160, 260, 380, 500, 640];
+export function xpToNext(level) {
+  if (level >= MAX_LEVEL) return 0;
+  if (level <= 5) return Z1_XP[Math.max(1, level) - 1];
+  return 640 + 140 * (level - 5);
+}
 // Base (ungeared) stats at a level. Lv 1 = 120 HP / 10 Attack / 0 Defense / 5% crit; each level +10 HP, +2 Attack, +1 Defense.
 export function baseStats(level) {
   const n = Math.max(0, level - 1);
@@ -41,20 +47,21 @@ export const ITEMS = {
   otis_sword: { id: 'otis_sword', name: "Otis Pye's Iron Sword", kind: 'equipment', slot: 'weapon', stats: {}, stackable: false, starter: true, tip: 'Plain iron, gifted at Pye\'s Bend. Honest weight, honest edge.' },
   shoulders: { id: 'shoulders', name: 'Wool-Lined Shoulder Wrap', kind: 'equipment', slot: 'shoulders', stats: { maxHp: 6 }, stackable: false, tip: 'Mabry\'s boy outgrew it years back. Warm wool over the shoulders.' },
   wrists: { id: 'wrists', name: 'Worn Leather Wrist-Wraps', kind: 'equipment', slot: 'wrists', stats: { maxHp: 4 }, stackable: false, tip: 'Stitched by Rusk from good binding wire and scrap leather.' },
-  jerkin: { id: 'jerkin', name: 'Patched Hide Jerkin', kind: 'equipment', slot: 'chest', stats: { maxHp: 12 }, price: 24, stackable: false, tip: 'Boiled moor-hide stitched over wool. Stops a stray\'s teeth; won\'t stop a spear.' },
-  boots: { id: 'boots', name: 'Rawhide Foot-Wraps', kind: 'equipment', slot: 'feet', stats: { maxHp: 4 }, price: 16, stackable: false, tip: 'Keeps wet peat out of your toes for half a day.' },
+  jerkin: { id: 'jerkin', name: 'Patched Hide Jerkin', kind: 'equipment', slot: 'chest', stats: { maxHp: 12 }, price: 320, stackable: false, tip: 'Boiled moor-hide stitched over wool. Stops a stray\'s teeth; won\'t stop a spear.' },
+  boots: { id: 'boots', name: 'Rawhide Foot-Wraps', kind: 'equipment', slot: 'feet', stats: { maxHp: 4 }, price: 140, stackable: false, tip: 'Keeps wet peat out of your toes for half a day.' },
   broth: { id: 'broth', name: 'Smoked Peat-Broth', kind: 'consumable', heal: 25, stackable: true, maxStack: 20, tip: 'Restores 25 HP. Thick, smoky, better warm.' },
-  salve: { id: 'salve', name: 'Bitter-Root Salve', kind: 'consumable', heal: 30, price: 6, stackable: true, maxStack: 20, tip: 'Stings going on. Closes a shallow bite fast. Restores 30 HP.' },
-  kit: { id: 'kit', name: 'Hearth-Wool & Wire Kit', kind: 'consumable', utility: 'repair', price: 8, stackable: true, maxStack: 20, tip: 'Tightens loose straps on your gear—or a family\'s bone-kin, if you have the stomach.' },
+  salve: { id: 'salve', name: 'Bitter-Root Salve', kind: 'consumable', heal: 30, price: 18, stackable: true, maxStack: 20, tip: 'Stings going on. Closes a shallow bite fast. Restores 30 HP.' },
+  kit: { id: 'kit', name: 'Hearth-Wool & Wire Kit', kind: 'consumable', utility: 'repair', price: 22, stackable: true, maxStack: 20, tip: 'Tightens loose straps on your gear—or a family\'s bone-kin, if you have the stomach.' },
   fen_rime: { id: 'fen_rime', name: 'Fen-Rime Bundle', kind: 'quest', stackable: true, maxStack: 20, tip: 'Pale-green leaves, smells like crushed pine and vinegar.' },
   // Open-world combat loot (ow_combat.js). sell = copper Rusk pays per unit at his cart.
-  hound_pelt: { id: 'hound_pelt', name: 'Pulled Hound Pelt', kind: 'material', sell: 45, stackable: true, maxStack: 40, tip: 'Coarse moor-dog hide, torn where it dragged. Rusk buys these.' },
-  cracked_fang: { id: 'cracked_fang', name: 'Cracked Moor Fang', kind: 'material', sell: 70, stackable: true, maxStack: 40, tip: 'Snapped at the root. Carvers buy them for buttons and toggles.' },
-  bog_sinew: { id: 'bog_sinew', name: 'Bog-Cured Sinew', kind: 'material', sell: 110, stackable: true, maxStack: 40, tip: 'Tough cord dried dark over peat smoke. Good for stitching hide.' },
-  wire_scrap: { id: 'wire_scrap', name: 'Tarnished Wire Scrap', kind: 'material', sell: 250, stackable: true, maxStack: 40, tip: 'Short lengths of binding wire, still springy under the tarnish.' },
-  peatcutter_axe: { id: 'peatcutter_axe', name: 'Peat-Cutter Hand Axe', kind: 'equipment', slot: 'weapon', stats: { attack: 3 }, sell: 220, stackable: false, tip: 'A turf-cutter\'s short axe, edge kept keen. +3 Attack.' },
-  corded_girdle: { id: 'corded_girdle', name: 'Corded Hide Girdle', kind: 'equipment', slot: 'chest', stats: { defense: 2, maxHp: 6 }, sell: 180, stackable: false, tip: 'Layered hide cinched with cord. +2 Defense, +6 Max HP.' },
-  lantern_charm: { id: 'lantern_charm', name: 'Roadside Lantern Charm', kind: 'equipment', slot: 'trinket', stats: { defense: 1, maxHp: 8 }, sell: 200, stackable: false, tip: 'A tiny brass lantern on a cord, carried for luck on the night road. +1 Defense, +8 Max HP.' },
+  hound_pelt: { id: 'hound_pelt', name: 'Pulled Hound Pelt', kind: 'material', sell: 20, stackable: true, maxStack: 40, tip: 'Coarse moor-dog hide, torn where it dragged. Rusk buys these.' },
+  cracked_fang: { id: 'cracked_fang', name: 'Cracked Moor Fang', kind: 'material', sell: 30, stackable: true, maxStack: 40, tip: 'Snapped at the root. Carvers buy them for buttons and toggles.' },
+  bog_sinew: { id: 'bog_sinew', name: 'Bog-Cured Sinew', kind: 'material', sell: 45, stackable: true, maxStack: 40, tip: 'Tough cord dried dark over peat smoke. Good for stitching hide.' },
+  wire_scrap: { id: 'wire_scrap', name: 'Tarnished Wire Scrap', kind: 'material', sell: 100, stackable: true, maxStack: 40, tip: 'Short lengths of binding wire, still springy under the tarnish.' },
+  peatcutter_axe: { id: 'peatcutter_axe', name: 'Peat-Cutter Hand Axe', kind: 'equipment', slot: 'weapon', stats: { attack: 3 }, price: 450, sell: 220, stackable: false, tip: 'A turf-cutter\'s short axe, edge kept keen. +3 Attack.' },
+  corded_girdle: { id: 'corded_girdle', name: 'Corded Hide Girdle', kind: 'equipment', slot: 'chest', stats: { defense: 2, maxHp: 6 }, price: 700, sell: 180, stackable: false, tip: 'Layered hide cinched with cord. +2 Defense, +6 Max HP.' },
+  lantern_charm: { id: 'lantern_charm', name: 'Roadside Lantern Charm', kind: 'equipment', slot: 'trinket', stats: { defense: 1, maxHp: 8 }, price: 900, sell: 200, stackable: false, tip: 'A tiny brass lantern on a cord, carried for luck on the night road. +1 Defense, +8 Max HP.' },
+  grist_iron_knife: { id: 'grist_iron_knife', name: 'Grist-Iron Long Knife', kind: 'equipment', slot: 'weapon', stats: { attack: 5 }, price: 1100, sell: 480, stackable: false, tip: 'A peat-overseer\'s long knife, iron gone grey from the cut. +5 Attack.' },
   wire_spool: { id: 'wire_spool', name: 'Binding Wire Spool', kind: 'quest', stackable: true, maxStack: 20, tip: 'Tarnished brass coil of good binding wire.' },
 };
 export const getItem = (id) => ITEMS[id] || null;

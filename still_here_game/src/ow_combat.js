@@ -26,36 +26,38 @@ export const SAFE_SPOTS = [
 export const KINDS = {
   pulled_hound: {
     kind: 'pulled_hound', name: 'Pulled Hound', shape: 'hound', hp: 50, hpPerLv: 22, attack: 7, atkPerLv: 2.2, defense: 3, defPerLv: 2,
-    xp: 20, xpPerLv: 9, speed: 3.5, radius: 0.55, height: 1.05, scale: 1.3,
+    xp: 16, xpPerLv: 6, speed: 3.5, radius: 0.55, height: 1.05, scale: 1.3,
     loot: [
-      { id: 'hound_pelt', chance: 0.6 }, { id: 'cracked_fang', chance: 0.35 }, { id: 'salve', chance: 0.12 },
-      { id: 'peatcutter_axe', chance: 0.035 }, { id: 'corded_girdle', chance: 0.035 },
+      { id: 'hound_pelt', chance: 0.55 }, { id: 'cracked_fang', chance: 0.30 }, { id: 'salve', chance: 0.12 },
+      { id: 'peatcutter_axe', chance: 0.02 }, { id: 'corded_girdle', chance: 0.02 },
     ],
   },
   moor_stray: {
     kind: 'moor_stray', name: 'Moor Stray', shape: 'hound', hp: 42, hpPerLv: 19, attack: 6, atkPerLv: 2, defense: 2, defPerLv: 2,
-    xp: 17, xpPerLv: 8, speed: 3.8, radius: 0.5, height: 0.95, scale: 1.15,
+    xp: 14, xpPerLv: 5, speed: 3.8, radius: 0.5, height: 0.95, scale: 1.15,
     loot: [
-      { id: 'hound_pelt', chance: 0.45 }, { id: 'bog_sinew', chance: 0.4 }, { id: 'broth', chance: 0.12 },
-      { id: 'corded_girdle', chance: 0.03 }, { id: 'lantern_charm', chance: 0.03 },
+      { id: 'hound_pelt', chance: 0.40 }, { id: 'bog_sinew', chance: 0.35 }, { id: 'broth', chance: 0.12 },
+      { id: 'corded_girdle', chance: 0.015 }, { id: 'lantern_charm', chance: 0.015 },
     ],
   },
   brush_prowler: {
     kind: 'brush_prowler', name: 'Brush Prowler', shape: 'prowler', hp: 66, hpPerLv: 26, attack: 9, atkPerLv: 2.6, defense: 5, defPerLv: 2.5,
-    xp: 26, xpPerLv: 11, speed: 3.3, radius: 0.62, height: 1.2, scale: 1.4,
+    xp: 22, xpPerLv: 7, speed: 3.3, radius: 0.62, height: 1.2, scale: 1.4,
     loot: [
-      { id: 'bog_sinew', chance: 0.5 }, { id: 'cracked_fang', chance: 0.45 }, { id: 'wire_scrap', chance: 0.35 }, { id: 'salve', chance: 0.15 },
-      { id: 'peatcutter_axe', chance: 0.05 }, { id: 'lantern_charm', chance: 0.05 },
+      { id: 'bog_sinew', chance: 0.45 }, { id: 'cracked_fang', chance: 0.40 }, { id: 'wire_scrap', chance: 0.25 }, { id: 'salve', chance: 0.15 },
+      { id: 'peatcutter_axe', chance: 0.03 }, { id: 'lantern_charm', chance: 0.03 },
     ],
   },
 };
 
-// Coin drops by level (copper units). Lv 1-2: 35c .. 1s 40c. Lv 3-4: 1s 20c .. 3s 50c. Never direct gold.
+// Coin drops by level (copper units), approved Z1 Lv 1-5 sheet: Lv 1 25-55c, Lv 2 40-80c, Lv 3 60c-1s 10c,
+// Lv 4 90c-1s 60c, Lv 5+ 1s 20c-2s. Copper and silver only, never direct gold.
 export function copperRangeFor(level) {
-  if (level <= 1) return [35, 90];
-  if (level === 2) return [70, 140];
-  if (level === 3) return [120, 240];
-  return [190, 350];
+  if (level <= 1) return [25, 55];
+  if (level === 2) return [40, 80];
+  if (level === 3) return [60, 110];
+  if (level === 4) return [90, 160];
+  return [120, 200];
 }
 
 // ---------- camps along the sides of the southern Corrick road ----------

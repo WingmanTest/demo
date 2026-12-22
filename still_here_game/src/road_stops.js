@@ -9,8 +9,9 @@ const SAVE_KEY = 'sh_road_stops_v1';   // quest progress only; coin, bag and gea
 // Coin display comes from the RPG engine (single source of truth): 12 -> 12c, 125 -> 1s 25c, 20510 -> 2g 5s 10c.
 export const formatCoin = formatCoinHtml;
 export function coinText(copper) { return coinPlain(copper); }
-// XP rewards for the roadside quests: 60 + 75 = 135 -> Level 2 with 35/175 XP.
-export const QUEST_XP = { mabry: 60, rusk: 75 };
+// XP + coin rewards for the roadside quests (approved Z1 Lv 1-5 sheet, Dec 21 2026).
+export const QUEST_XP = { mabry: 70, rusk: 90 };
+export const QUEST_COIN = { mabry: 40, rusk: 60 };
 const ROAD_X = -650;
 export const STOPS = {
   mabry: { x: -646.7, z: 1450, name: 'Mabry Tull' },
@@ -23,18 +24,20 @@ export const SPOOLS = [     // 4 spools all NORTH of Rusk (z < 1310, "on your wa
   { x: -646.9, z: 1304 }, { x: -652.9, z: 1298 }, { x: -646.8, z: 1291 }, { x: -653.6, z: 1284 },
 ];
 const ITEMS = RPG_ITEMS;   // item definitions live in the RPG engine registry (rpg.js)
+// Rusk's cart: the approved Lv 2-5 upgrade ladder (prices in rpg.js ITEMS; 10% off after Dropped Spools).
+export const CART_STOCK = ['salve', 'kit', 'boots', 'jerkin', 'peatcutter_axe', 'corded_girdle', 'lantern_charm', 'grist_iron_knife'];
 const GEAR_SLOTS = ['weapon', 'shoulders', 'chest', 'wrists', 'feet', 'trinket'];
 const LINES = {
   mabryBark: 'Mud\'s too deep for my knees today. Still needs cutting, though.',
-  mabryHook: 'You\'ve got young knees and dry boots—well, drier than mine. Three houses in Corrick have fresh dead behind the curtain this week, and I\'m short on Fen-Rime. Pull five tufts from the ditch up the lane and bring \'em back. I\'ll pay you fair.',
-  mabryRemind: 'Pale-green leaves, smells like crushed pine and vinegar. Look where the ditch stays wet—five bundles will keep the curtains bearable.',
-  mabryTurn: 'Good roots on these. Thank you, Carrier. Take the shoulder-wrap—my boy outgrew it years back, and you\'re walking into Corrick in nothing but shirt-cloth.',
-  mabryDone: 'Curtains are bearable tonight, thanks to you. Mind the mud on the lane.',
+  mabryHook: 'You\'ve got young knees and dry boots—well, drier than mine. I\'ve a carrier in my cart with a hound bite and a worse fright. He swears he saw standing dead—crowned ones—walking south off the moor in the grey before dawn, and hounds pulling after them. Three houses in Corrick have fresh dead behind the curtain this week, and I\'m short on Fen-Rime. Pull five tufts from the ditch up the lane and bring \'em back. I\'ll pay you fair.',
+  mabryRemind: 'Pale-green leaves, smells like crushed pine and vinegar. Look where the ditch stays wet—five bundles, and keep an eye on the moor side while you cut.',
+  mabryTurn: 'Good roots on these. Thank you, Carrier. Take the shoulder-wrap—my boy outgrew it years back, and you\'re walking into Corrick in nothing but shirt-cloth. And take my warning north with the herbs: whatever stood up on the moor is walking this road. Ask after it in Corrick.',
+  mabryDone: 'My carrier still won\'t sleep for thinking of those standing dead. Mind the moor side on your way north.',
   ruskBark: 'Need hide on your ribs, or wire for the shelf? Both keep things together.',
   ruskGreet: 'Walking out of Pye\'s Bend in plain cloth—bold, or broke. Look over the cart. I don\'t ask whose grandfather fought who on this moor.',
-  ruskHook: 'Axle cracked two hundred paces north and dumped my wire-box into the ruts. Good binding wire\'s hard to draw since Ostrand went quiet. Grab four spools on your way up and I\'ll stitch you a pair of wrist-wraps—plus a fair cut on anything off my cart.',
-  ruskRemind: 'Look in the deep wagon ruts north of here. Tarnished brass coils—mud hasn\'t swallowed them yet.',
-  ruskTurn: 'Still clean, barely bent. You\'ve got better eyes than half the garrison. Here—wrap your wrists before whatever\'s in the brush takes a piece of them.',
+  ruskHook: 'Cart went over on its side two hundred paces north and dumped my wire-box into the ruts. I wasn\'t drunk, Carrier—I was running. A crowned figure came down the verge after dark, standing dead, whistling, with Pulled Hounds loping at its heel. Good binding wire\'s hard to draw since Ostrand went quiet. Grab four spools on your way up and I\'ll stitch you a pair of wrist-wraps—plus a fair cut on anything off my cart.',
+  ruskRemind: 'Look in the deep wagon ruts north of here. Tarnished brass coils—mud hasn\'t swallowed them yet. And watch the verge.',
+  ruskTurn: 'Still clean, barely bent. You\'ve got better eyes than half the garrison. See the drag marks beside them? Hound tracks, and bare bone feet, all heading north. That trail runs straight into Corrick. Here—wrap your wrists before whatever\'s in the brush takes a piece of them.',
   ruskBye: 'Keep the straps tight. Mud takes anything you drop.',
 };
 
@@ -267,7 +270,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
       who.textContent = 'Rusk\'s Cart' + (st.discount ? ' · 10% off' : '');
       tx.textContent = '';
       const shop = mk('div', null, dlg); shop.className = 'shop';
-      for (const id of ['jerkin', 'boots', 'salve', 'kit']) {
+      for (const id of CART_STOCK) {
         const it = ITEMS[id], price = st.discount ? Math.round(it.price * 0.9) : it.price, owned = it.kind === 'equipment' && rpg.owns(id);
         const r = mk('div', null, shop); r.className = 'it';
         const n = mk('div', null, r); n.className = 'n'; n.innerHTML = '<b></b><span></span>'; n.querySelector('b').textContent = it.name; n.querySelector('span').textContent = it.tip;
@@ -305,8 +308,8 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
 
   function turnInMabry() {
     st.mabry = 'done'; st.fen = [1, 1, 1, 1, 1]; save(); syncPickups();
-    rpg.addCoin(12); rpg.addItem('broth', 2); const where = rpg.giveGear('shoulders');
-    ui.toast('Curtain-Herb · +12 copper · 2x Smoked Peat-Broth' + (where === 'bag' ? ' · Shoulder Wrap added to bag' : ''));
+    rpg.addCoin(QUEST_COIN.mabry); rpg.addItem('broth', 2); const where = rpg.giveGear('shoulders');
+    ui.toast('Curtain-Herb · +' + coinText(QUEST_COIN.mabry) + ' · 2x Smoked Peat-Broth' + (where === 'bag' ? ' · Shoulder Wrap added to bag' : ''));
     rpg.addXp(QUEST_XP.mabry);
     panel = 'mabry'; dlg.innerHTML = ''; const who = mk('div', null, dlg); who.className = 'who'; who.textContent = 'Mabry Tull · Herb-Cutter';
     const tx = mk('div', null, dlg); tx.className = 'tx'; tx.textContent = 'Curtain-Herb complete. ' + LINES.mabryDone; const row = mk('div', null, dlg); row.className = 'row'; row.append(btn('Leave', closePanel));
@@ -314,8 +317,8 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   }
   function turnInRusk() {
     st.rusk = 'done'; st.spool = [1, 1, 1, 1]; st.discount = true; save(); syncPickups();
-    rpg.addCoin(15); const where = rpg.giveGear('wrists');
-    ui.toast('Dropped Spools · +15 copper · 10% off at Rusk\'s cart' + (where === 'bag' ? ' · Wrist-Wraps added to bag' : ''));
+    rpg.addCoin(QUEST_COIN.rusk); const where = rpg.giveGear('wrists');
+    ui.toast('Dropped Spools · +' + coinText(QUEST_COIN.rusk) + ' · 10% off at Rusk\'s cart' + (where === 'bag' ? ' · Wrist-Wraps added to bag' : ''));
     rpg.addXp(QUEST_XP.rusk);
     openPanel('rusk');
   }
@@ -348,6 +351,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   }
   const useItem = (id) => rpg.useItem(id);
 
+  let storyHud = null;   // story_vein.js: () => html for the main-story vein tracker (replaces the roadside quest lines)
   function refreshHud() {
     const snap = rpg.getSnapshot();
     lvlEl.textContent = 'Lv ' + snap.level;
@@ -359,6 +363,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     const qs = [];
     if (st.mabry === 'active' || st.mabry === 'ready') qs.push('<h4>Curtain-Herb</h4><div class="' + (fenN >= 5 ? 'done' : '') + '">' + (fenN >= 5 ? 'Return to Mabry Tull' : 'Fen-Rime bundles ' + fenN + '/5') + '</div>');
     if (st.rusk === 'active' || st.rusk === 'ready') qs.push('<h4>Dropped Spools</h4><div class="' + (spN >= 4 ? 'done' : '') + '">' + (spN >= 4 ? 'Return to Rusk' : 'Binding wire spools ' + spN + '/4') + '</div>');
+    if (storyHud) { let h = ''; try { h = storyHud({ mabry: st.mabry, rusk: st.rusk, fenN, spN }) || ''; } catch (e) { h = ''; } if (h) { questEl.innerHTML = h; questEl.style.display = 'block'; if (drawerOpen) renderDrawer(); return; } }
     questEl.innerHTML = qs.join(''); questEl.style.display = qs.length ? 'block' : 'none';
     if (drawerOpen) renderDrawer();
   }
@@ -542,6 +547,8 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     interact, open: openPanel, close: closePanel, buy, sell, sellValue, useItem,
     reset() { st = fresh(); save(); rpg.reset(); syncPickups(); closeDrawer(); closePanel(); refreshHud(); },
     giveCopper(n) { rpg.addCoin(n); },
+    setStoryHud(fn) { storyHud = typeof fn === 'function' ? fn : null; refreshHud(); }, refreshHud, cartStock: CART_STOCK,
+    dialogueOpen: () => isOpen() || drawerOpen,
     openDrawer, closeDrawer, rpg,
   };
   return api;

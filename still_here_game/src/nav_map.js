@@ -139,7 +139,7 @@ export function createNavMap({ player, camera, ui }) {
   // MMO social hook (mmo_social.js): () => [{ nr, name, level, x, z, party }]. Null = no multiplayer layer.
   let playerSource = null;
   const mapPlayers = () => { try { return playerSource ? (playerSource() || []) : []; } catch (e) { return []; } };
-  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && isFinite(s.x) && isFinite(s.z)) { track = { name: String(s.name || 'Destination'), x: +s.x, z: +s.z }; if (s.partyNr != null) track.partyNr = s.partyNr; } } catch (e) {}
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && isFinite(s.x) && isFinite(s.z)) { track = { name: String(s.name || 'Destination'), x: +s.x, z: +s.z }; if (s.partyNr != null) track.partyNr = s.partyNr; if (s.story) track.story = true; } } catch (e) {}
   const saveTrack = () => { try { if (track) localStorage.setItem(SAVE_KEY, JSON.stringify(track)); else localStorage.removeItem(SAVE_KEY); } catch (e) {} };
 
   const camYaw = () => (camera && isFinite(camera.yaw)) ? camera.yaw : 0;
@@ -212,9 +212,10 @@ export function createNavMap({ player, camera, ui }) {
     if (!dest || !isFinite(dest.x) || !isFinite(dest.z)) return false;
     track = { name: String(dest.name || 'Destination'), x: +dest.x, z: +dest.z };
     if (dest.partyNr != null) track.partyNr = dest.partyNr;
+    if (dest.story) track.story = true;   // main-story vein target (story_vein.js): stays pointed even inside ARRIVE_RADIUS
     saveTrack();
     // party tracking stays locked on the member (even when standing close) until you clear it or they leave
-    if (track.partyNr == null && dist2(player.x, player.z, track.x, track.z) <= ARRIVE_RADIUS) { arrive(); return true; }
+    if (track.partyNr == null && !track.story && dist2(player.x, player.z, track.x, track.z) <= ARRIVE_RADIUS) { arrive(); return true; }
     refreshButton();
     return true;
   }
@@ -438,7 +439,7 @@ export function createNavMap({ player, camera, ui }) {
   function update() {
     // tracking a party member follows them live as they move
     if (track && track.partyNr != null) { const m = mapPlayers().find((q) => q.nr === track.partyNr); if (m) { track.x = m.x; track.z = m.z; if (m.name) track.name = m.name; } }
-    if (track && track.partyNr == null && dist2(player.x, player.z, track.x, track.z) <= ARRIVE_RADIUS) arrive();
+    if (track && track.partyNr == null && !track.story && dist2(player.x, player.z, track.x, track.z) <= ARRIVE_RADIUS) arrive();
     refreshButton();
     if (mapOpen) drawMap();
   }
