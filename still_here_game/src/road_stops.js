@@ -3,6 +3,7 @@
 // the placeholder props and the DOM panels here without touching gameplay code elsewhere.
 // Placeholder props are plain primitives in the game's dark-fantasy palette, seated on level.terrainY and bent with gfx materials.
 import { bus } from 'sh/events';
+import { makeTrackerToggle } from 'sh/ui';
 import { exportSaveCode, validateSaveCode, importSaveCode } from 'sh/save_sync';
 import * as THREE from 'three';
 import { formatCoinHtml, formatCoin as coinPlain, ITEMS as RPG_ITEMS } from 'sh/rpg';
@@ -161,7 +162,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     '#rsHud .rscoin{padding:3px 9px;border-radius:10px;background:rgba(8,9,12,.6);border:1px solid rgba(201,154,74,.45);pointer-events:none}',
     '#rsHud .rscoin b{color:#f0c46a}',
     '.coin b{font-weight:700;padding:0 4px;border-radius:6px;margin-right:2px}.coin .cc{color:#e8a06a;background:rgba(184,110,60,.18)}.coin .cs{color:#dfe4ea;background:rgba(190,198,210,.16)}.coin .cg{color:#f6cf5a;background:rgba(220,175,50,.18)}',
-    '#rsHud .rsq{pointer-events:none;padding:4px 9px 5px;border-left:2px solid var(--amber);background:linear-gradient(90deg,rgba(8,9,12,.62),rgba(8,9,12,0))}',
+    '#rsHud .rsq{pointer-events:auto;padding:4px 9px 5px;border-left:2px solid var(--amber);background:linear-gradient(90deg,rgba(8,9,12,.62),rgba(8,9,12,0))}',
     '#rsHud .rsq h4{margin:0 0 2px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--amber);font-weight:600}',
     '#rsHud .rsq .done{color:#9fd39a}',
     '#rsHud .rsxp{pointer-events:none;display:flex;align-items:center;gap:6px;padding:3px 9px 3px 7px;border-radius:10px;background:rgba(8,9,12,.6);border:1px solid rgba(201,154,74,.45)}',
@@ -240,6 +241,8 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   const coinRow = mk('div', 'rsrow', hud);
   const coin = mk('div', 'rscoin', coinRow); const bagBtn = mk('button', 'rsBag', coinRow); bagBtn.type = 'button'; bagBtn.textContent = 'Bag / Stats';
   const questEl = mk('div', 'rsq', hud);
+  // Quest tracker minimized by default; tap toggles; auto-expands ~5 s when an objective is met / a stage advances (ui.js makeTrackerToggle).
+  let questToggle = null, questKey = null;
   const drawer = mk('div', 'rsDrawer'); drawer.setAttribute('role', 'dialog'); drawer.setAttribute('aria-label', 'Character and bag');
   const dlg = mk('div', 'rsDlg');
   const wui = document.getElementById('wui') || document.body;
@@ -370,8 +373,18 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     const qs = [];
     if (st.mabry === 'active' || st.mabry === 'ready') qs.push('<h4>Curtain-Herb</h4><div class="' + (fenN >= 5 ? 'done' : '') + '">' + (fenN >= 5 ? 'Return to Mabry Tull' : 'Fen-Rime bundles ' + fenN + '/5') + '</div>');
     if (st.rusk === 'active' || st.rusk === 'ready') qs.push('<h4>Dropped Spools</h4><div class="' + (spN >= 4 ? 'done' : '') + '">' + (spN >= 4 ? 'Return to Rusk' : 'Binding wire spools ' + spN + '/4') + '</div>');
-    if (storyHud) { let h = ''; try { h = storyHud({ mabry: st.mabry, rusk: st.rusk, fenN, spN }) || ''; } catch (e) { h = ''; } if (h) { questEl.innerHTML = h; questEl.style.display = 'block'; if (drawerOpen) renderDrawer(); return; } }
-    questEl.innerHTML = qs.join(''); questEl.style.display = qs.length ? 'block' : 'none';
+    let html = null;
+    if (storyHud) { let h = ''; try { h = storyHud({ mabry: st.mabry, rusk: st.rusk, fenN, spN }) || ''; } catch (e) { h = ''; } if (h) html = h; }
+    if (html === null) html = qs.join('');
+    if (questEl.__qh !== html) {   // refreshHud runs twice a second: only rewrite when the text changed (keeps the toggle pill)
+      questEl.__qh = html; questEl.innerHTML = html;
+    }
+    questEl.style.display = html ? 'block' : 'none';
+    if (!questToggle) questToggle = makeTrackerToggle(questEl, () => 'Quest');
+    // progress key ignores distances so walking never pops the tracker open; stage / count / state changes do
+    const key = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (html) questToggle.update(questKey === null ? (questKey = key) : key);
+    if (html && questKey === null) questKey = key;
     if (drawerOpen) renderDrawer();
   }
   refreshHud();

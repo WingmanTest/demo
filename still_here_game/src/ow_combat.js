@@ -432,6 +432,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (enemySide) for (const e of enemies) if (e.alive && ids.includes(e.id)) aggro(e, 'skill');
     // Keep the existing lunge and skill events. Only replace the generic arc for supported casts.
     try { if (ctxRef && player.useSkill) { const keep = player.skillCd[slot]; player.skillCd[slot] = 0; player.useSkill(slot, ctxRef, !art.handles(s.id)); player.skillCd[slot] = keep || 0; } } catch (e) { /* visual only */ }
+    if (player.onSkillTap) player.onSkillTap();   // auto-attack weaves around the skill even if the visual skill hook bailed (e.g. mid-dodge)
     emit('skillCast', { slot, skillId: s.id, name: s.name, skill: s, target, targets: ids, result: res });
     return res;
   }

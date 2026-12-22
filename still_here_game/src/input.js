@@ -1,5 +1,5 @@
 // Touch + keyboard input (v2 layout).
-// Bottom-right cluster: a FIXED analog joystick inside the big circle, 4 small slots around it (weapon attack + 3 class slots, HUD v3 arc),
+// Bottom-right cluster: a FIXED analog joystick inside the big circle, small slots around it (weapon skill + class skills, HUD v3 arc; basic attack is automatic),
 // and a modest ultimate button just above. Nothing sits bottom-left.
 // Dodge is gesture-only: a quick flick anywhere outside the joystick/buttons, or a quick flick-and-release on the joystick.
 import { CFG } from 'sh/config';
@@ -39,7 +39,10 @@ export class Input {
       b.addEventListener('pointerdown', press); b.addEventListener('pointerup', rel); b.addEventListener('pointercancel', rel); b.addEventListener('pointerleave', rel);
       return b;
     };
+    // Auto-attack (Dec 15 backlog): the manual basic-attack button is gone; basic swings happen on their own (player.js).
+    // Only weapon + class skill slots (c1 weapon skill, c2/c3 class skills, ult) stay in the cluster. Dodge stays gesture-only.
     for (const m of ARC) {
+      if (m.id === 'wpn') continue;
       const b = mk(m.id, 'small ' + (m.id === 'wpn' ? 'wpn' : 'locked'), m.id === 'wpn' ? 'attack' : 'skill slot (placeholder)'); const a = m.ang * Math.PI / 180;
       b.style.left = (ARC_R * Math.cos(a) - SMALL / 2) + 'px'; b.style.top = (ARC_R * Math.sin(a) - SMALL / 2) + 'px'; wrap.appendChild(b);
     }

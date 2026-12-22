@@ -21,6 +21,13 @@ export class UI {
     tr.classList.add('on'); $('qt').textContent = m.title;
     $('qo').innerHTML = m.objs.map((o) => '<div class="o' + (o.done ? ' done' : '') + '">' + o.t + '</div>').join('');
     $('qi').innerHTML = m.items ? 'Quest items: ' + (m.items.length ? m.items.map((i) => '<b>' + i + '</b>').join(', ') : '<span>none yet</span>') : '';
+    // minimized-by-default tracker: first paint stays minimized; later content changes (an objective met / progress) auto-expand it
+    const key = m.title + '|' + m.objs.map((o) => o.t + (o.done ? 1 : 0)).join('|') + '|' + (m.items || []).join(',');
+    this.trackerModel = m;
+    const qt = this.trackerToggle || (this.trackerToggle = makeTrackerToggle(tr, () => {
+      const o = (this.trackerModel && this.trackerModel.objs) || [], all = this.questObjectiveCount || o.length, d = o.filter((x) => x.done).length; return 'Quest ' + d + '/' + Math.max(all, d);
+    }));
+    qt.update(key);
   }
   setCompass(angle, dist) {
     const tr = $('tr');
@@ -146,4 +153,57 @@ export class UI {
   endCard(onRestart) { $('endcard').classList.add('on'); $('restart').onclick = onRestart; }
 
   setFps(txt) { const f = $('fps'); f.style.display = 'block'; f.textContent = txt; }
+}
+
+// Quest tracker: minimized by default (compact pill), tap to expand / collapse, auto-expands for ~5 s when an objective's
+// requirements are met (tracker content changes), then minimizes again unless the player tapped it open.
+// Self-contained (own <style>, own pill element) so Astra's Phase 20 HUD can restyle or replace it independently.
+export function makeTrackerToggle(el, labelFn, opts = {}) {
+  const HOLD = opts.hold || 5000;
+  if (!document.getElementById('qtToggleCss')) {
+    const st = document.createElement('style'); st.id = 'qtToggleCss';
+    st.textContent = [
+      '.qtToggle{pointer-events:auto!important;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}',
+      '.qtToggle .qtPill{display:none;align-items:center;gap:6px;min-height:40px;min-width:44px;padding:6px 12px 6px 10px;border-radius:17px;border:1px solid rgba(201,154,74,.7);',
+      'background:rgba(8,9,12,.72);color:var(--bone);font-size:11px;font-weight:600;letter-spacing:.06em;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.45)}',
+      '.qtToggle .qtPill i{font-style:normal;color:var(--amber);font-size:12px;line-height:1}',
+      '.qtToggle .qtPill .qa{color:var(--amber);font-size:10px}',
+      '.qtToggle.qtMin{padding:0!important;border-left:0!important;background:none!important;max-width:none!important}',
+      '.qtToggle.qtMin .qtPill{display:inline-flex}',
+      '.qtToggle.qtMin > :not(.qtPill){display:none!important}',
+      '.qtToggle:not(.qtMin){min-height:40px}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+  el.classList.add('qtToggle');
+  let pill = el.querySelector(':scope > .qtPill');
+  if (!pill) { pill = document.createElement('div'); pill.className = 'qtPill'; pill.innerHTML = '<i>\u25C7</i><span class="ql">Quest</span><span class="qa">\u25B8</span>'; el.appendChild(pill); }
+  const S = { manualOpen: false, expanded: false, key: null, timer: 0, autoExpands: 0 };
+  const setMin = (min) => { S.expanded = !min; el.classList.toggle('qtMin', min); el.setAttribute('aria-expanded', String(!min)); pill.querySelector('.qa').textContent = '\u25B8'; };
+  const ensurePill = () => { if (pill.parentNode !== el) el.appendChild(pill); };   // owners that rewrite innerHTML drop the pill: put it back
+  const refreshLabel = () => { ensurePill(); let t = 'Quest'; try { t = (labelFn && labelFn()) || 'Quest'; } catch (e) { /* keep */ } pill.querySelector('.ql').textContent = t; };
+  const clearT = () => { if (S.timer) { clearTimeout(S.timer); S.timer = 0; } };
+  setMin(true);
+  const onTap = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    clearT();
+    if (S.expanded) { S.manualOpen = false; setMin(true); } else { S.manualOpen = true; setMin(false); }
+  };
+  el.addEventListener('pointerup', onTap);
+  el.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
+  el.addEventListener('click', (e) => e.stopPropagation());
+  return {
+    state: S, el,
+    update(key) {
+      refreshLabel();
+      if (!S.manualOpen && !S.timer) setMin(true);
+      if (S.key === null) { S.key = key; return; }          // first paint: stay minimized
+      if (key === S.key) return;
+      S.key = key;
+      if (S.manualOpen) return;                               // player chose to keep it open
+      setMin(false); S.autoExpands++; clearT();
+      S.timer = setTimeout(() => { S.timer = 0; if (!S.manualOpen) setMin(true); }, HOLD);
+    },
+    isExpanded() { return S.expanded; }
+  };
 }

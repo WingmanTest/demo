@@ -104,6 +104,7 @@ export class Quest {
   }
   refresh() {
     const o = this.objectives();
+    this.ui.questObjectiveCount = o.length;
     this.ui.setTracker({ title: 'A "Killed" Dog', objs: o.filter((_, i) => i === 0 || o[i - 1].done || o[i].done), items: null });
   }
   target() {

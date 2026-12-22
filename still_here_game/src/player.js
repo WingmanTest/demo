@@ -24,6 +24,8 @@ export class Player {
     this.atk = { n: 0, active: false, t: 0, idx: -1, hitDone: true, buffer: 0, comboT: 0, stats: null };
     this.sinceHurt = 99; this.skillCd = {}; this.speedFrac = 0; this.stride = 0; this.lie = 0; this.time = 0; this.hitStop = 0;
     this.moveDirX = 0; this.moveDirZ = -1;
+    // auto-attack (basic swings fire on their own while a hostile is in melee reach; see tickAutoAttack)
+    this.auto = { on: false, target: null, cd: 0, hold: 0, swings: 0, skills: 0, weaves: 0, away: false };
     // Burden animation state (rig is null until the model loads; the capsule is the fallback)
     this.rig = null; this.animN = { dodge: 0, hit: 0 }; this.gspeed = 0; this.hitReact = 0; this.locoMode = 'idle'; this.animKey = ''; this._ax = this.x; this._az = this.z; this.animLog = [];
   }
@@ -64,7 +66,7 @@ export class Player {
   startAttack(ctx) {
     const A = this.cfg.attack, a = this.atk, T = CFG.targeting;
     a.idx = a.comboT > 0 ? (a.idx + 1) % A.combo.length : 0;
-    const s = A.combo[a.idx]; a.stats = s; a.t = 0; a.hitDone = false; a.active = true; a.buffer = 0; a.n++;
+    const s = A.combo[a.idx]; a.stats = s; a.t = 0; a.hitDone = false; a.active = true; a.buffer = 0; a.n++; a.auto = false;
     // AUTO-TARGET: snap to the best enemy (instant turn + gap-close lunge); no enemy -> face the stick / keep facing
     const snap = ctx && ctx.targeting ? ctx.targeting.snapForAction(this, s.range, T.gapClose, ctx.input) : { target: null };
     a.snapTarget = snap.target;
@@ -83,7 +85,57 @@ export class Player {
     if (showArc) this.tele.flashArc(this.x, this.z, this.yaw, def.reach, 90);
     bus.emit('skillUsed', { id, def, target: snap.target });
     if (def.run) def.run(this, ctx, snap.target);
+    this.onSkillTap();
     return true;
+  }
+
+  // A weapon / class skill was tapped: it fires right away (skills never wait on the swing), the basic swing's recovery
+  // is cut short so the skill weaves in, and auto-attack resumes by itself once the skill's short beat is over.
+  onSkillTap() {
+    const A = this.auto, a = this.atk; A.skills++;
+    if (a.active && a.auto && a.hitDone) { a.active = false; a.comboT = this.cfg.attack.comboReset; A.weaves++; }
+    A.hold = Math.max(A.hold, 0.3);
+    A.on = true;
+  }
+
+  // Auto-attack: nearest alive targetable hostile within melee reach (edge distance). Starts when the player closes into
+  // reach, taps a skill, or trades hits; keeps going while something stays in reach; stops out of reach, while dodging,
+  // while steering away to disengage, when dead / locked / in dialogue, or once the enemies are cleared.
+  tickAutoAttack(dt, input, ctx) {
+    const A = this.auto, a = this.atk;
+    A.cd = Math.max(0, A.cd - dt); A.hold = Math.max(0, A.hold - dt);
+    const blocked = !this.alive || this.locked || window.__introActive || (ctx && ctx.ui && ctx.ui.dialogueOpen);
+    const list = ctx && ctx.foes && ctx.foes.list;
+    if (blocked || !list) { A.target = null; if (blocked) A.on = false; return; }
+    const reach = this.cfg.attack.combo[0].range + 0.35;
+    let best = null, bd = Infinity;
+    const lock = ctx.targeting && ctx.targeting.locked ? ctx.targeting.current : null;
+    for (const f of list) {
+      if (!f || !f.targetable || f.alive === false) continue;
+      const d = Math.hypot(f.x - this.x, f.z - this.z) - (f.radius || 0.4);
+      if (d < bd) { bd = d; best = f; }
+    }
+    if (lock && lock.targetable && lock.alive !== false) { const d = Math.hypot(lock.x - this.x, lock.z - this.z) - (lock.radius || 0.4); if (d <= reach) { best = lock; bd = d; } }
+    if (!best || bd > reach) { A.target = null; if (!best || bd > reach + 4) A.on = false; return; }
+    // steering away from the target (stick pushed away) = disengaging: hold the swings until the player stops or turns back
+    let away = false;
+    if (input && input.move && input.move.mag > 0.3) {
+      const dx = best.x - this.x, dz = best.z - this.z, l = Math.hypot(dx, dz) || 1;
+      away = (input.move.x * dx + input.move.y * dz) / l < -0.35;
+    }
+    A.away = away; A.target = best;
+    if (away || this.dodging || a.active || A.hold > 0 || A.cd > 0) return;
+    A.on = true;
+    this.startAutoAttack(best);
+  }
+
+  startAutoAttack(target) {
+    const A = this.cfg.attack, a = this.atk;
+    a.idx = a.comboT > 0 ? (a.idx + 1) % A.combo.length : 0;
+    const s = A.combo[a.idx]; a.stats = s; a.t = 0; a.hitDone = false; a.active = true; a.buffer = 0; a.n++; a.auto = true;
+    a.snapTarget = target;   // hit leniency on the auto target, same as a snapped manual swing
+    this.auto.swings++;
+    bus.emit('swing', { idx: a.idx, auto: true });
   }
 
   // returns true if hit
@@ -108,6 +160,7 @@ export class Player {
     const a = this.atk;
     if (!a.active && a.comboT > 0) a.comboT -= dt;
     a.buffer -= dt;
+    this.tickAutoAttack(dt, input, ctx);
 
     // ---- intent ----
     let mx = 0, mz = 0, m = 0;
@@ -143,6 +196,9 @@ export class Player {
     // facing
     if (!this.dodging && !a.active && Math.hypot(vx, vz) > 0.15 && this.state !== 'dead') this.yaw = dampAngle(this.yaw, Math.atan2(vx, vz), P.turnRate, dt);
     if (a.active && Math.hypot(vx, vz) > 0.3) { /* keep the aimed facing during a swing */ }
+    // auto-attack swings turn smoothly toward their target (not while dodging or steering away to disengage)
+    { const t = a.active && a.auto ? a.snapTarget : (!a.active && this.auto.target && this.auto.on ? this.auto.target : null);
+      if (t && t.targetable && !this.dodging && !this.auto.away && this.state === 'normal' && !(Math.hypot(vx, vz) > 0.3)) this.yaw = dampAngle(this.yaw, Math.atan2(t.x - this.x, t.z - this.z), 14, dt); }
 
     // out-of-combat regen (alive only)
     if (this.state === 'normal' && this.sinceHurt > P.regen.delay && this.hp < this.maxHp && !(ctx && ctx.foes && ctx.foes.engaged(this.x, this.z, 11))) this.hp = Math.min(this.maxHp, this.hp + P.regen.perSec * dt);
