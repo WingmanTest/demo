@@ -403,7 +403,13 @@ export function createSkills({ rpg = null, player = null, storage = null, busOve
   const level = () => (rpg && rpg.getLevel ? rpg.getLevel() : 1);
   function equippedWeaponType() {
     if (weaponOverride) return weaponOverride;
-    try { const eq = rpg && rpg.getEquipment ? rpg.getEquipment() : null; const id = eq && eq.weapon; if (id && WEAPON_ITEM_TYPES[id]) return WEAPON_ITEM_TYPES[id]; } catch (e) { /* ignore */ }
+    try {
+      const eq = rpg && rpg.getEquipment ? rpg.getEquipment() : null; const id = eq && eq.weapon;
+      // A real equipped weapon (anything other than the starter otis_sword) keeps its own family.
+      if (id && id !== 'otis_sword' && WEAPON_ITEM_TYPES[id]) return WEAPON_ITEM_TYPES[id];
+    } catch (e) { /* ignore */ }
+    // Burden carries a hammer on the character model; the starter otis_sword is only a placeholder item.
+    if (classId === 'burden') return 'hammer';
     return 'sword';
   }
   const emit = (name, data) => { try { ev.emit(name, data); } catch (e) { /* listener error */ } };

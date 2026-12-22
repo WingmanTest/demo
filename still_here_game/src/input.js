@@ -1,5 +1,5 @@
 // Touch + keyboard input (v2 layout).
-// Bottom-right cluster: a FIXED analog joystick inside the big circle, small slots around it (weapon skill + class skills, HUD v3 arc; basic attack is automatic),
+// Bottom-right cluster: a FIXED analog joystick inside the big circle, small slots around it (1 weapon skill + 3 class skills, HUD v3 arc; basic attack is automatic),
 // and a modest ultimate button just above. Nothing sits bottom-left.
 // Dodge is gesture-only: a quick flick anywhere outside the joystick/buttons, or a quick flick-and-release on the joystick.
 import { CFG } from 'sh/config';
@@ -34,16 +34,15 @@ export class Input {
     const mk = (id, cls, label) => {
       const b = document.createElement('button'); b.className = 'sk ' + cls; b.setAttribute('aria-label', label);
       b.innerHTML = ICON[id] + '<div class="cd"></div><div class="num"></div>'; this.btns[id] = { el: b, cd: b.querySelector('.cd'), num: b.querySelector('.num') };
-      const press = (e) => { e.preventDefault(); e.stopPropagation(); b.classList.add('down'); this.events.push(id === 'wpn' ? { type: 'attack' } : { type: 'skill', id }); };
+      const press = (e) => { e.preventDefault(); e.stopPropagation(); b.classList.add('down'); this.events.push({ type: 'skill', id }); };
       const rel = () => b.classList.remove('down');
       b.addEventListener('pointerdown', press); b.addEventListener('pointerup', rel); b.addEventListener('pointercancel', rel); b.addEventListener('pointerleave', rel);
       return b;
     };
-    // Auto-attack (Dec 15 backlog): the manual basic-attack button is gone; basic swings happen on their own (player.js).
-    // Only weapon + class skill slots (c1 weapon skill, c2/c3 class skills, ult) stay in the cluster. Dodge stays gesture-only.
+    // Auto-attack (Dec 15 backlog): basic swings happen on their own (player.js); every button here is a skill.
+    // Skill wheel, bottom to top: c1 weapon skill, c2 class skill 1, wpn class skill 2, c3 class skill 3, ult ultimate.
     for (const m of ARC) {
-      if (m.id === 'wpn') continue;
-      const b = mk(m.id, 'small ' + (m.id === 'wpn' ? 'wpn' : 'locked'), m.id === 'wpn' ? 'attack' : 'skill slot (placeholder)'); const a = m.ang * Math.PI / 180;
+      const b = mk(m.id, 'small locked', (m.id === 'c1' ? 'weapon skill' : 'class skill') + ' slot (placeholder)'); const a = m.ang * Math.PI / 180;
       b.style.left = (ARC_R * Math.cos(a) - SMALL / 2) + 'px'; b.style.top = (ARC_R * Math.sin(a) - SMALL / 2) + 'px'; wrap.appendChild(b);
     }
     // modest ultimate: just above the arc, over the top-right slot, clear of the joystick

@@ -385,15 +385,16 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   function face(e) { player.yaw = Math.atan2(e.x - player.x, e.z - player.z); }
 
   // ---------- HUD buttons ----------
-  // c1 = equipped weapon skill, c2/c3 = first two class skills (by unlock level), ult = class ultimate.
+  // Bottom to top: c1 = equipped weapon skill, c2 / wpn / c3 = class skills 1-3 (by unlock level), ult = class ultimate.
   function slotSkill(slot) {
     if (!skills) return null;
     if (slot === 'c1') return skills.getWeaponSkill();
     const cls = skills.getClass();
     if (slot === 'ult') return skills.listSkills({ category: 'class', classId: cls, slot: 'ultimate' })[0] || null;
     const list = skills.listSkills({ category: 'class', classId: cls, slot: 'class' }).sort((a, b) => a.unlockLevel - b.unlockLevel);
-    return list[slot === 'c2' ? 0 : 1] || null;
+    return list[{ c2: 0, wpn: 1, c3: 2 }[slot]] || null;
   }
+  const HUD_SLOTS = ['c1', 'c2', 'wpn', 'c3', 'ult'];
   let toastT = -99, clock = 0;
   function say(msg, gap = 1.2) { if (clock - toastT < gap) return; toastT = clock; ui.toast(msg); }
   const REASON = { cooldown: (s, c) => s.name + ' · ' + Math.ceil(c.remaining) + 's', gcd: () => '', locked_level: (s, c) => s.name + ' unlocks at Lv ' + c.unlockLevel,
@@ -441,7 +442,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
 
   function updateButtons() {
     if (!input || !input.setCooldown || !skills) return;
-    for (const slot of ['c1', 'c2', 'c3', 'ult']) {
+    for (const slot of HUD_SLOTS) {
       const s = slotSkill(slot); const b = input.btns && input.btns[slot];
       if (!s) { input.setCooldown(slot, 0, ''); if (b) b.el.style.opacity = '0.45'; continue; }
       const cd = skills.getCooldown(s.id), gcd = skills.getGcd();

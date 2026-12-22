@@ -99,6 +99,7 @@ export const CFG = {
     c1: { reach: 3.0, gapClose: 3.4, cooldown: 0.7, placeholder: true },
     c2: { reach: 3.0, gapClose: 3.4, cooldown: 0.7, placeholder: true },
     c3: { reach: 3.0, gapClose: 3.4, cooldown: 0.7, placeholder: true },
+    wpn: { reach: 3.0, gapClose: 3.4, cooldown: 0.7, placeholder: true },
     ult: { reach: 4.0, gapClose: 4.5, cooldown: 1.0, placeholder: true }
   },
   // props between the camera and the player/enemies turn see-through (screen-door fade)
