@@ -288,14 +288,15 @@ async function boot() {
     input.setEnabled(!player.locked);
     { const cl = document.getElementById('cluster'); if (cl) { if (dlg) cl.style.pointerEvents = 'auto'; else if (cl.style.pointerEvents) cl.style.pointerEvents = ''; } }   // body.dlg disables cluster touches in CSS; re-enable hit-testing only (look unchanged)
     const mv = input.poll(); const events = input.drain();
-    // camera yaw follows the character's facing with left/right dead zone + lag; Down held 1.25 s turns it 180 behind; movement is relative to the camera yaw
-    // captured when the stick was first pushed, dodges stay relative to the live view
+    // sustained non-forward movement turns the camera to that exact heading; movement, dodges and aim follow the camera's heading
     const rawX = mv.x, rawY = mv.y;
     camera.syncTeleport(player.tpN || 0);
-    camera.followFacing(dt, player.yaw, rawX, rawY, mv.mag > 0.12 && !player.locked && player.alive && !player.dodging);
-    camera.rotateInput(rawX, rawY, rot);
-    mv.x = rot.x; mv.y = rot.z;
-    for (const e of events) if (e.type === 'dodge' && (e.dx || e.dz)) { camera.rotateScreen(e.dx, e.dz, rot); e.dx = rot.x; e.dz = rot.z; }
+    camera.updateTurn(dt, rawX, rawY, mv.mag > 0.12 && !player.locked && player.alive && !player.dodging);
+    if (camera.yaw !== 0 || camera.latched || camera.turning) {
+      camera.rotateInput(rawX, rawY, rot);
+      mv.x = rot.x; mv.y = rot.z;
+      for (const e of events) if (e.type === 'dodge' && (e.dx || e.dz)) { camera.rotateScreen(e.dx, e.dz, rot); e.dx = rot.x; e.dz = rot.z; }
+    }
     if (mp) mp.pre(dt);
     {
       if (player.hitStop > 0) { player.hitStop -= dt; dt *= 0.08; }
