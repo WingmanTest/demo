@@ -25,7 +25,12 @@ const _M = SPOTS.marrow, _C = SPOTS.causeway;
 const _D = Math.hypot(_C.x - _M.x, _C.z - _M.z) || 1, _UX = (_C.x - _M.x) / _D, _UZ = (_C.z - _M.z) / _D;
 export const WATCH_DISPATCH = { x: +(_M.x + _UX * 45).toFixed(1), z: +(_M.z + _UZ * 45).toFixed(1), name: 'Garrison Dispatch', role: 'Near Marrow-Sill', plateY: 1.8 };
 export const PORTAL = { x: +(_M.x + _UX * 60).toFixed(1), z: +(_M.z + _UZ * 60).toFixed(1), name: 'Portal', role: 'To Half-Mile Causeway', plateY: 2.4 };
-export const PORTAL_ARRIVAL = { x: _C.x - 16, z: _C.z, name: 'Half-Mile Causeway' };
+// Portal arrival (Dec 23, 2026): the player now lands ~45 m short of Old Colony Garrison instead of at the west end of
+// Half-Mile Causeway (~773 m from the garrison), measured back along the line from the old causeway arrival to the garrison.
+// The garrison point itself sits inside geometry, so the arrival stays short of it. A local move only: no world geometry.
+const _G = SPOTS.garrison, _A0 = { x: _C.x - 16, z: _C.z };
+const _AD = Math.hypot(_A0.x - _G.x, _A0.z - _G.z) || 1;
+export const PORTAL_ARRIVAL = { x: +(_G.x + (_A0.x - _G.x) / _AD * 45).toFixed(1), z: +(_G.z + (_A0.z - _G.z) / _AD * 45).toFixed(1), name: 'Half-Mile Causeway' };
 
 const MABRY = { x: -646.7, z: 1450, name: 'Mabry Tull' };
 const RUSK = { x: -653.3, z: 1310, name: 'Rusk' };
@@ -97,7 +102,11 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     if (!navMap || !navMap.getState || !navMap.setTrack) return;
     const tr = navMap.getState().tracking;
     if (tr && !tr.story) return;
-    const o = objective(), t = o.target;
+    const o = objective();
+    let t = o.target;
+    // Next story objective in another zone: point at the open portal in this zone that leads toward it.
+    // Same zone: keep pointing at the objective.
+    if (t !== PORTAL) { const via = portalToward(t); if (via) t = via; }
     const k = o.stage + ':' + t.name + ':' + Math.round(t.x) + ':' + Math.round(t.z);
     if (k === lastKey && tr && tr.story) return;
     lastKey = k;
@@ -263,8 +272,25 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
 
   // ---------- portal (appears once Causeway Watch is done) ----------
   const portalOpen = () => st.causeway === 'done';
-  function onNearSide() {   // player is still on the Marrow-Sill side rather than already at the causeway / in Z2
-    return Math.hypot(player.x - PORTAL.x, player.z - PORTAL.z) < Math.hypot(player.x - PORTAL_ARRIVAL.x, player.z - PORTAL_ARRIVAL.z);
+  // Zone lookup for the story arrow (Dec 23, 2026). Falls back to '' when the level has no zone lookup.
+  function zoneIdAt(x, z) { try { const Z = level && level.zoneAt ? level.zoneAt(x, z) : null; return Z && Z.id ? Z.id : ''; } catch (e) { return ''; } }
+  // Story portals, each leading from the zone it stands in to the zone it arrives in. Only open portals count.
+  function storyPortals() {
+    const out = [];
+    if (portalOpen()) out.push({ spot: PORTAL, from: zoneIdAt(PORTAL.x, PORTAL.z), to: zoneIdAt(PORTAL_ARRIVAL.x, PORTAL_ARRIVAL.z) });
+    return out;
+  }
+  // The open portal in the player's zone that leads toward a story target in another zone, or null (then tracking is unchanged).
+  function portalToward(t) {
+    const here = zoneIdAt(player.x, player.z), there = zoneIdAt(t.x, t.z);
+    if (!here || !there || here === there) return null;
+    const p = storyPortals().find((q) => q.from === here && q.to === there);
+    return p ? p.spot : null;
+  }
+  function onNearSide() {   // player is still in the portal's own zone (Marrow-Sill side) rather than already in the arrival zone
+    const here = zoneIdAt(player.x, player.z), src = zoneIdAt(PORTAL.x, PORTAL.z);
+    if (here && src) return here === src;
+    return Math.hypot(player.x - PORTAL.x, player.z - PORTAL.z) < Math.hypot(player.x - _A0.x, player.z - _A0.z);
   }
   function portalGuides() { return portalOpen() && onNearSide(); }
   let portalBusy = false;
