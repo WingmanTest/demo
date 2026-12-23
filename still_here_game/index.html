@@ -190,7 +190,8 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
 #intro.out{opacity:0;pointer-events:none}
 #introfit{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,56.25vh);height:min(100vh,177.7778vw);width:min(100vw,56.25dvh);height:min(100dvh,177.7778vw)}
 #intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;background:#000;pointer-events:none}
-#introtitle{position:absolute;left:2.7778%;top:3.75%;width:63.8889%;height:auto;pointer-events:none;-webkit-user-drag:none}
+#introtitle{position:absolute;left:2.7778%;top:3.75%;width:63.8889%;height:auto;pointer-events:none;-webkit-user-drag:none;opacity:0}
+#introtitle.ready{opacity:1}
 #intro video::-webkit-media-controls,#intro video::-webkit-media-controls-start-playback-button{display:none!important;-webkit-appearance:none}
 #introtap{position:absolute;left:0;right:0;bottom:calc(var(--sab) + 64px);text-align:center;font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:rgba(232,223,200,.6);opacity:0;pointer-events:none;transition:opacity .6s;text-shadow:0 1px 4px #000}
 #introtap.on{opacity:1;animation:intropulse 2.2s ease-in-out infinite}
@@ -266,6 +267,18 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
   var playStart = null;
   v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true;
   v.src = './assets/video/menu_loop.mp4?v=menu1';
+  // Keep the title logo hidden until the menu clip has a frame to show, so the logo never appears over a black screen first.
+  (function () {
+    var title = document.getElementById('introtitle');
+    if (!title) return;
+    var shown = false;
+    function showTitle() { if (shown) return; shown = true; title.classList.add('ready'); }
+    if (v.readyState >= 2) { showTitle(); return; }
+    v.addEventListener('loadeddata', showTitle);
+    v.addEventListener('playing', showTitle);
+    v.addEventListener('error', showTitle);
+    if (v.requestVideoFrameCallback) { try { v.requestVideoFrameCallback(function () { showTitle(); }); } catch (e) {} }
+  })();
   if (a) {
     a.loop = false;
     if (silent) { a.muted = true; }
