@@ -105,6 +105,12 @@ registerZoneTemplate({
     { id: 'nw_corner_pack', name: 'North-West Falls Pack', x: -1065, z: 765, members: [['brush_prowler', 4, 0, 0], ['pulled_hound', 4, -3.0, 2.4]] },
     { id: 'north_moor_pack', name: 'North Moor Road Pack', x: -605, z: 938, members: [['pulled_hound', 3, 0, 0], ['moor_stray', 3, 3.0, -2.4]] },
     { id: 'se_mill_pack', name: 'South-East Mill Pack', x: -258, z: 1425, members: [['moor_stray', 2, 0, 0], ['pulled_hound', 2, 3.0, 2.2]] },
+    // Side-quest route packs from Corrick town (playtest: the Town Smith route to the Ruined Estate had no enemies on the way).
+    // Small packs of the existing Pulled Hound, Moor Stray and Brush Prowler placed on the walking lines themselves.
+    { id: 'smith_route_1', name: 'Smith Road Verge', x: -711, z: 1043, members: [['pulled_hound', 3, 0, 0], ['moor_stray', 3, 3.0, 2.2]] },
+    { id: 'smith_route_2', name: 'Estate Approach Scrub', x: -783, z: 936, members: [['brush_prowler', 4, 0, 0], ['pulled_hound', 4, -3.0, 2.4]] },
+    { id: 'mill_route_east', name: 'East Farm Road Scrub', x: -548, z: 1214, members: [['moor_stray', 2, 0, 0], ['pulled_hound', 3, 3.2, -2.0]] },
+    { id: 'watch_route_north', name: 'North Moor Road Verge', x: -635, z: 1040, members: [['pulled_hound', 3, 0, 0], ['moor_stray', 3, -3.0, 2.2]] },
   ],
   boss: {
     config: {

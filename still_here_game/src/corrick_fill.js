@@ -563,7 +563,7 @@ export function createCorrickFill({ gfx, level, player, camera, ui, rpg, owComba
       '#cfDlg .it button{flex:0 0 auto;min-width:66px;min-height:34px;padding:6px 9px}',
       '.cfnp{position:fixed;top:0;left:0;z-index:11;pointer-events:none;display:none;text-align:center;white-space:nowrap;text-shadow:0 1px 4px #000}',
       '.cfnp .mk{display:block;font:800 14px/1 inherit;color:#f0c46a;margin-bottom:1px}',
-      '.cfnp .mk.turn{color:#a8e070}.cfnp .mk.shop{color:#9fd0ff;font-size:10px;letter-spacing:.08em}',
+      '.cfnp .mk.prog{color:#a9a49a}.cfnp .mk.turn{color:#a8e070}.cfnp .mk.shop{color:#9fd0ff;font-size:10px;letter-spacing:.08em}',
       '.cfbl{position:fixed;top:0;left:0;z-index:6;pointer-events:none;display:none;padding:2px 8px;border-radius:8px;background:rgba(12,14,19,.86);border:1px solid rgba(225,178,92,.72);font:700 10px/1.2 inherit;color:#f5ecd9;white-space:nowrap;text-shadow:0 1px 2px #000}',
       '.cfnp .nm{display:inline-block;padding:2px 7px;border-radius:999px;background:rgba(10,12,16,.76);border:1px solid rgba(232,223,200,.22);font:600 10px/1.2 inherit;color:var(--bone)}',
       '#cfEvBar{position:fixed;left:50%;top:calc(var(--sat,0px) + 54px);transform:translateX(-50%);z-index:20;display:none;pointer-events:none;',
@@ -661,14 +661,73 @@ export function createCorrickFill({ gfx, level, player, camera, ui, rpg, owComba
     dlg.style.display = 'none';
   }
 
+  // ---------- Side-quest compass tracking ----------
+  // Accepting a side quest tracks its objective. Reaching the objective stops the arrow (nav_map hold) instead of handing
+  // it to the main story. Once the side quest is ready to turn in, the arrow tracks back to the giver.
+  function objectiveTarget(q) {
+    const qs = st.quests[q.id];
+    if (q.type === 'collect' && q.pickups) {
+      const i = qs.collected.findIndex((c) => !c);
+      const pt = q.pickups[i >= 0 ? i : 0];
+      return { name: q.track ? q.track.name : q.title, x: pt.x, z: pt.z };
+    }
+    if (q.type === 'inspect_kill' && q.inspect && !qs.inspected) return { name: q.inspect.label, x: q.inspect.x, z: q.inspect.z };
+    if (q.type === 'inspect_kill' && q.area) return { name: q.track ? q.track.name : q.title, x: q.area.x, z: q.area.z };
+    if (q.type === 'visit_npc') { const t = NPCS[q.targetNpc]; return { name: t.name, x: t.x, z: t.z }; }
+    return q.track ? { name: q.track.name, x: q.track.x, z: q.track.z } : null;
+  }
+  function sideTarget(qId) {
+    const q = QUESTS[qId], qs = st.quests[qId];
+    if (!q || !qs) return null;
+    if (qs.status === 'ready') { const g = NPCS[q.giver]; return { name: g.name, x: g.x, z: g.z, side: qId, sidePhase: 'return' }; }
+    if (qs.status !== 'active') return null;
+    const t = objectiveTarget(q);
+    return t ? { ...t, side: qId, sidePhase: 'go' } : null;
+  }
+  function trackSide(qId) {
+    const t = sideTarget(qId);
+    if (!t || !navMap || !navMap.setTrack) return false;
+    navMap.setTrack(t);
+    return true;
+  }
+  const sideTrackSeen = {};
+
+  function syncSideTracking() {
+    if (!navMap || !navMap.getState) return;
+    const tr = navMap.getState().tracking;
+    for (const q of Object.values(QUESTS)) {
+      const status = st.quests[q.id].status, prev = sideTrackSeen[q.id];
+      sideTrackSeen[q.id] = status;
+      if (prev === undefined || prev === status) continue;
+      if (status === 'ready' && prev === 'active') {
+        // point back to the giver if this quest was tracked, was reached (hold), or nothing else / only the story is tracked
+        if (!tr || tr.hold || tr.side === q.id || tr.story) trackSide(q.id);
+      } else if (status === 'done') {
+        if (tr && (tr.side === q.id || (tr.hold && tr.side === q.id)) && navMap.clearTrack) navMap.clearTrack();
+      }
+    }
+  }
+  function sideQuestList() {
+    const out = [];
+    for (const q of Object.values(QUESTS)) {
+      const qs = st.quests[q.id];
+      if (qs.status !== 'active' && qs.status !== 'ready') continue;
+      const t = sideTarget(q.id);
+      if (t) out.push({ name: q.title, x: t.x, z: t.z, side: q.id, sidePhase: t.sidePhase, ready: qs.status === 'ready' });
+    }
+    return out;
+  }
+  if (navMap && navMap.setSideQuestSource) navMap.setSideQuestSource(sideQuestList);
+
   function acceptQuest(qId) {
+
     const q = QUESTS[qId], qs = st.quests[qId];
     if (!q || !qs || qs.status !== 'new') return false;
     qs.status = 'active';
     save();
     syncQuestMarkers();
     if (ui && ui.toast) ui.toast('Accepted: ' + q.title);
-    if (navMap && navMap.setTrack && q.track) navMap.setTrack({ name: q.track.name, x: q.track.x, z: q.track.z });
+    trackSide(q.id);
     refreshHud();
     closePanel();
     return true;
@@ -783,7 +842,7 @@ export function createCorrickFill({ gfx, level, player, camera, ui, rpg, owComba
       } else if (qs.status === 'active') {
         p.textContent = q.remind + ' (' + questProgressText(q.id) + ')';
         if (navMap && navMap.setTrack && q.track) {
-          row.append(btn('Track on Compass', () => { navMap.setTrack({ name: q.track.name, x: q.track.x, z: q.track.z }); closePanel(); }, 'sec'));
+          row.append(btn('Track on Compass', () => { trackSide(q.id); closePanel(); }, 'sec'));
         }
       } else if (qs.status === 'ready') {
         p.textContent = q.turnIn;
@@ -804,7 +863,7 @@ export function createCorrickFill({ gfx, level, player, camera, ui, rpg, owComba
       const s = st.quests[npc.questId].status;
       if (s === 'new') return { text: '!', cls: '' };
       if (s === 'ready') return { text: '?', cls: 'turn' };
-      if (s === 'active') return { text: '?', cls: '' };
+      if (s === 'active') return { text: '!', cls: 'prog' };   // accepted, still in progress: gray !
     }
     // Also show a ? on target NPC of an active visit_npc quest
     for (const q of Object.values(QUESTS)) {
@@ -867,6 +926,7 @@ export function createCorrickFill({ gfx, level, player, camera, ui, rpg, owComba
   refreshHud();
 
   function update(dt, time = 0) {
+    syncSideTracking();
     // Movement-safe auto-close when player walks > 7 m away
     if (panel && panelFrom && (!player.alive || Math.hypot(player.x - panelFrom.x, player.z - panelFrom.z) > 7)) {
       closePanel();
@@ -994,7 +1054,7 @@ export function createCorrickFill({ gfx, level, player, camera, ui, rpg, owComba
       npcCount: Object.keys(NPCS).length,
     }),
     reset() {
-      st = freshState(); save(); syncQuestMarkers(); refreshHud();
+      st = freshState(); for (const k of Object.keys(sideTrackSeen)) delete sideTrackSeen[k]; save(); syncQuestMarkers(); refreshHud();
       for (const ev of evStates) resetEvent(ev);
     },
   };

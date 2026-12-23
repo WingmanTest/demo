@@ -33,7 +33,7 @@ export class CameraRig {
     this.shakeAmp = 0; this.shakeDur = 0; this.shakeT = 0; this.v = new THREE.Vector3();
     this.horizonNdc = 0.8;
     // sustained-turn yaw
-    this.yaw = 0; this.tpN = undefined;
+    this.yaw = 0; this.tpN = undefined; this.stickActive = false;
     this.cardinal = 0; this.targetCardinal = 0;   // resting heading is always an exact cardinal
     this.moveRefYaw = 0; this.latched = false;      // movement is relative to moveRefYaw (== yaw unless latched)
     this.holdT = 0; this.zone = 0;                  // zone: +1 right, -1 left, 2 down, 0 none
@@ -83,7 +83,7 @@ export class CameraRig {
   // swings the camera around (then it stays at the pre-turn yaw so the character keeps walking straight).
   rotateInput(ix, iz, out) {
     // unlocked while a turn is still landing (e.g. forward pressed mid-turn): walk along the exact target cardinal
-    const yaw = this.latched ? this.moveRefYaw : (this.turning ? this.targetYaw : this.yaw);
+    const yaw = this.moveRefYaw;
     const c = Math.cos(yaw), s = Math.sin(yaw);
     out.x = ix * c - iz * s; out.z = ix * s + iz * c;
     return out;
@@ -129,68 +129,27 @@ export class CameraRig {
     this.holdT = 0; this.zone = 0; this.committed = false; this.turning = false; this.releaseAfterTurn = false;
   }
 
-  // Only deliberate, sustained Left / Right / Down holds turn the camera, and only to exact +-90 / 180 degrees.
-  // Forward (within +-55 deg of screen-up) never turns the camera and always walks straight along the camera heading.
-  updateTurn(dt, ix, iz, moving) {
-    const T = TURN;
-    const mag = Math.hypot(ix, iz);
-    const deg = Math.atan2(ix, -iz) / D2R;        // 0 = screen up, + = right, +-180 = down
-    const adeg = Math.abs(deg);
-    const released = mag < T.releaseMag || !moving;
-    const forward = !released && adeg <= T.fwdDeg;
-    let zone = 0;
-    if (!released && mag >= T.minMag) {
-      if (deg >= T.sideMin && deg <= T.sideMax) zone = 1;
-      else if (deg <= -T.sideMin && deg >= -T.sideMax) zone = -1;
-      else if (adeg >= T.backDeg) zone = 2;
+  // Camera yaw follows the character's facing continuously, with no hold delay and no Left / Right / Down turn zones
+  // (replaces the Dec 18-19 sustained-turn camera). Pitch, FOV, distance and the curved horizon are unchanged.
+  // Movement is measured against moveRefYaw = the camera yaw at the moment the stick was first pushed, and stays locked to it
+  // for that whole stick gesture. So pushing the stick sideways walks that way (strafe) while the camera swings behind the
+  // character, instead of the turning camera feeding back into the stick and spinning the controls.
+  followFacing(playerYaw, moving) {
+    if (moving && !this.stickActive) {
+      // new stick gesture: lock movement to the view the player sees right now
+      this.stickActive = true;
+      this.moveRefYaw = this.yaw;
+      this.free = false; this.orbiting = false;   // moving takes the view back from a manual drag orbit
+    } else if (!moving) {
+      this.stickActive = false;
     }
-
-    if (forward) {
-      // forward never moves a resting camera. Mid-turn it does NOT freeze the camera at an in-between angle: the turn keeps
-      // landing on its exact target cardinal. The latch unlocks onto that target cardinal so forward walks true N/E/S/W.
-      this.holdT = 0; this.zone = 0;
-      this.latched = false; this.committed = false; this.releaseAfterTurn = false;
-      this._advanceTurn(dt);
-      if (!this.turning && !this.free) { this.cardinal = this.targetCardinal; this.yaw = CARD_YAW[this.cardinal]; }
-      this.moveRefYaw = this.turning ? this.targetYaw : this.yaw;
-      return;
+    if (!this.orbiting && !(this.free && !moving)) {
+      // character yaw 0 faces +Z; camera yaw 0 looks toward -Z, so the behind-the-character yaw is PI - facing
+      this.yaw = wrapPi(Math.PI - playerYaw);
+      this.free = false;
     }
-
-    if (zone !== 0 && zone === this.zone) {
-      if (!this.committed) {
-        this.holdT += dt;
-        if (this.holdT >= T.hold) {
-          // always an exact true cardinal: right = next clockwise, left = next counter-clockwise, down = opposite
-          if (this.free) {   // coming from a free drag orbit: step from the nearest cardinal to the current view
-            let best = 0, bd = Infinity;
-            for (let i = 0; i < 4; i++) { const d = Math.abs(wrapPi(CARD_YAW[i] - this.yaw)); if (d < bd) { bd = d; best = i; } }
-            this.cardinal = best; this.free = false;
-          }
-          const ref = CARD_YAW[this.cardinal];
-          this.targetCardinal = (this.cardinal + (zone === 2 ? 2 : zone === 1 ? 1 : 3)) & 3;
-          this.moveRefYaw = ref; this.latched = true; this.committed = true; this.releaseAfterTurn = false;
-          this._startTurn(CARD_YAW[this.targetCardinal], ix);
-          this.holdT = 0;
-        }
-      }
-    } else if (zone !== 0) {
-      // entered a (new) turn zone: start counting; a finished turn's latch releases so steering is normal again
-      if (this.committed && !this.turning) this._unlatch();
-      else if (this.committed && this.turning) this.releaseAfterTurn = true; // old turn finishes, then unlock; new zone counts fresh
-      this.zone = zone; this.holdT = dt;
-    } else {
-      // released, or in a gap / weak input
-      this.zone = 0; this.holdT = 0;
-      if (this.committed) {
-        if (this.turning) this.releaseAfterTurn = true;   // let the committed turn finish, then unlock
-        else this._unlatch();
-      }
-    }
-
-    this._advanceTurn(dt);
-    if (!this.turning && !this.free) { this.cardinal = this.targetCardinal; this.yaw = CARD_YAW[this.cardinal]; } // rest exactly on the cardinal
-    if (this.committed && !this.turning && this.releaseAfterTurn) this._unlatch();
-    if (!this.latched) this.moveRefYaw = this.turning ? this.targetYaw : this.yaw;
+    this.turning = false; this.latched = this.stickActive;
+    if (!this.stickActive) this.moveRefYaw = this.yaw;
   }
 
   // a teleport / respawn / zone jump returns to the original fixed view
