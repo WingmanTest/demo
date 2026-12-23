@@ -11,6 +11,7 @@ main:after{background:
  linear-gradient(180deg,#07090efc 0%,#090c11f7 8%,#090d15ef 14%,#0a0f1a7d 21%,transparent 33%,transparent 55%,#090b11a1 63%,#080a0ffe 69%),
  radial-gradient(ellipse 51% 32% at 50% 39%,#44486530,#11162663 58%,#070911df 105%),
  linear-gradient(135deg,#15233280,#1e213765 43%,#10212e66)}
+#coinCount{position:absolute;left:0;right:0;justify-content:center;top:8.6cqh;height:auto;display:flex;align-items:center;font-size:3.6cqw;color:#f0c46a;letter-spacing:.04em;white-space:nowrap;text-shadow:0 1px 3px #000}
 header{position:absolute;inset:0 0 auto;height:15.2%;padding:2.75cqh 5cqw 0;z-index:3}
 h1{font-size:7.25cqw;font-weight:400;letter-spacing:.125em;padding-left:.125em;text-transform:uppercase;margin:0;text-align:center;line-height:1.1;text-shadow:0 2px 5px black}
 #level{position:absolute;left:7.5%;top:2.8cqh;width:8.5cqw;height:8.5cqw;transform:rotate(45deg);background:linear-gradient(140deg,#393139,#151721 51%,#0c0d13);border:1px solid var(--gold);outline:1px solid #8b7148;outline-offset:2px;box-shadow:inset 0 0 1cqw #000,0 0 3cqw #cba6751a;display:grid;place-items:center}
@@ -80,7 +81,7 @@ main{height:min(100%,225vw);width:min(100%,55dvh)}
 @media(max-aspect-ratio: 4/9){main{height:100%}}
 </style>
 <main>
-<header><div id="level"><span></span></div><h1>Inventory</h1><button id="closeGear" aria-label="Close inventory"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4l16 16M20 4L4 20"/></svg></button><nav><button>Bag</button><button class="selected">Gear</button><button>Stats</button></nav></header>
+<header><div id="level"><span></span></div><h1>Inventory</h1><div id="coinCount"></div><button id="closeGear" aria-label="Close inventory"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4l16 16M20 4L4 20"/></svg></button><nav><button>Bag</button><button class="selected">Gear</button><button>Stats</button></nav></header>
 <div id="stage"><div id="shadow"></div></div><div id="notice">Fitting armor…</div><div id="slots"></div>
 <div id="spinbar"><button id="left" aria-label="Turn left">‹</button><em>Drag to rotate</em><button id="right" aria-label="Turn right">›</button><button id="zoom" aria-label="Inspect selected slot"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M6 10h8M10 6v8"/></svg></button></div>
 <section id="other" hidden></section><div id="note" role="status"></div>

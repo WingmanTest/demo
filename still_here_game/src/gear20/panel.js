@@ -4,7 +4,7 @@ import {gearIdle} from './upright.js';
 import {ITEMS,SLOT_NAMES,formatCoin} from 'sh/rpg';
 import {createStances} from './rest.js';
 import masks from './groups.js';
-import {layout} from './layout.js';
+import {layout} from './layout.js?v=2coin';
 
 export function createGearPanel({rpg,skills,player,close,openTab}) {
 const host=document.createElement('div');
@@ -167,7 +167,7 @@ function drawList(){
    const rows={'Level':snapshot.level,'Experience':snapshot.xpToNext?snapshot.xp+' / '+snapshot.xpToNext:'Max level','Health':Math.ceil(player.hp)+' / '+player.maxHp,'Attack':stats.attack,'Defense':stats.defense,'Critical chance':+(stats.critChance*100).toFixed(2)+'%','Gear slots':Object.values(snapshot.equipment).filter(Boolean).length+' / 6','Coin':formatCoin(snapshot.copper)};
    for(const [k,value] of Object.entries(rows))el(el(panel,'div',k,'stat'),'b',value);
  }else{
-   el(panel,'h2','Bag · '+formatCoin(snapshot.copper));
+   el(panel,'h2','Bag');   // coin is shown once, in the header
    if(!snapshot.inventory.length)el(panel,'p','Your bag is empty.');
    for(const {id,item,qty} of snapshot.inventory){
      const row=el(panel,'div',null,'line');
@@ -189,6 +189,7 @@ function refresh(){
  if(!options.includes(pick))pick=gear||options[0]||null;
  const it=ITEMS[pick],current=!!it&&pick===gear;
  $('#level span').textContent=rpg.getLevel();
+ $('#coinCount').textContent=formatCoin(rpg.getSnapshot().copper);   // money count lives in the bag / inventory screen (moved off the HUD)
  $('#slots').innerHTML=fields.map(k=>'<button data-slot="'+k+'" aria-pressed="'+(slot===k)+'" class="slot '+(slot===k?'on':'')+'" aria-label="'+SLOT_NAMES[k]+', '+(itemLabel(eq[k])||'Empty')+'">'+tile(eq[k]||original[k],!eq[k])+'<span>'+SLOT_NAMES[k]+'</span></button>').join('');
  $('#options').innerHTML=options.map(k=>'<button data-item="'+k+'" class="item '+(pick===k?'on':'')+'" aria-label="'+itemLabel(k)+'" aria-pressed="'+(pick===k)+'">'+tile(k)+(gear===k?'<b class="check">✓</b>':'')+'</button>').join('');
  $('#tag').textContent=SLOT_NAMES[slot]+'   ·   '+(!it?'Empty':current?'Equipped':'In bag');

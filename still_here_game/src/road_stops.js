@@ -165,11 +165,13 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     '#rsHud .rsq{pointer-events:auto;padding:4px 9px 5px;border-left:2px solid var(--amber);background:linear-gradient(90deg,rgba(8,9,12,.62),rgba(8,9,12,0))}',
     '#rsHud .rsq h4{margin:0 0 2px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--amber);font-weight:600}',
     '#rsHud .rsq .done{color:#9fd39a}',
-    '#rsHud .rsxp{pointer-events:none;display:flex;align-items:center;gap:6px;padding:3px 9px 3px 7px;border-radius:10px;background:rgba(8,9,12,.6);border:1px solid rgba(201,154,74,.45)}',
-    '#rsHud .rslvl{font-size:11px;color:#f0c46a;letter-spacing:.04em;white-space:nowrap}',
-    '#rsHud .rsbar{display:inline-block;width:62px;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}',
-    '#rsHud .rsbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8d6bd1,#c3a6ff);transition:width .35s}',
-    '#rsHud .rsxpt{font-size:9px;color:var(--dim);white-space:nowrap}',
+    '#rsxp{pointer-events:none;display:flex;align-items:center;gap:6px;padding:3px 9px 3px 7px;border-radius:10px;background:rgba(8,9,12,.6);border:1px solid rgba(201,154,74,.45)}',
+    '.rslvl{font-size:11px;color:#f0c46a;letter-spacing:.04em;white-space:nowrap}',
+    '.rsbar{display:inline-block;width:62px;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}',
+    '.rsbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8d6bd1,#c3a6ff);transition:width .35s}',
+    '.rsxpt{font-size:9px;color:var(--dim);white-space:nowrap}',
+    '#tl #rsxp{position:absolute;left:56px;top:calc(50% + 9px);width:138px;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:0;background:none;gap:5px}',
+    '#tl #rsxp .rsbar{flex:1;width:auto;min-width:30px}',
     '#rsHud .rsrow{display:flex;gap:6px;align-items:center}',
     '#rsBag{pointer-events:auto;min-height:32px;padding:7px 11px;border-radius:10px;border:1px solid rgba(201,154,74,.7);background:rgba(20,16,11,.85);color:var(--bone);font:600 11px/1 inherit;letter-spacing:.05em;touch-action:manipulation}',
     '#rsDrawer{position:fixed;left:0;right:0;bottom:0;z-index:24;display:none;max-height:78vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:10px 14px calc(var(--sab) + 16px);border-radius:16px 16px 0 0;background:linear-gradient(rgba(18,19,24,.98),rgba(9,10,13,.99));border-top:1px solid rgba(201,154,74,.6);box-shadow:0 -8px 30px #000;color:var(--ink);font-size:12px}',
@@ -237,10 +239,12 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   const act = mk('button', 'rsAct');
   const hud = mk('div', 'rsHud');
   // Temporary open-world corner strip (until Astra's Phase 20 HUD): Lv + XP bar, coin, quest tracker, Bag / Stats button.
-  const xpRow = mk('div', 'rsxp', hud); xpRow.innerHTML = '<b class="rslvl">Lv 1</b><span class="rsbar"><i></i></span><small class="rsxpt"></small>';
+  const tlEl = document.getElementById('tl');
+  const xpRow = mk('div', 'rsxp', tlEl || hud);   // level + XP sit directly under the health bar (open world only), out of flow so the health bar stays put
+  xpRow.innerHTML = '<b class="rslvl">Lv 1</b><span class="rsbar"><i></i></span><small class="rsxpt"></small>';
   const lvlEl = xpRow.querySelector('.rslvl'), xpFill = xpRow.querySelector('.rsbar i'), xpTxt = xpRow.querySelector('.rsxpt');
   const coinRow = mk('div', 'rsrow', hud);
-  const coin = mk('div', 'rscoin', coinRow); const bagBtn = mk('button', 'rsBag', coinRow); bagBtn.type = 'button'; bagBtn.textContent = 'Bag / Gear';
+  const bagBtn = mk('button', 'rsBag', coinRow); bagBtn.type = 'button'; bagBtn.textContent = 'Bag / Gear';
   const questEl = mk('div', 'rsq', hud);
   // Quest tracker minimized by default; tap toggles; auto-expands ~5 s when an objective is met / a stage advances (ui.js makeTrackerToggle).
   let questToggle = null, questKey = null;
@@ -364,13 +368,13 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   const useItem = (id) => rpg.useItem(id);
 
   let storyHud = null;   // story_vein.js: () => html for the main-story vein tracker (replaces the roadside quest lines)
+  let sideHud = null;    // corrick_fill.js: () => html for active / ready side quests (shown inside the same Quest tracker)
   function refreshHud() {
     const snap = rpg.getSnapshot();
     lvlEl.textContent = 'Lv ' + snap.level;
     const pct = snap.xpToNext ? Math.min(100, 100 * snap.xp / snap.xpToNext) : 100;
     xpFill.style.width = pct.toFixed(1) + '%';
     xpTxt.textContent = snap.xpToNext ? snap.xp + ' / ' + snap.xpToNext + ' XP' : 'Max level';
-    coin.innerHTML = formatCoin(snap.copper);
     const fenN = st.fen.reduce((a, b) => a + b, 0), spN = st.spool.reduce((a, b) => a + b, 0);
     const qs = [];
     if (st.mabry === 'active' || st.mabry === 'ready') qs.push('<h4>Curtain-Herb</h4><div class="' + (fenN >= 5 ? 'done' : '') + '">' + (fenN >= 5 ? 'Return to Mabry Tull' : 'Fen-Rime bundles ' + fenN + '/5') + '</div>');
@@ -378,6 +382,10 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     let html = null;
     if (storyHud) { let h = ''; try { h = storyHud({ mabry: st.mabry, rusk: st.rusk, fenN, spN }) || ''; } catch (e) { h = ''; } if (h) html = h; }
     if (html === null) html = qs.join('');
+    if (sideHud) {   // corrick_fill.js: active / ready side quests listed under the main quest content
+      let sh = ''; try { sh = sideHud() || ''; } catch (e) { sh = ''; }
+      if (sh) html = (html || '') + sh;
+    }
     if (questEl.__qh !== html) {   // refreshHud runs twice a second: only rewrite when the text changed (keeps the toggle pill)
       questEl.__qh = html; questEl.innerHTML = html;
     }
@@ -546,7 +554,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     if (loadingGear) return;
     loadingGear=true;
     drawer.replaceChildren(btn('Close', closeDrawer, 'sec'),document.createTextNode('  Loading gear…'));
-    import('./gear20/panel.js').then(({createGearPanel})=>{
+    import('./gear20/panel.js?v=2coin').then(({createGearPanel})=>{
       loadingGear=false;
       if(!drawerOpen || drawerTab!=='gear')return;
       fittingRoom=createGearPanel({rpg,skills,player,close:closeDrawer,openTab:switchTab});
@@ -694,7 +702,8 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     interact, open: openPanel, close: closePanel, buy, sell, sellValue, useItem,
     reset() { st = fresh(); save(); rpg.reset(); syncPickups(); closeDrawer(); closePanel(); refreshHud(); },
     giveCopper(n) { rpg.addCoin(n); },
-    setStoryHud(fn) { storyHud = typeof fn === 'function' ? fn : null; refreshHud(); }, refreshHud, cartStock: CART_STOCK,
+    setStoryHud(fn) { storyHud = typeof fn === 'function' ? fn : null; refreshHud(); },
+    setSideHud(fn) { sideHud = typeof fn === 'function' ? fn : null; refreshHud(); }, refreshHud, cartStock: CART_STOCK,
     dialogueOpen: () => isOpen() || drawerOpen,
     openDrawer, closeDrawer, rpg,
   };

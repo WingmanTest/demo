@@ -1,15 +1,34 @@
 // Dynamic Day/Night cycle for Still Here Open World.
-// Approved cycle: 60 minutes total (Day 30m, Dusk 6m, Night 18m, Dawn 6m).
+// Cycle: 10 real minutes total, with even stages (Dawn 2.5m, Day 2.5m, Dusk 2.5m, Night 2.5m).
 // Smooth, flowing transitions with rich sunrises and sunsets. Prologue remains locked to night.
 import * as THREE from 'three';
 
-const CYCLE_SEC = 3600; // 60 minutes full cycle
+const CYCLE_SEC = 600; // 10 real minutes full cycle
+
+// Lighting timeline spans (unchanged keyframes) vs. clock spans (even quarters of the cycle).
+// clock c in [0,1) -> lighting t in [0,1), piecewise linear so each stage gets the same real time.
+const STAGES = [
+  { c0: 0.00, c1: 0.25, l0: 0.00, l1: 0.10 }, // Dawn / Sunrise
+  { c0: 0.25, c1: 0.50, l0: 0.10, l1: 0.60 }, // Day
+  { c0: 0.50, c1: 0.75, l0: 0.60, l1: 0.70 }, // Dusk / Sunset
+  { c0: 0.75, c1: 1.00, l0: 0.70, l1: 1.00 }  // Night
+];
+function clockToLight(c) {
+  c = ((c % 1) + 1) % 1;
+  for (const s of STAGES) if (c < s.c1) return s.l0 + (c - s.c0) / (s.c1 - s.c0) * (s.l1 - s.l0);
+  return 0;
+}
+function lightToClock(t) {
+  t = ((t % 1) + 1) % 1;
+  for (const s of STAGES) if (t < s.l1) return s.c0 + (t - s.l0) / (s.l1 - s.l0) * (s.c1 - s.c0);
+  return 0;
+}
 
 // Keyframes across normalized time t in [0, 1):
-// 0.00 - 0.10: Dawn / Sunrise (6 min)
-// 0.10 - 0.60: Day (30 min)
-// 0.60 - 0.70: Dusk / Sunset (6 min)
-// 0.70 - 1.00: Night (18 min)
+// 0.00 - 0.10: Dawn / Sunrise (2.5 real min)
+// 0.10 - 0.60: Day (2.5 real min)
+// 0.60 - 0.70: Dusk / Sunset (2.5 real min)
+// 0.70 - 1.00: Night (2.5 real min)
 const KEYS = [
   { t: 0.00, label: 'Pre-Dawn',  hor: 0x262844, zen: 0x0b1024, fog: 0x22253d, sun: 0xc97b5d, sunI: 0.55, fill: 0x62739e, fillI: 0.45, hemiSky: 0x52618a, hemiGnd: 0x2e242c, hemiI: 0.85, sunGlow: 0.35, hGlow: 0.45, stars: 0.65, moon: 0.50, torch: 0.75, exp: 1.02 },
   { t: 0.05, label: 'Sunrise',   hor: 0xf08c55, zen: 0x3a528a, fog: 0xd98762, sun: 0xffb36b, sunI: 2.65, fill: 0x8ea3d1, fillI: 0.90, hemiSky: 0xf5b78c, hemiGnd: 0x59423a, hemiI: 1.35, sunGlow: 1.00, hGlow: 1.00, stars: 0.08, moon: 0.05, torch: 0.25, exp: 1.08 },
@@ -39,7 +58,8 @@ export class DayNightCycle {
     this.gfx = gfx;
     this.enabled = true;
     this.speed = qs && qs.has('timescale') ? Math.max(0, +qs.get('timescale') || 1) : 1;
-    this.t = 0.14; // default: crisp morning light so open world opens in daylight
+    this.t = 0.14; // lighting time; default: crisp morning light so open world opens in daylight
+    this.clock = lightToClock(this.t); // clock time (fraction of the 10 minute cycle)
     this.label = 'Morning';
     this.zoneTint = new THREE.Color(0xffffff);
     this.zoneFogBoost = 0;
@@ -51,12 +71,29 @@ export class DayNightCycle {
   setTime(val) {
     if (typeof val === 'string') {
       const low = val.toLowerCase();
-      if (low in NAMED) { this.t = NAMED[low]; return; }
+      if (low in NAMED) { this.setLight(NAMED[low]); return; }
       const n = parseFloat(val);
-      if (!Number.isNaN(n)) this.t = ((n % 1) + 1) % 1;
+      if (!Number.isNaN(n)) this.setLight(n);
     } else if (typeof val === 'number' && !Number.isNaN(val)) {
-      this.t = ((val % 1) + 1) % 1;
+      this.setLight(val);
     }
+  }
+
+  // Jump to a lighting-timeline position (same looks as before); clock follows.
+  setLight(t) {
+    this.t = ((t % 1) + 1) % 1;
+    this.clock = lightToClock(this.t);
+  }
+
+  // Jump to a clock position (fraction of the 10 minute cycle).
+  setClock(c) {
+    this.clock = ((c % 1) + 1) % 1;
+    this.t = clockToLight(this.clock);
+  }
+
+  // Current stage name by clock: 'Dawn' | 'Day' | 'Dusk' | 'Night'
+  get stage() {
+    return ['Dawn', 'Day', 'Dusk', 'Night'][Math.min(3, Math.floor(this.clock * 4))];
   }
 
   setZoneAtmosphere(tintHex, fogBoost = 0) {
@@ -66,7 +103,8 @@ export class DayNightCycle {
 
   update(dt) {
     if (!this.enabled) return;
-    this.t = (this.t + (dt * this.speed) / CYCLE_SEC) % 1;
+    this.clock = (this.clock + (dt * this.speed) / CYCLE_SEC) % 1;
+    this.t = clockToLight(this.clock);
 
     let a = KEYS[0], b = KEYS[1];
     for (let i = 0; i < KEYS.length - 1; i++) {

@@ -59,7 +59,7 @@ function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui)
     const curZ = ow.currentZone || ZONES[0];
     const times = [['dawn', 'Sunrise'], ['day', 'Day'], ['sunset', 'Sunset'], ['night', 'Night']];
     drawer.innerHTML =
-      '<h5>Time of Day (60m Flowing Cycle)</h5><div class="owrow">' +
+      '<h5>Time of Day (10m Flowing Cycle)</h5><div class="owrow">' +
       times.map(([k, lbl]) => '<button class="owchip" data-time="' + k + '"><b>' + lbl + '</b></button>').join('') +
       '</div><h5>Open World Zones (Open Travel · Lv 1–60)</h5><div class="owrow">' +
       ZONES.map((z) => '<button class="owchip' + (z.id === curZ.id ? ' act' : '') + '" data-zone="' + z.id + '"><b>' + z.id + ' · ' + z.name + '</b><span>' + z.act + ' · Lv ' + z.levels[0] + '–' + z.levels[1] + (z.passCorridor ? ' · Mountain Pass' : '') + '</span></button>').join('') +

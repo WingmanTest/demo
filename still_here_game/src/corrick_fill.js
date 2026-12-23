@@ -570,12 +570,6 @@ export function createCorrickFill({ gfx, level, player, camera, ui, rpg, owComba
       'min-width:210px;max-width:calc(100vw - 110px);padding:6px 12px;border-radius:12px;background:rgba(16,13,10,.9);border:1px solid rgba(240,176,78,.8);color:var(--bone);text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.5)}',
       '#cfEvBar b{display:block;font:700 12px/1.2 inherit;color:#f5c56b;letter-spacing:.03em}',
       '#cfEvBar span{display:block;font:500 11px/1.3 inherit;color:#e5dfd2}',
-      '#cfHud{position:fixed;right:calc(var(--sar,0px) + 10px);top:calc(var(--sat,0px) + 58px);z-index:9;display:none;max-width:190px;pointer-events:auto;',
-      'padding:5px 9px;border-radius:10px;background:rgba(10,12,16,.78);border:1px solid rgba(201,154,74,.45);color:var(--bone);font:500 11px/1.3 inherit;touch-action:manipulation}',
-      '#cfHud h5{margin:0 0 2px;font:700 10px/1.2 inherit;letter-spacing:.08em;text-transform:uppercase;color:#f0c46a}',
-      '#cfHud .qitem{margin-top:3px;padding-top:3px;border-top:1px solid rgba(255,255,255,.08)}',
-      '#cfHud .qitem b{display:block;font-size:11px;color:var(--bone)}',
-      '#cfHud .qitem span{display:block;font-size:10px;color:#cfc8bb}',
     ].join('\n');
     document.head.appendChild(s);
   }
@@ -595,8 +589,7 @@ export function createCorrickFill({ gfx, level, player, camera, ui, rpg, owComba
   const act = mk('button', 'cfAct'); act.type = 'button';
   const dlg = mk('div', 'cfDlg');
   const evBar = mk('div', 'cfEvBar');
-  const hud = mk('div', 'cfHud');
-  for (const el of [dlg, hud]) {
+  for (const el of [dlg]) {
     for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend']) {
       el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
     }
@@ -619,26 +612,25 @@ export function createCorrickFill({ gfx, level, player, camera, ui, rpg, owComba
     b.labelEl = el;
   }
 
-  let hudExpanded = false;
-  hud.addEventListener('pointerup', (e) => { e.stopPropagation(); hudExpanded = !hudExpanded; refreshHud(); });
-
-  function refreshHud() {
+  // Side quests live inside the existing Quest tracker (#rsq in #rsHud, road_stops.js), under the main quest content.
+  const escHtml = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function sideHudHtml() {
     const active = Object.values(QUESTS).filter((q) => st.quests[q.id].status === 'active' || st.quests[q.id].status === 'ready');
-    if (!active.length) { hud.style.display = 'none'; return; }
-    hud.style.display = 'block';
-    if (!hudExpanded) {
-      const readyN = active.filter((q) => st.quests[q.id].status === 'ready').length;
-      hud.innerHTML = '<h5>Side Quests (' + active.length + ')</h5><span>' + (readyN ? readyN + ' ready to turn in · ' : '') + 'Tap to view</span>';
-      return;
-    }
-    hud.innerHTML = '<h5>Side Quests · Tap to hide</h5>';
+    if (!active.length) return '';
+    let h = '<h4>Side Quests</h4>';
     for (const q of active) {
-      const d = document.createElement('div'); d.className = 'qitem';
-      d.innerHTML = '<b></b><span></span>';
-      d.querySelector('b').textContent = q.title + (st.quests[q.id].status === 'ready' ? ' (Ready)' : '');
-      d.querySelector('span').textContent = questProgressText(q.id);
-      hud.appendChild(d);
+      const ready = st.quests[q.id].status === 'ready';
+      h += '<div><b style="color:#f0c46a">' + escHtml(q.title + (ready ? ' (Ready)' : '')) + '</b></div><div class="' + (ready ? 'done' : '') + '">' + escHtml(questProgressText(q.id)) + '</div>';
     }
+    return h;
+  }
+  function refreshHud() {
+    const rs = window.__game && window.__game.roadStops;
+    if (rs && rs.refreshHud) rs.refreshHud();
+  }
+  {
+    const rs = window.__game && window.__game.roadStops;
+    if (rs && rs.setSideHud) rs.setSideHud(sideHudHtml);
   }
 
   function refreshEventBar() {
