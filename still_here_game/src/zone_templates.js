@@ -111,6 +111,28 @@ registerZoneTemplate({
     { id: 'smith_route_2', name: 'Estate Approach Scrub', x: -783, z: 936, members: [['brush_prowler', 4, 0, 0], ['pulled_hound', 4, -3.0, 2.4]] },
     { id: 'mill_route_east', name: 'East Farm Road Scrub', x: -548, z: 1214, members: [['moor_stray', 2, 0, 0], ['pulled_hound', 3, 3.2, -2.0]] },
     { id: 'watch_route_north', name: 'North Moor Road Verge', x: -635, z: 1040, members: [['pulled_hound', 3, 0, 0], ['moor_stray', 3, -3.0, 2.2]] },
+    // Open-stretch packs around Corrick (playtest: long empty runs east/west of Corrick and between the east/NE points of interest).
+    // Small packs of existing Pulled Hound, Moor Stray and Brush Prowler (Silt Hound / Mire Stalker only near Marrow-Sill), set ~15-20 m
+    // on the walking lines, because the camera turns to face the direction the player runs. Same respawn as every other camp.
+    { id: 'east_stretch_1', name: 'east_stretch_1', x: -552, z: 1149, members: [['moor_stray', 2, 0, 0], ['pulled_hound', 3, 3.0, 2.2]] },
+    { id: 'east_stretch_2', name: 'east_stretch_2', x: -468, z: 1151, members: [['pulled_hound', 3, 0, 0], ['brush_prowler', 3, -3.0, 2.0]] },
+    { id: 'east_stretch_3', name: 'east_stretch_3', x: -390, z: 1149, members: [['moor_stray', 3, 0, 0], ['pulled_hound', 3, 3.2, -2.0], ['brush_prowler', 3, -2.6, 2.6]] },
+    { id: 'chapel_north', name: 'chapel_north', x: -316, z: 1129, members: [['moor_stray', 3, 0, 0], ['pulled_hound', 3, 3.2, 2.0]] },
+    { id: 'chapel_south', name: 'chapel_south', x: -291, z: 1157, members: [['pulled_hound', 3, 0, 0], ['moor_stray', 3, -3.0, 2.2]] },
+    { id: 'chapel_vista_stretch', name: 'chapel_vista_stretch', x: -226, z: 1094, members: [['brush_prowler', 4, 0, 0], ['moor_stray', 3, 3.0, 2.2]] },
+    { id: 'vista_north', name: 'vista_north', x: -141, z: 1060, members: [['brush_prowler', 4, 0, 0], ['moor_stray', 4, -3.0, 2.0], ['pulled_hound', 4, 3.0, 2.4]] },
+    { id: 'west_stretch_1', name: 'west_stretch_1', x: -758, z: 1151, members: [['pulled_hound', 3, 0, 0], ['moor_stray', 3, 3.0, 2.2]] },
+    { id: 'west_stretch_2', name: 'west_stretch_2', x: -850, z: 1149, members: [['moor_stray', 3, 0, 0], ['brush_prowler', 3, -3.0, 2.0]] },
+    { id: 'west_stretch_3', name: 'west_stretch_3', x: -938, z: 1151, members: [['pulled_hound', 3, 0, 0], ['moor_stray', 3, 3.0, -2.2], ['brush_prowler', 4, -2.6, 2.4]] },
+    { id: 'salt_road_1', name: 'salt_road_1', x: -556, z: 1074, members: [['pulled_hound', 3, 0, 0], ['moor_stray', 3, 3.0, 2.2]] },
+    { id: 'salt_road_2', name: 'salt_road_2', x: -452, z: 1002, members: [['brush_prowler', 3, 0, 0], ['pulled_hound', 3, -3.0, 2.0]] },
+    { id: 'salt_marrow_1', name: 'salt_marrow_1', x: -352, z: 872, members: [['pulled_hound', 3, 0, 0], ['moor_stray', 3, 3.0, 2.2]] },
+    { id: 'salt_marrow_2', name: 'salt_marrow_2', x: -392, z: 792, members: [['moor_stray', 4, 0, 0], ['brush_prowler', 4, -3.0, 2.0], ['pulled_hound', 3, 3.0, 2.4]] },
+    { id: 'salt_marrow_3', name: 'salt_marrow_3', x: -428, z: 728, members: [['pulled_hound', 4, 0, 0], ['moor_stray', 4, 3.0, 2.2]] },
+    { id: 'marrow_sill_north', name: 'marrow_sill_north', x: -446, z: 697, members: [['silt_hound', 5, 0, 0], ['mire_stalker', 5, 3.0, -2.2]] },
+    { id: 'chapel_east', name: 'chapel_east', x: -258, z: 1143, members: [['moor_stray', 3, 0, 0], ['pulled_hound', 3, 2.8, 2.4]] },
+    { id: 'salt_road_3', name: 'salt_road_3', x: -505, z: 1036, members: [['moor_stray', 3, 0, 0], ['pulled_hound', 3, -3.0, 2.2]] },
+    { id: 'north_stretch_1', name: 'north_stretch_1', x: -652, z: 1102, members: [['pulled_hound', 3, 0, 0], ['moor_stray', 3, 3.0, -2.2]] },
   ],
   boss: {
     config: {

@@ -205,8 +205,10 @@ export const EVENTS = [
     triggerRadius: 36, joinRadius: 48, cooldown: 90,
     reward: { xp: 95, coin: 80 },
     waves: [
-      [['pulled_hound', 3, 12, -10], ['moor_stray', 3, -12, -8]],
-      [['brush_prowler', 4, 14, 8], ['pulled_hound', 3, -10, 12], ['moor_stray', 3, 6, -14]],
+      // Waves spawn on the open south side of the stop (was north, behind the buildings, where approaching players could not see them).
+      // Kept within ~3 m of the stop's centre line: on a portrait phone the view is narrow, and the earlier +-8-12 m sideways offsets put them off screen.
+      [['pulled_hound', 3, 2, 27], ['moor_stray', 3, -3, 29]],
+      [['brush_prowler', 4, 3, 30], ['pulled_hound', 3, -2, 31], ['moor_stray', 3, 0, 33]],
     ],
   },
   {
