@@ -36,6 +36,7 @@ import { createStoryVein } from 'sh/story_vein';
 import { createSocial } from 'sh/mmo_social';
 import { createOwCombat } from 'sh/ow_combat';
 import { createOwBoss } from 'sh/ow_boss';
+import { createCorrickFill } from 'sh/corrick_fill';
 
 function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui) {
   const btn = document.getElementById('owbtn');
@@ -198,6 +199,10 @@ async function boot() {
   let owBoss = null;
   if (isOpenWorld && owCombat && rpg && skills) { try { owBoss = createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes, targeting, owCombat, storyVein, mp }); } catch (e) { console.warn('[ow boss] skipped:', e); } }
   window.__game.owBoss = owBoss;
+  // Corrick (Z1) life & gap fill: labeled placeholder blocks, pill NPCs, short side quests & shared events (corrick_fill.js).
+  let corrickFill = null;
+  if (isOpenWorld && owCombat && rpg) { try { corrickFill = createCorrickFill({ gfx, level, player, camera, ui, rpg, owCombat, navMap, mp }); } catch (e) { console.warn('[corrick fill] skipped:', e); } }
+  window.__game.corrickFill = corrickFill;
   try { footsteps = createFootsteps({ music, player, ui, isOpenWorld, qs: DBG.qs }); window.__game.footsteps = footsteps; } catch (e) { console.warn('[footsteps] skipped:', e); }
   let sfx = null;
   try { sfx = createAudioSfx({ music, footsteps, player, isOpenWorld, qs: DBG.qs }); window.__game.sfx = sfx; } catch (e) { console.warn('[sfx] skipped:', e); }
@@ -336,6 +341,7 @@ async function boot() {
     if (social) social.update();
     if (owCombat && !dlg) owCombat.update(dt);
     if (owBoss) owBoss.update(dt);
+    if (corrickFill) corrickFill.update(dt, time);
     for (const f of foes.list) {
       const b = bars.get(f); if (!b) continue;   // open-world enemies draw their own nameplates (ow_combat.js)
       if (f.targetable || f.state === 'rising') { camera.worldToScreen(f.x, level.terrainY(f.x, f.z) + f.height + 0.45, f.z, sc); b.fill.style.width = (100 * f.hp / f.maxHp) + '%'; ui.place(b.el, sc.x, sc.y, sc.vis && f.state !== 'rising'); }

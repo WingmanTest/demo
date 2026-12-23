@@ -1,0 +1,1001 @@
+// Corrick (Zone 1) Life & Gap Fill — gameplay-only greybox blockout, pill NPC placeholders,
+// short side quests (<= 10 min), and shared open-world dynamic events.
+// Zero edits to Astra's terrain, lighting, models, or town scenery files.
+// Every placeholder block carries a plain descriptive label so Astra does not have to guess.
+// Dialogue never locks movement; walking > 7 m away closes the panel.
+import * as THREE from 'three';
+import { bus } from 'sh/events';
+import { ITEMS, formatCoin as coinPlain, formatCoinHtml } from 'sh/rpg';
+
+export const SAVE_KEY = 'sh_corrick_fill_v1';
+
+// ---------- 1. Labeled Placeholder Blocks (Astra swaps these in Phases 13/14/16/18) ----------
+// [id, label, x, z, w, h, d, rotY, colorHex]
+export const BLOCKS = [
+  // Spot 1: Farm hamlet at The Farmlands (-420, 1280)
+  { id: 'farm_house', label: 'Farmhouse', x: -416, z: 1276, w: 6.0, h: 3.6, d: 4.8, ry: 0.25, col: 0x6e6253 },
+  { id: 'farm_barn', label: 'Barn', x: -428, z: 1274, w: 7.4, h: 4.2, d: 5.2, ry: -0.15, col: 0x5d4b3b },
+  { id: 'farm_silo', label: 'Grain silo', x: -426, z: 1286, w: 2.8, h: 5.0, d: 2.8, ry: 0, col: 0x736b5e },
+  { id: 'farm_well', label: 'Farm well', x: -420, z: 1283, w: 1.8, h: 1.3, d: 1.8, ry: 0, col: 0x66686b },
+
+  // Spot 2: Camp at Old Threshing Floor (-880, 1320) — keeps climbable at (-880, 1320) clear
+  { id: 'thresh_tent', label: 'Camp tent', x: -874, z: 1324, w: 3.4, h: 2.3, d: 3.0, ry: 0.6, col: 0x786d58 },
+  { id: 'thresh_crates', label: 'Supply crate stack', x: -871, z: 1320, w: 2.0, h: 1.4, d: 1.8, ry: 0.2, col: 0x5b4634 },
+  { id: 'thresh_fire', label: 'Campfire', x: -874, z: 1320, w: 1.3, h: 0.6, d: 1.3, ry: 0, col: 0x8f4e2b },
+
+  // Spot 3: Roadside stop at Salt-Post (-320, 940)
+  { id: 'salt_post', label: 'Roadside watch post', x: -315, z: 936, w: 4.2, h: 3.6, d: 4.2, ry: -0.3, col: 0x63615d },
+  { id: 'salt_stall', label: 'Trader stall', x: -325, z: 942, w: 3.2, h: 2.4, d: 2.0, ry: 0.4, col: 0x6b563e },
+  { id: 'salt_barrels', label: 'Supply barrels', x: -317, z: 943, w: 1.8, h: 1.2, d: 1.8, ry: 0, col: 0x594433 },
+
+  // Spot 4: Ruined Estate (-860, 820) — Cave entrance candidate
+  { id: 'estate_cave', label: 'Cave', x: -848, z: 814, w: 5.2, h: 4.0, d: 4.6, ry: -0.5, col: 0x3b3d40 },
+  { id: 'estate_gate', label: 'Estate gatehouse', x: -866, z: 826, w: 4.8, h: 3.8, d: 3.2, ry: 0.3, col: 0x5d5b59 },
+  { id: 'estate_wall', label: 'Collapsed wall', x: -854, z: 828, w: 4.4, h: 2.0, d: 1.2, ry: 0.1, col: 0x595755 },
+
+  // Spot 5: Mid-route camp on Grist -> Marrow-Sill walk (-740, 837)
+  { id: 'mid_tent', label: 'Camp tent', x: -736, z: 834, w: 3.4, h: 2.3, d: 3.0, ry: -0.4, col: 0x766b56 },
+  { id: 'mid_wagon', label: 'Supply wagon', x: -744, z: 840, w: 2.6, h: 2.1, d: 4.4, ry: 0.5, col: 0x5e4936 },
+  { id: 'mid_fire', label: 'Campfire', x: -740, z: 837, w: 1.3, h: 0.6, d: 1.3, ry: 0, col: 0x8f4e2b },
+
+  // Spot 6: Peat-Rack Cut (-580, 780) — keeps climbable at (-580, 780) clear
+  { id: 'peat_racks', label: 'Drying racks', x: -573, z: 776, w: 4.6, h: 2.2, d: 2.0, ry: 0.2, col: 0x5e4a38 },
+  { id: 'peat_shed', label: 'Cutters shed', x: -587, z: 784, w: 3.8, h: 2.8, d: 3.2, ry: -0.25, col: 0x5c5347 },
+
+  // Spot 8: Sparse open-area structures and vistas (east road, far west, NW corner, north moor, SE/SW)
+  { id: 'east_chapel', label: 'Old chapel', x: -290, z: 1145, w: 5.8, h: 4.8, d: 8.0, ry: 0.1, col: 0x676561 },
+  { id: 'east_shrine', label: 'Stone shrine', x: -283, z: 1150, w: 1.8, h: 2.4, d: 1.8, ry: 0, col: 0x6e6d68 },
+  { id: 'east_vista', label: 'Vista overlook', x: -140, z: 1080, w: 4.2, h: 1.8, d: 4.2, ry: 0.3, col: 0x636b5e },
+  { id: 'west_hut', label: 'Woodcutter hut', x: -1120, z: 1110, w: 4.4, h: 3.0, d: 3.8, ry: 0.4, col: 0x5b4837 },
+  { id: 'west_woodpile', label: 'Woodpile', x: -1114, z: 1113, w: 2.2, h: 1.2, d: 1.5, ry: 0.2, col: 0x6a5036 },
+  { id: 'sw_vista', label: 'Vista overlook', x: -1160, z: 1280, w: 4.2, h: 1.8, d: 4.2, ry: -0.2, col: 0x636b5e },
+  { id: 'nw_waterfall', label: 'Waterfall', x: -1090, z: 740, w: 5.6, h: 6.4, d: 3.0, ry: 0.45, col: 0x4b6a7a },
+  { id: 'nw_cairn', label: 'Mossy cairn', x: -1082, z: 748, w: 1.6, h: 2.0, d: 1.6, ry: 0, col: 0x5a635a },
+  { id: 'north_tower', label: 'Watchtower', x: -618, z: 920, w: 3.8, h: 6.8, d: 3.8, ry: 0, col: 0x605e5b },
+  { id: 'north_marker', label: 'Roadside marker', x: -612, z: 922, w: 1.0, h: 2.0, d: 1.0, ry: 0, col: 0x6e6a60 },
+  { id: 'north_bridge', label: 'Old stone bridge', x: -610, z: 650, w: 4.8, h: 1.6, d: 7.4, ry: 0.08, col: 0x64625e },
+  { id: 'se_mill', label: 'Abandoned mill', x: -240, z: 1440, w: 5.4, h: 5.2, d: 5.4, ry: -0.35, col: 0x665c4e },
+  { id: 'sw_ridge_vista', label: 'Vista overlook', x: -980, z: 1500, w: 4.2, h: 1.8, d: 4.2, ry: 0.2, col: 0x636b5e },
+];
+
+// ---------- 2. Pill-Shaped NPC Placeholders (Astra swaps in Phase 18) ----------
+export const NPCS = {
+  // Spot 1: Farm hamlet
+  farm_elder: {
+    id: 'farm_elder', name: 'Farm Elder', role: 'Farm Hamlet · Quest', x: -418, z: 1281, yaw: 2.4, color: 0x8f7a53,
+    questId: 'farm_pack', greeting: 'The fields out here used to be quiet. Since the hounds moved into the east ditch, nobody wants to walk the fence line.',
+  },
+  field_hand: {
+    id: 'field_hand', name: 'Field Hand', role: 'Farm Hamlet · Quest', x: -423, z: 1278, yaw: 1.2, color: 0x7e8759,
+    questId: 'farm_grain', greeting: 'We dropped three grain sacks when the dogs chased us off the terrace. They are still sitting just outside the yard.',
+  },
+  farm_peddler: {
+    id: 'farm_peddler', name: 'Farm Peddler', role: 'Farm Hamlet · Trader', x: -414, z: 1284, yaw: -2.2, color: 0x5c768a,
+    trader: true, stock: ['salve', 'broth', 'kit'],
+    greeting: 'Salves, warm broth, and repair kits for anyone working the east fields. I buy pelts and salvage too.',
+  },
+
+  // Spot 2: Camp at Old Threshing Floor
+  overlook_scout: {
+    id: 'overlook_scout', name: 'Overlook Scout', role: 'Overlook Camp · Quest', x: -873, z: 1322, yaw: -1.6, color: 0x8a7550,
+    questId: 'thresh_scout', greeting: 'Climb the stone steps behind me if you want a clear look over the west hills. Watch the brush pack north of the steps.',
+  },
+
+  // Spot 3: Roadside stop at Salt-Post
+  roadside_guard: {
+    id: 'roadside_guard', name: 'Roadside Guard', role: 'Roadside Stop · Trader', x: -322, z: 941, yaw: -1.2, color: 0x5a7387,
+    trader: true, stock: ['salve', 'broth', 'kit', 'boots'],
+    greeting: 'Packs hit this post every few minutes. Stick around if you want a fight, or stock up from the stall before heading east.',
+  },
+
+  // Spot 4: Ruined Estate
+  estate_scout: {
+    id: 'estate_scout', name: 'Estate Scout', role: 'Ruined Estate · Quest', x: -865, z: 828, yaw: 0.7, color: 0x876f52,
+    questId: 'estate_cave', greeting: 'There is a dark cave opening on the east side of the ruins. Too many prowlers in the yard for me to check it alone.',
+  },
+
+  // Spot 5: Mid-route camp
+  wagon_guard: {
+    id: 'wagon_guard', name: 'Wagon Guard', role: 'Mid-Route Camp', x: -741, z: 839, yaw: 1.8, color: 0x627885,
+    greeting: 'Our supply wagon threw a wheel halfway between the hollow and the north turnback stone. Help hold off the packs if they rush the camp.',
+  },
+
+  // Spot 7: Corrick town (3 talkable quest givers beside existing market/road lanes, shown as pill placeholders)
+  town_mill_hand: {
+    id: 'town_mill_hand', name: 'Town Mill Hand', role: 'Town Resident · Quest', x: -653.5, z: 1159.5, yaw: 1.4, color: 0x917c54,
+    questId: 'town_farm_check', greeting: 'No grain cart came in from the east farm this morning. Could you jog out to the farm hamlet and check in with the Farm Elder?',
+  },
+  town_smith: {
+    id: 'town_smith', name: 'Town Smith', role: 'Town Resident · Quest', x: -636.2, z: 1156.5, yaw: -1.5, color: 0x87684f,
+    questId: 'town_estate_salvage', greeting: 'Running low on decent iron. The old ruined estate north-west of here still has loose iron fittings lying around the yard.',
+  },
+  town_watchman: {
+    id: 'town_watchman', name: 'Town Watchman', role: 'Town Resident · Quest', x: -648.0, z: 1134.0, yaw: 3.1, color: 0x7b8058,
+    questId: 'town_north_patrol', greeting: 'The north moor road has been quiet since dusk—too quiet. Walk up to the Watchtower and thin out whatever is prowling the verge.',
+  },
+};
+
+// ---------- 3. Short Quests (<= 10 min each, plain descriptive titles) ----------
+export const QUESTS = {
+  farm_pack: {
+    id: 'farm_pack', title: 'Clear the Farm Pack', giver: 'farm_elder', estMin: '5 min',
+    type: 'kill', need: 4, area: { x: -415, z: 1290, r: 95 },
+    targetLabel: 'Farm area enemies', track: { name: 'Farm Pack', x: -394, z: 1274 },
+    offer: 'A pack of hounds and prowlers has settled along the east and south edges of the farm. Clear out 4 of them so we can work the fields again.',
+    remind: 'Still hearing hounds along the east and south fence lines.',
+    turnIn: 'That should keep the fence line clear for a few days. Take this coin and salve.',
+    done: 'Appreciate the help out here. The fields are breathing easier.',
+    reward: { xp: 60, coin: 45, items: [{ id: 'salve', qty: 1 }] },
+  },
+  farm_grain: {
+    id: 'farm_grain', title: 'Gather Lost Grain Sacks', giver: 'field_hand', estMin: '5 min',
+    type: 'collect', need: 3, itemLabel: 'Grain Sack',
+    pickups: [
+      { x: -406, z: 1292 }, { x: -434, z: 1294 }, { x: -412, z: 1262 },
+    ],
+    track: { name: 'Lost Grain Sack', x: -406, z: 1292 },
+    offer: 'Three grain sacks fell off our handcart just outside the farm buildings. Grab all 3 before the rain ruins them.',
+    remind: 'The dropped grain sacks are just outside the farmhouse and barn.',
+    turnIn: 'Dry enough to mill! Here is your pay and some broth for the road.',
+    done: 'Thanks again for saving those sacks.',
+    reward: { xp: 55, coin: 40, items: [{ id: 'broth', qty: 1 }] },
+  },
+  thresh_scout: {
+    id: 'thresh_scout', title: 'Inspect the High Stone', giver: 'overlook_scout', estMin: '5–8 min',
+    type: 'inspect_kill', needKills: 3, area: { x: -890, z: 1310, r: 85 },
+    inspect: { x: -880, z: 1320, label: 'High Stone Overlook', radius: 5.5 },
+    track: { name: 'High Stone Steps', x: -880, z: 1320 },
+    offer: 'Climb the stone flight here to check the high overlook, and drive back 3 enemies from the brush pack just north-west of camp.',
+    remind: 'Check the top of the stone steps and clear 3 enemies from the brush pack.',
+    turnIn: 'Good eyes and a steady swing. That keeps the overlook camp safe.',
+    done: 'The view from those steps is still clear.',
+    reward: { xp: 80, coin: 65, items: [] },
+  },
+  estate_cave: {
+    id: 'estate_cave', title: 'Scout the Cave Entrance', giver: 'estate_scout', estMin: '5–10 min',
+    type: 'inspect_kill', needKills: 4, area: { x: -862, z: 814, r: 80 },
+    inspect: { x: -848, z: 817, label: 'Cave Entrance', radius: 6.0 },
+    track: { name: 'Cave Entrance', x: -848, z: 814 },
+    offer: 'Walk up to the Cave opening on the east side of the ruins to see if tracks lead inside, and clear 4 enemies prowling the estate yard.',
+    remind: 'Check the Cave block on the east side and clear 4 enemies in the yard.',
+    turnIn: 'Tracks going both ways—good to know before anyone goes deeper. Take your pay.',
+    done: 'We are keeping watch on that cave mouth now.',
+    reward: { xp: 110, coin: 90, items: [{ id: 'salve', qty: 1 }] },
+  },
+  town_farm_check: {
+    id: 'town_farm_check', title: 'Check the East Farm', giver: 'town_mill_hand', estMin: '5–6 min',
+    type: 'visit_npc', targetNpc: 'farm_elder', targetLabel: 'Farm Elder (east farm)',
+    track: { name: 'Farm Hamlet', x: -420, z: 1280 },
+    offer: 'Head east out of town to the farm hamlet and check in with the Farm Elder. Come back and let me know if the road is open.',
+    remind: 'The farm hamlet is about 260 m east-southeast of town. Speak with the Farm Elder.',
+    turnIn: 'Good to hear they are still holding out. Here is coin for the run.',
+    done: 'Once the east road settles down we will send a cart out.',
+    reward: { xp: 65, coin: 50, items: [] },
+  },
+  town_estate_salvage: {
+    id: 'town_estate_salvage', title: 'Salvage from the Ruined Estate', giver: 'town_smith', estMin: '7–9 min',
+    type: 'collect', need: 3, itemLabel: 'Iron Scrap',
+    pickups: [
+      { x: -856, z: 824 }, { x: -864, z: 815 }, { x: -850, z: 829 },
+    ],
+    track: { name: 'Ruined Estate Iron', x: -856, z: 824 },
+    offer: 'Bring me 3 pieces of usable iron scrap from the ruined estate yard north-west of town. Plenty of fittings still sit by the fallen walls.',
+    remind: 'Look around the ruined estate yard north-west of town for 3 pieces of iron scrap.',
+    turnIn: 'Solid iron—beats smelting bog ore. Here is your coin and a repair kit.',
+    done: 'That scrap will keep my anvil ringing all week.',
+    reward: { xp: 95, coin: 75, items: [{ id: 'kit', qty: 1 }] },
+  },
+  town_north_patrol: {
+    id: 'town_north_patrol', title: 'Patrol the North Moor Road', giver: 'town_watchman', estMin: '6–8 min',
+    type: 'inspect_kill', needKills: 3, area: { x: -612, z: 930, r: 95 },
+    inspect: { x: -618, z: 924, label: 'North Road Watchtower', radius: 6.5 },
+    track: { name: 'North Watchtower', x: -618, z: 920 },
+    offer: 'Walk north along the moor road to check the Watchtower, and clear 3 enemies loitering near the road.',
+    remind: 'Inspect the Watchtower on the north moor road and clear 3 enemies nearby.',
+    turnIn: 'Road is clearer already. Good work, carrier.',
+    done: 'Keep an eye out if you head farther north.',
+    reward: { xp: 85, coin: 70, items: [] },
+  },
+};
+
+// ---------- 4. Shared Open-World Dynamic Events (non-instanced, anyone nearby joins) ----------
+export const EVENTS = [
+  {
+    id: 'salt_post_defense', name: 'Defend the Roadside Stop', x: -320, z: 940,
+    triggerRadius: 36, joinRadius: 48, cooldown: 90,
+    reward: { xp: 95, coin: 80 },
+    waves: [
+      [['pulled_hound', 3, 12, -10], ['moor_stray', 3, -12, -8]],
+      [['brush_prowler', 4, 14, 8], ['pulled_hound', 3, -10, 12], ['moor_stray', 3, 6, -14]],
+    ],
+  },
+  {
+    id: 'mid_camp_defense', name: 'Defend the Supply Camp', x: -740, z: 837,
+    triggerRadius: 36, joinRadius: 48, cooldown: 90,
+    reward: { xp: 120, coin: 100 },
+    waves: [
+      [['pulled_hound', 4, 12, -10], ['brush_prowler', 4, -12, -8]],
+      [['brush_prowler', 5, 13, 9], ['pulled_hound', 4, -11, 11]],
+    ],
+  },
+  {
+    id: 'peat_rack_waves', name: 'Clear the Peat-Rack Waves', x: -580, z: 780,
+    triggerRadius: 38, joinRadius: 50, cooldown: 105,
+    reward: { xp: 150, coin: 125 },
+    waves: [
+      [['pulled_hound', 4, 13, -9], ['moor_stray', 4, -12, -9]],
+      [['brush_prowler', 4, 14, 8], ['pulled_hound', 5, -13, 8]],
+      [['brush_prowler', 5, 0, -14], ['pulled_hound', 5, 11, 10], ['moor_stray', 5, -11, 10]],
+    ],
+  },
+];
+
+// ---------- Label sprite helper for Astra blockouts ----------
+function makeLabelSprite(text) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 112;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  // Dark rounded pill badge with amber border
+  const pad = 12, r = 24;
+  g.fillStyle = 'rgba(12, 14, 19, 0.88)';
+  g.strokeStyle = 'rgba(225, 178, 92, 0.9)';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(pad + r, pad); g.lineTo(c.width - pad - r, pad);
+  g.quadraticCurveTo(c.width - pad, pad, c.width - pad, pad + r);
+  g.lineTo(c.width - pad, c.height - pad - r);
+  g.quadraticCurveTo(c.width - pad, c.height - pad, c.width - pad - r, c.height - pad);
+  g.lineTo(pad + r, c.height - pad);
+  g.quadraticCurveTo(pad, c.height - pad, pad, c.height - pad - r);
+  g.lineTo(pad, pad + r);
+  g.quadraticCurveTo(pad, pad, pad + r, pad);
+  g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#f5ecd9';
+  g.font = '700 38px system-ui, -apple-system, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, c.width / 2, c.height / 2 + 2, c.width - 48);
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+  const sp = new THREE.Sprite(mat);
+  sp.scale.set(2.6, 0.58, 1);
+  sp.renderOrder = 10;
+  return sp;
+}
+
+export function createCorrickFill({ gfx, level, player, camera, ui, rpg, owCombat, navMap, mp = null }) {
+  const gy = (x, z) => level.terrainY(x, z);
+  const root = new THREE.Group();
+  root.name = 'corrick_fill';
+  gfx.scene.add(root);
+
+  // ---------- 3D Greybox Blocks + Floating Text Labels ----------
+  const blockEntries = [];
+  for (const b of BLOCKS) {
+    const g = new THREE.Group();
+    const y0 = gy(b.x, b.z);
+    g.position.set(b.x, y0, b.z);
+    const mat = gfx.lambertFade ? gfx.lambertFade(b.col) : gfx.lambert(b.col);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), mat);
+    mesh.position.y = b.h / 2;
+    mesh.rotation.y = b.ry || 0;
+    g.add(mesh);
+    // Subtle top trim frame so block silhouettes read clearly
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.08, 0.14, b.d + 0.08), gfx.lambertFade ? gfx.lambertFade(0x3a3632) : gfx.lambert(0x3a3632));
+    cap.position.y = b.h + 0.07;
+    cap.rotation.y = b.ry || 0;
+    g.add(cap);
+    root.add(g);
+    blockEntries.push({ def: b, group: g, y0, labelEl: null });
+  }
+
+  // ---------- 3D Pill-Shaped NPC Placeholders ----------
+  const pillGeo = new THREE.CapsuleGeometry(0.32, 1.05, 4, 10);
+  const noseGeo = new THREE.BoxGeometry(0.28, 0.16, 0.22);
+  const shadowGeo = new THREE.CircleGeometry(0.55, 14); shadowGeo.rotateX(-Math.PI / 2);
+  const shadowMat = gfx.basic(0x0a0a0c, { transparent: true, opacity: 0.5, depthWrite: false });
+  const npcEntries = new Map();
+  for (const n of Object.values(NPCS)) {
+    const g = new THREE.Group();
+    const y0 = gy(n.x, n.z);
+    g.position.set(n.x, y0, n.z);
+    g.rotation.y = n.yaw || 0;
+    const body = new THREE.Mesh(pillGeo, gfx.lambert(n.color || 0x8a7d65));
+    body.position.y = 0.88;
+    g.add(body);
+    const nose = new THREE.Mesh(noseGeo, gfx.lambert(0xd8ccb4));
+    nose.position.set(0, 1.24, 0.30);
+    g.add(nose);
+    const sh = new THREE.Mesh(shadowGeo, shadowMat);
+    sh.position.y = 0.06;
+    g.add(sh);
+    root.add(g);
+    npcEntries.set(n.id, { def: n, group: g });
+  }
+
+  // ---------- Quest state (persisted in localStorage) ----------
+  const freshState = () => {
+    const q = {};
+    for (const def of Object.values(QUESTS)) {
+      q[def.id] = {
+        status: 'new', // new | active | ready | done
+        kills: 0,
+        collected: def.pickups ? def.pickups.map(() => 0) : [],
+        inspected: false,
+        visited: false,
+      };
+    }
+    return { v: 1, quests: q };
+  };
+  let st = freshState();
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && p.v === 1 && p.quests) {
+        for (const id of Object.keys(QUESTS)) {
+          if (p.quests[id]) st.quests[id] = Object.assign(st.quests[id], p.quests[id]);
+        }
+      }
+    }
+  } catch (e) { /* storage blocked */ }
+  const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); } catch (e) {} };
+
+  // ---------- Quest pickup & inspect world markers ----------
+  const pickupMat = gfx.lambert(0xd9b35a, { emissive: 0x6b4f15, emissiveIntensity: 0.6 });
+  const inspectMat = gfx.basic(0x7be0a8, { transparent: true, opacity: 0.72, depthWrite: false });
+  const pickupNodes = [];
+  const inspectNodes = [];
+  for (const q of Object.values(QUESTS)) {
+    if (q.pickups) {
+      q.pickups.forEach((p, idx) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.55), pickupMat);
+        m.position.set(p.x, gy(p.x, p.z) + 0.24, p.z);
+        m.visible = false;
+        root.add(m);
+        pickupNodes.push({ questId: q.id, idx, x: p.x, z: p.z, mesh: m, label: q.itemLabel || 'Item' });
+      });
+    }
+    if (q.inspect) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.05, 20), inspectMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(q.inspect.x, gy(q.inspect.x, q.inspect.z) + 0.14, q.inspect.z);
+      ring.visible = false;
+      root.add(ring);
+      inspectNodes.push({ questId: q.id, x: q.inspect.x, z: q.inspect.z, radius: q.inspect.radius || 5.0, label: q.inspect.label, mesh: ring });
+    }
+  }
+
+  function syncQuestMarkers() {
+    for (const p of pickupNodes) {
+      const qs = st.quests[p.questId];
+      p.mesh.visible = qs && qs.status === 'active' && !qs.collected[p.idx];
+    }
+    for (const n of inspectNodes) {
+      const qs = st.quests[n.questId];
+      n.mesh.visible = qs && qs.status === 'active' && !qs.inspected;
+    }
+  }
+
+  function checkQuestReady(qId) {
+    const q = QUESTS[qId], qs = st.quests[qId];
+    if (!q || !qs || qs.status !== 'active') return false;
+    let done = false;
+    if (q.type === 'kill') done = qs.kills >= q.need;
+    else if (q.type === 'collect') done = qs.collected.reduce((a, b) => a + b, 0) >= q.need;
+    else if (q.type === 'inspect_kill') done = qs.inspected && qs.kills >= q.needKills;
+    else if (q.type === 'visit_npc') done = qs.visited;
+    if (done) {
+      qs.status = 'ready';
+      save();
+      syncQuestMarkers();
+      if (ui && ui.toast) ui.toast(q.title + ' ready · Return to ' + NPCS[q.giver].name);
+      refreshHud();
+    }
+    return done;
+  }
+
+  function questProgressText(qId) {
+    const q = QUESTS[qId], qs = st.quests[qId];
+    if (qs.status === 'ready') return 'Return to ' + NPCS[q.giver].name;
+    if (q.type === 'kill') return (q.targetLabel || 'Enemies') + ' ' + Math.min(qs.kills, q.need) + '/' + q.need;
+    if (q.type === 'collect') return (q.itemLabel || 'Items') + ' ' + qs.collected.reduce((a, b) => a + b, 0) + '/' + q.need;
+    if (q.type === 'inspect_kill') {
+      const parts = [];
+      parts.push((qs.inspected ? '✓ ' : '') + q.inspect.label);
+      parts.push('Enemies ' + Math.min(qs.kills, q.needKills) + '/' + q.needKills);
+      return parts.join(' · ');
+    }
+    if (q.type === 'visit_npc') return 'Talk to ' + q.targetLabel;
+    return '';
+  }
+
+  // ---------- Kill tracking for active side quests & events ----------
+  bus.on('owCombat:death', ({ enemy }) => {
+    if (!enemy) return;
+    // 1. Side quests
+    let changed = false;
+    for (const q of Object.values(QUESTS)) {
+      const qs = st.quests[q.id];
+      if (!qs || qs.status !== 'active') continue;
+      if (q.type !== 'kill' && q.type !== 'inspect_kill') continue;
+      if (q.area && Math.hypot(enemy.x - q.area.x, enemy.z - q.area.z) > q.area.r) continue;
+      const cap = q.type === 'kill' ? q.need : q.needKills;
+      if (qs.kills < cap) {
+        qs.kills++;
+        changed = true;
+        if (!checkQuestReady(q.id) && ui && ui.toast) {
+          ui.toast(q.title + ' · ' + qs.kills + '/' + cap);
+        }
+      }
+    }
+    if (changed) { save(); refreshHud(); }
+
+    // 2. Shared events
+    for (const ev of evStates) {
+      if (ev.status !== 'active') continue;
+      const idx = ev.enemyIds.indexOf(enemy.id);
+      if (idx >= 0) {
+        ev.remaining = ev.enemyIds.filter((id) => {
+          const e = owCombat.enemies.find((x) => x.id === id);
+          return e && e.alive;
+        }).length;
+        if (ev.remaining <= 0) advanceEventWave(ev);
+        refreshEventBar();
+      }
+    }
+  });
+
+  // ---------- Shared Open-World Events Runtime ----------
+  const evStates = EVENTS.map((def) => ({
+    def,
+    status: 'idle', // idle | active | cooldown
+    wave: 0,
+    enemyIds: [],
+    remaining: 0,
+    cdLeft: 0,
+    awayT: 0,
+    cleanupIds: [],
+    cleanupT: 0,
+    joined: false,
+  }));
+
+  function spawnEventWave(ev) {
+    // Clean previous wave corpses right away if any
+    for (const id of ev.enemyIds) owCombat.removeDynamicEnemy(id);
+    ev.enemyIds = [];
+    const waveDef = ev.def.waves[ev.wave];
+    if (!waveDef) return;
+    waveDef.forEach(([kind, lv, ox, oz], i) => {
+      const id = 'cf_ev_' + ev.def.id + '_w' + ev.wave + '_' + i + '_' + Date.now();
+      const e = owCombat.spawnDynamicEnemy({
+        id,
+        camp: 'ev_' + ev.def.id,
+        kind,
+        level: lv,
+        x: ev.def.x + ox,
+        z: ev.def.z + oz,
+        aggroRadius: 24,
+        leashRadius: 42,
+        noRespawn: true,
+      });
+      if (e) ev.enemyIds.push(e.id);
+    });
+    ev.remaining = ev.enemyIds.length;
+    if (Math.hypot(player.x - ev.def.x, player.z - ev.def.z) <= ev.def.joinRadius && ui && ui.toast) {
+      ui.toast(ev.def.name + ' · Wave ' + (ev.wave + 1) + '/' + ev.def.waves.length);
+    }
+    refreshEventBar();
+  }
+
+  function startEvent(evId) {
+    const ev = evStates.find((x) => x.def.id === evId);
+    if (!ev || ev.status === 'active') return false;
+    ev.status = 'active';
+    ev.wave = 0;
+    ev.awayT = 0;
+    ev.cdLeft = 0;
+    ev.joined = Math.hypot(player.x - ev.def.x, player.z - ev.def.z) <= ev.def.joinRadius;
+    spawnEventWave(ev);
+    return true;
+  }
+
+  function advanceEventWave(ev) {
+    if (ev.wave + 1 < ev.def.waves.length) {
+      ev.wave++;
+      spawnEventWave(ev);
+      return;
+    }
+    // Event complete!
+    ev.cleanupIds = ev.enemyIds.slice();
+    ev.enemyIds = [];
+    ev.cleanupT = 4.5;
+    ev.status = 'cooldown';
+    ev.cdLeft = ev.def.cooldown;
+    const inRange = Math.hypot(player.x - ev.def.x, player.z - ev.def.z) <= ev.def.joinRadius + 10;
+    if (ev.joined || inRange) {
+      rpg.addCoin(ev.def.reward.coin);
+      rpg.addXp(ev.def.reward.xp);
+      if (ui && ui.toast) {
+        ui.toast('Event complete: ' + ev.def.name + ' · +' + ev.def.reward.xp + ' XP · +' + coinPlain(ev.def.reward.coin));
+      }
+    }
+    ev.joined = false;
+    try { bus.emit('corrickFill:eventComplete', { id: ev.def.id }); } catch (e) {}
+    refreshEventBar();
+  }
+
+  function resetEvent(ev) {
+    for (const id of ev.enemyIds) owCombat.removeDynamicEnemy(id);
+    for (const id of ev.cleanupIds) owCombat.removeDynamicEnemy(id);
+    ev.enemyIds = [];
+    ev.cleanupIds = [];
+    ev.remaining = 0;
+    ev.wave = 0;
+    ev.status = 'idle';
+    ev.joined = false;
+    ev.awayT = 0;
+    refreshEventBar();
+  }
+
+  // ---------- DOM UI (movement-safe touch panels, compact event banner, side-quest pill) ----------
+  if (!document.getElementById('cfCss')) {
+    const s = document.createElement('style'); s.id = 'cfCss';
+    s.textContent = [
+      '#cfAct{position:fixed;left:50%;bottom:calc(168px + var(--sab,0px));transform:translateX(-50%);z-index:24;display:none;',
+      'min-height:44px;padding:10px 18px;border-radius:999px;border:1px solid rgba(201,154,74,.78);background:rgba(14,16,21,.92);',
+      'color:var(--bone);font:600 13px/1 inherit;letter-spacing:.05em;box-shadow:0 6px 20px rgba(0,0,0,.45);touch-action:manipulation}',
+      '#cfDlg{position:fixed;left:50%;bottom:calc(18px + var(--sab,0px));transform:translateX(-50%);z-index:45;display:none;',
+      'width:min(368px,calc(100vw - 20px));max-height:calc(72vh - var(--sab,0px));overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 15px;',
+      'border-radius:14px;background:rgba(12,14,19,.95);border:1px solid rgba(201,154,74,.48);color:var(--ink);box-shadow:0 16px 40px rgba(0,0,0,.6);touch-action:pan-y}',
+      '#cfDlg h3{margin:0 0 6px;font:600 15px/1.2 inherit;color:var(--bone)}',
+      '#cfDlg .role{font-size:11px;color:var(--amber);margin:-3px 0 8px}',
+      '#cfDlg p{margin:0 0 11px;font:400 13px/1.45 inherit;color:#d6d0c4}',
+      '#cfDlg .row{display:flex;gap:8px;flex-wrap:wrap}',
+      '#cfDlg button{flex:1;min-width:96px;min-height:38px;padding:8px 10px;border-radius:10px;border:1px solid rgba(201,154,74,.7);background:rgba(48,36,16,.88);color:var(--bone);font:600 12px/1.1 inherit;touch-action:manipulation}',
+      '#cfDlg button.sec{background:rgba(28,30,36,.85);border-color:rgba(232,223,200,.22)}',
+      '#cfDlg button.on{background:rgba(76,54,20,.95);border-color:rgba(240,196,106,.9)}',
+      '#cfDlg .shop{margin:8px 0 10px;display:flex;flex-direction:column;gap:6px}',
+      '#cfDlg .it{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,.04);border:1px solid rgba(232,223,200,.12)}',
+      '#cfDlg .it .n b{display:block;font:600 12px/1.2 inherit;color:var(--bone)}',
+      '#cfDlg .it .n span{display:block;font:400 11px/1.25 inherit;color:#b8b2a6}',
+      '#cfDlg .it button{flex:0 0 auto;min-width:66px;min-height:34px;padding:6px 9px}',
+      '.cfnp{position:fixed;top:0;left:0;z-index:11;pointer-events:none;display:none;text-align:center;white-space:nowrap;text-shadow:0 1px 4px #000}',
+      '.cfnp .mk{display:block;font:800 14px/1 inherit;color:#f0c46a;margin-bottom:1px}',
+      '.cfnp .mk.turn{color:#a8e070}.cfnp .mk.shop{color:#9fd0ff;font-size:10px;letter-spacing:.08em}',
+      '.cfbl{position:fixed;top:0;left:0;z-index:6;pointer-events:none;display:none;padding:2px 8px;border-radius:8px;background:rgba(12,14,19,.86);border:1px solid rgba(225,178,92,.72);font:700 10px/1.2 inherit;color:#f5ecd9;white-space:nowrap;text-shadow:0 1px 2px #000}',
+      '.cfnp .nm{display:inline-block;padding:2px 7px;border-radius:999px;background:rgba(10,12,16,.76);border:1px solid rgba(232,223,200,.22);font:600 10px/1.2 inherit;color:var(--bone)}',
+      '#cfEvBar{position:fixed;left:50%;top:calc(var(--sat,0px) + 54px);transform:translateX(-50%);z-index:20;display:none;pointer-events:none;',
+      'min-width:210px;max-width:calc(100vw - 110px);padding:6px 12px;border-radius:12px;background:rgba(16,13,10,.9);border:1px solid rgba(240,176,78,.8);color:var(--bone);text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.5)}',
+      '#cfEvBar b{display:block;font:700 12px/1.2 inherit;color:#f5c56b;letter-spacing:.03em}',
+      '#cfEvBar span{display:block;font:500 11px/1.3 inherit;color:#e5dfd2}',
+      '#cfHud{position:fixed;right:calc(var(--sar,0px) + 10px);top:calc(var(--sat,0px) + 58px);z-index:9;display:none;max-width:190px;pointer-events:auto;',
+      'padding:5px 9px;border-radius:10px;background:rgba(10,12,16,.78);border:1px solid rgba(201,154,74,.45);color:var(--bone);font:500 11px/1.3 inherit;touch-action:manipulation}',
+      '#cfHud h5{margin:0 0 2px;font:700 10px/1.2 inherit;letter-spacing:.08em;text-transform:uppercase;color:#f0c46a}',
+      '#cfHud .qitem{margin-top:3px;padding-top:3px;border-top:1px solid rgba(255,255,255,.08)}',
+      '#cfHud .qitem b{display:block;font-size:11px;color:var(--bone)}',
+      '#cfHud .qitem span{display:block;font-size:10px;color:#cfc8bb}',
+    ].join('\n');
+    document.head.appendChild(s);
+  }
+  const mk = (tag, id, parent) => { const e = document.createElement(tag); if (id) e.id = id; (parent || document.body).appendChild(e); return e; };
+  const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+  const btn = (label, fn, cls, dis) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label;
+    if (cls) b.className = cls;
+    if (dis) b.disabled = true;
+    b.addEventListener('pointerdown', stop);
+    b.addEventListener('pointerup', (e) => { stop(e); if (!b.disabled) fn(); });
+    b.addEventListener('click', (e) => e.stopPropagation());
+    return b;
+  };
+
+  const act = mk('button', 'cfAct'); act.type = 'button';
+  const dlg = mk('div', 'cfDlg');
+  const evBar = mk('div', 'cfEvBar');
+  const hud = mk('div', 'cfHud');
+  for (const el of [dlg, hud]) {
+    for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend']) {
+      el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+    }
+  }
+  const wui = document.getElementById('wui') || document.body;
+  const plates = {};
+  for (const n of Object.values(NPCS)) {
+    const el = document.createElement('div');
+    el.className = 'cfnp';
+    el.innerHTML = '<span class="mk"></span><span class="nm"></span>';
+    el.querySelector('.nm').textContent = n.name;
+    wui.appendChild(el);
+    plates[n.id] = el;
+  }
+  for (const b of blockEntries) {
+    const el = document.createElement('div');
+    el.className = 'cfbl';
+    el.textContent = b.def.label;
+    wui.appendChild(el);
+    b.labelEl = el;
+  }
+
+  let hudExpanded = false;
+  hud.addEventListener('pointerup', (e) => { e.stopPropagation(); hudExpanded = !hudExpanded; refreshHud(); });
+
+  function refreshHud() {
+    const active = Object.values(QUESTS).filter((q) => st.quests[q.id].status === 'active' || st.quests[q.id].status === 'ready');
+    if (!active.length) { hud.style.display = 'none'; return; }
+    hud.style.display = 'block';
+    if (!hudExpanded) {
+      const readyN = active.filter((q) => st.quests[q.id].status === 'ready').length;
+      hud.innerHTML = '<h5>Side Quests (' + active.length + ')</h5><span>' + (readyN ? readyN + ' ready to turn in · ' : '') + 'Tap to view</span>';
+      return;
+    }
+    hud.innerHTML = '<h5>Side Quests · Tap to hide</h5>';
+    for (const q of active) {
+      const d = document.createElement('div'); d.className = 'qitem';
+      d.innerHTML = '<b></b><span></span>';
+      d.querySelector('b').textContent = q.title + (st.quests[q.id].status === 'ready' ? ' (Ready)' : '');
+      d.querySelector('span').textContent = questProgressText(q.id);
+      hud.appendChild(d);
+    }
+  }
+
+  function refreshEventBar() {
+    const near = evStates.find((ev) => ev.status === 'active' && Math.hypot(player.x - ev.def.x, player.z - ev.def.z) <= ev.def.joinRadius);
+    if (!near) { evBar.style.display = 'none'; return; }
+    evBar.style.display = 'block';
+    evBar.innerHTML = '<b></b><span></span>';
+    evBar.querySelector('b').textContent = 'Event · ' + near.def.name;
+    evBar.querySelector('span').textContent = 'Wave ' + (near.wave + 1) + '/' + near.def.waves.length + ' · ' + near.remaining + ' left';
+  }
+
+  // ---------- Dialogue & Trader Panels (movement-safe) ----------
+  let panel = null; // npcId | null
+  let panelMode = 'talk'; // talk | shop
+  let shopTab = 'buy';
+  let panelFrom = null;
+
+  function closePanel() {
+    panel = null; panelFrom = null;
+    dlg.style.display = 'none';
+  }
+
+  function acceptQuest(qId) {
+    const q = QUESTS[qId], qs = st.quests[qId];
+    if (!q || !qs || qs.status !== 'new') return false;
+    qs.status = 'active';
+    save();
+    syncQuestMarkers();
+    if (ui && ui.toast) ui.toast('Accepted: ' + q.title);
+    if (navMap && navMap.setTrack && q.track) navMap.setTrack({ name: q.track.name, x: q.track.x, z: q.track.z });
+    refreshHud();
+    closePanel();
+    return true;
+  }
+
+  function turnInQuest(qId) {
+    const q = QUESTS[qId], qs = st.quests[qId];
+    if (!q || !qs || qs.status !== 'ready') return false;
+    qs.status = 'done';
+    save();
+    syncQuestMarkers();
+    rpg.addCoin(q.reward.coin);
+    for (const it of q.reward.items || []) if (rpg.addItem) rpg.addItem(it.id, it.qty || 1);
+    rpg.addXp(q.reward.xp);
+    if (ui && ui.toast) ui.toast('Completed: ' + q.title + ' · +' + q.reward.xp + ' XP · +' + coinPlain(q.reward.coin));
+    try { bus.emit('corrickFill:questDone', { id: qId }); } catch (e) {}
+    refreshHud();
+    openNpc(q.giver);
+    return true;
+  }
+
+  function openShop(npcId) {
+    const npc = NPCS[npcId];
+    if (!npc || !npc.trader) return;
+    panel = npcId; panelMode = 'shop';
+    if (!panelFrom) panelFrom = { x: player.x, z: player.z };
+    act.style.display = 'none';
+    dlg.style.display = 'block'; dlg.innerHTML = '';
+    const h = mk('h3', null, dlg); h.textContent = npc.name + ' · Trade';
+    const rl = mk('div', null, dlg); rl.className = 'role'; rl.innerHTML = 'Your coin: ' + formatCoinHtml(rpg.getCopper());
+    const tabs = mk('div', null, dlg); tabs.className = 'row';
+    tabs.append(
+      btn('Buy', () => { shopTab = 'buy'; openShop(npcId); }, shopTab === 'buy' ? 'on' : 'sec'),
+      btn('Sell', () => { shopTab = 'sell'; openShop(npcId); }, shopTab === 'sell' ? 'on' : 'sec'),
+    );
+    const list = mk('div', null, dlg); list.className = 'shop';
+    if (shopTab === 'buy') {
+      for (const id of npc.stock || []) {
+        const it = ITEMS[id]; if (!it) continue;
+        const price = it.price || 10;
+        const r = mk('div', null, list); r.className = 'it';
+        const info = mk('div', null, r); info.className = 'n';
+        info.innerHTML = '<b></b><span></span>';
+        info.querySelector('b').textContent = it.name;
+        info.querySelector('span').textContent = coinPlain(price) + (it.tip ? ' · ' + it.tip : '');
+        const can = rpg.getCopper() >= price && !(it.kind === 'equipment' && rpg.owns(id));
+        r.append(btn(it.kind === 'equipment' && rpg.owns(id) ? 'Owned' : 'Buy', () => {
+          if (rpg.spendCoin && !rpg.spendCoin(price)) return;
+          if (!rpg.spendCoin) rpg.addCoin(-price);
+          rpg.addItem(id, 1);
+          if (ui && ui.toast) ui.toast('Bought: ' + it.name);
+          openShop(npcId);
+        }, '', !can));
+      }
+    } else {
+      const bag = (rpg.getInventory ? rpg.getInventory() : []).filter((b) => {
+        const it = ITEMS[b.id];
+        return it && it.kind !== 'quest' && !it.starter && (it.sell || Math.floor((it.price || 0) * 0.4)) > 0;
+      });
+      if (!bag.length) {
+        const r = mk('div', null, list); r.className = 'it';
+        r.innerHTML = '<div class="n"><b>Nothing to sell</b><span>Enemy pelts, fangs, and spare items show up here.</span></div>';
+      } else {
+        for (const b of bag) {
+          const it = ITEMS[b.id];
+          const val = it.sell || Math.max(1, Math.floor((it.price || 0) * 0.4));
+          const r = mk('div', null, list); r.className = 'it';
+          const info = mk('div', null, r); info.className = 'n';
+          info.innerHTML = '<b></b><span></span>';
+          info.querySelector('b').textContent = it.name + (b.qty > 1 ? ' ×' + b.qty : '');
+          info.querySelector('span').textContent = 'Sell for ' + coinPlain(val);
+          r.append(btn('Sell 1', () => {
+            if (rpg.removeItem(b.id, 1)) {
+              rpg.addCoin(val);
+              if (ui && ui.toast) ui.toast('Sold ' + it.name + ' · +' + coinPlain(val));
+              openShop(npcId);
+            }
+          }));
+        }
+      }
+    }
+    const foot = mk('div', null, dlg); foot.className = 'row';
+    foot.append(btn('Back', () => openNpc(npcId), 'sec'), btn('Close', closePanel, 'sec'));
+  }
+
+  function openNpc(npcId) {
+    const npc = NPCS[npcId];
+    if (!npc) return false;
+    // Check if speaking with this NPC completes a visit_npc quest (e.g. Farm Elder for town_farm_check)
+    for (const q of Object.values(QUESTS)) {
+      const qs = st.quests[q.id];
+      if (q.type === 'visit_npc' && q.targetNpc === npcId && qs.status === 'active' && !qs.visited) {
+        qs.visited = true;
+        save();
+        checkQuestReady(q.id);
+      }
+    }
+    panel = npcId; panelMode = 'talk';
+    panelFrom = { x: player.x, z: player.z };
+    act.style.display = 'none';
+    dlg.style.display = 'block'; dlg.innerHTML = '';
+    const h = mk('h3', null, dlg); h.textContent = npc.name;
+    const rl = mk('div', null, dlg); rl.className = 'role'; rl.textContent = npc.role;
+    const p = mk('p', null, dlg);
+    const row = mk('div', null, dlg); row.className = 'row';
+
+    if (npc.questId) {
+      const q = QUESTS[npc.questId], qs = st.quests[npc.questId];
+      if (qs.status === 'new') {
+        p.textContent = q.offer + ' (' + q.estMin + ' · Reward: ' + q.reward.xp + ' XP, ' + coinPlain(q.reward.coin) + ')';
+        row.append(btn('Accept Quest', () => acceptQuest(q.id)));
+      } else if (qs.status === 'active') {
+        p.textContent = q.remind + ' (' + questProgressText(q.id) + ')';
+        if (navMap && navMap.setTrack && q.track) {
+          row.append(btn('Track on Compass', () => { navMap.setTrack({ name: q.track.name, x: q.track.x, z: q.track.z }); closePanel(); }, 'sec'));
+        }
+      } else if (qs.status === 'ready') {
+        p.textContent = q.turnIn;
+        row.append(btn('Turn In (' + q.reward.xp + ' XP)', () => turnInQuest(q.id)));
+      } else {
+        p.textContent = q.done;
+      }
+    } else {
+      p.textContent = npc.greeting;
+    }
+    if (npc.trader) row.append(btn('Trade', () => { shopTab = 'buy'; openShop(npcId); }));
+    row.append(btn('Leave', closePanel, 'sec'));
+    return true;
+  }
+
+  function npcMarker(npc) {
+    if (npc.questId) {
+      const s = st.quests[npc.questId].status;
+      if (s === 'new') return { text: '!', cls: '' };
+      if (s === 'ready') return { text: '?', cls: 'turn' };
+      if (s === 'active') return { text: '?', cls: '' };
+    }
+    // Also show a ? on target NPC of an active visit_npc quest
+    for (const q of Object.values(QUESTS)) {
+      if (q.type === 'visit_npc' && q.targetNpc === npc.id && st.quests[q.id].status === 'active' && !st.quests[q.id].visited) {
+        return { text: '?', cls: 'turn' };
+      }
+    }
+    if (npc.trader) return { text: 'TRADE', cls: 'shop' };
+    return { text: '·', cls: '' };
+  }
+
+  // ---------- Action button (Talk / Collect / Inspect) ----------
+  let targetAct = null; // { kind: 'npc'|'pickup'|'inspect', id/node, label }
+  function triggerAction() {
+    if (!targetAct) return;
+    if (targetAct.kind === 'npc') { openNpc(targetAct.id); return; }
+    if (targetAct.kind === 'pickup') {
+      const p = targetAct.node, qs = st.quests[p.questId];
+      if (!qs || qs.status !== 'active' || qs.collected[p.idx]) return;
+      qs.collected[p.idx] = 1;
+      save();
+      syncQuestMarkers();
+      const got = qs.collected.reduce((a, b) => a + b, 0);
+      if (!checkQuestReady(p.questId) && ui && ui.toast) {
+        ui.toast(p.label + ' ' + got + '/' + QUESTS[p.questId].need);
+      }
+      refreshHud();
+      return;
+    }
+    if (targetAct.kind === 'inspect') {
+      const n = targetAct.node, qs = st.quests[n.questId];
+      if (!qs || qs.status !== 'active' || qs.inspected) return;
+      qs.inspected = true;
+      save();
+      syncQuestMarkers();
+      if (!checkQuestReady(n.questId) && ui && ui.toast) {
+        ui.toast('Inspected: ' + n.label);
+      }
+      refreshHud();
+    }
+  }
+  act.addEventListener('pointerdown', stop);
+  act.addEventListener('pointerup', (e) => { stop(e); triggerAction(); });
+  act.addEventListener('click', (e) => e.stopPropagation());
+
+  function otherDialogOpen() {
+    const svDlg = document.getElementById('svDlg');
+    const rsDlg = document.getElementById('rsDlg');
+    return (svDlg && svDlg.style.display === 'block') || (rsDlg && rsDlg.style.display === 'block');
+  }
+  function otherActionVisible() {
+    const svAct = document.getElementById('svAct');
+    const rsAct = document.getElementById('rsAct');
+    return (svAct && svAct.style.display === 'block') || (rsAct && rsAct.style.display === 'block');
+  }
+
+  // ---------- Frame update ----------
+  const sc = { x: 0, y: 0, vis: false };
+  syncQuestMarkers();
+  refreshHud();
+
+  function update(dt, time = 0) {
+    // Movement-safe auto-close when player walks > 7 m away
+    if (panel && panelFrom && (!player.alive || Math.hypot(player.x - panelFrom.x, player.z - panelFrom.z) > 7)) {
+      closePanel();
+    }
+
+    // Distance-cull blocks and project crisp block labels for Astra
+    const dlgUp = !!panel || otherDialogOpen();
+    for (const b of blockEntries) {
+      const d = Math.hypot(b.def.x - player.x, b.def.z - player.z);
+      b.group.visible = d < 170;
+      if (!b.labelEl) continue;
+      if (d > 48 || dlgUp) { b.labelEl.style.display = 'none'; continue; }
+      camera.worldToScreen(b.def.x, b.y0 + Math.min(b.def.h + 0.35, 2.3), b.def.z, sc);
+      if (!sc.vis) { b.labelEl.style.display = 'none'; continue; }
+      b.labelEl.style.display = 'block';
+      b.labelEl.style.opacity = String(Math.min(1, (48 - d) / 8 + 0.2));
+      const hw = b.labelEl.offsetWidth / 2 + 6;
+      const cx = Math.max(hw, Math.min(innerWidth - hw, sc.x));
+      const cy = Math.max(58, Math.min(innerHeight - 90, sc.y));
+      b.labelEl.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px,0) translate(-50%,-50%)';
+    }
+
+    // Gentle bob on visible quest pickups
+    for (const p of pickupNodes) {
+      if (p.mesh.visible) p.mesh.rotation.y = time * 1.4;
+    }
+
+    // Update shared open-world events
+    for (const ev of evStates) {
+      const d = Math.hypot(player.x - ev.def.x, player.z - ev.def.z);
+      if (ev.cleanupT > 0) {
+        ev.cleanupT -= dt;
+        if (ev.cleanupT <= 0) {
+          for (const id of ev.cleanupIds) owCombat.removeDynamicEnemy(id);
+          ev.cleanupIds = [];
+        }
+      }
+      if (ev.status === 'cooldown') {
+        ev.cdLeft -= dt;
+        if (ev.cdLeft <= 0) { ev.status = 'idle'; ev.cdLeft = 0; }
+      } else if (ev.status === 'idle') {
+        if (player.alive && d <= ev.def.triggerRadius) {
+          startEvent(ev.def.id);
+        }
+      } else if (ev.status === 'active') {
+        if (d <= ev.def.joinRadius) { ev.joined = true; ev.awayT = 0; }
+        else {
+          let anyoneNear = false;
+          if (mp && mp.remotes) {
+            for (const r of mp.remotes.values()) {
+              if (r.have && Math.hypot(r.x - ev.def.x, r.z - ev.def.z) <= ev.def.joinRadius + 20) { anyoneNear = true; break; }
+            }
+          }
+          if (!anyoneNear) {
+            ev.awayT += dt;
+            if (ev.awayT > 22) resetEvent(ev);
+          } else ev.awayT = 0;
+        }
+      }
+    }
+    refreshEventBar();
+
+    // Find nearest interactable (pickup, inspect, or pill NPC)
+    const blocked = !!panel || otherDialogOpen();
+    let best = null, bestD = Infinity;
+    if (!blocked && !otherActionVisible()) {
+      for (const p of pickupNodes) {
+        if (!p.mesh.visible) continue;
+        const d = Math.hypot(p.x - player.x, p.z - player.z);
+        if (d < 3.8 && d < bestD) { bestD = d; best = { kind: 'pickup', node: p, label: 'Collect · ' + p.label }; }
+      }
+      for (const n of inspectNodes) {
+        if (!n.mesh.visible) continue;
+        const d = Math.hypot(n.x - player.x, n.z - player.z);
+        if (d < n.radius && d < bestD) { bestD = d; best = { kind: 'inspect', node: n, label: 'Inspect · ' + n.label }; }
+      }
+      for (const n of Object.values(NPCS)) {
+        const d = Math.hypot(n.x - player.x, n.z - player.z);
+        if (d < 4.4 && d < bestD) { bestD = d; best = { kind: 'npc', id: n.id, label: 'Talk · ' + n.name }; }
+      }
+    }
+    targetAct = best;
+    if (best) {
+      if (act.dataset.l !== best.label) { act.dataset.l = best.label; act.textContent = best.label; }
+      act.style.display = 'block';
+    } else act.style.display = 'none';
+
+    // Update NPC floating nameplates
+    for (const n of Object.values(NPCS)) {
+      const el = plates[n.id];
+      const d = Math.hypot(n.x - player.x, n.z - player.z);
+      if (d > 38 || blocked) { el.style.display = 'none'; continue; }
+      camera.worldToScreen(n.x, gy(n.x, n.z) + 2.1, n.z, sc);
+      if (!sc.vis) { el.style.display = 'none'; continue; }
+      const mkInfo = npcMarker(n);
+      const mkEl = el.querySelector('.mk');
+      if (mkEl.textContent !== mkInfo.text) mkEl.textContent = mkInfo.text;
+      mkEl.className = 'mk' + (mkInfo.cls ? ' ' + mkInfo.cls : '');
+      el.style.display = 'block';
+      el.style.opacity = String(Math.min(1, (38 - d) / 6 + 0.15));
+      const hw = el.offsetWidth / 2 + 6;
+      const cx = Math.max(hw, Math.min(innerWidth - hw, sc.x));
+      el.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + sc.y.toFixed(1) + 'px,0) translate(-50%,-100%)';
+    }
+  }
+
+  return {
+    update,
+    blocks: BLOCKS,
+    npcs: NPCS,
+    quests: QUESTS,
+    events: EVENTS,
+    openNpc,
+    closePanel,
+    acceptQuest,
+    turnInQuest,
+    startEvent,
+    resetEvent: (id) => { const ev = evStates.find((x) => x.def.id === id); if (ev) resetEvent(ev); },
+    triggerAction,
+    state: () => ({
+      quests: JSON.parse(JSON.stringify(st.quests)),
+      events: evStates.map((e) => ({ id: e.def.id, status: e.status, wave: e.wave, remaining: e.remaining, enemyIds: e.enemyIds.slice() })),
+      panel,
+      blockCount: BLOCKS.length,
+      npcCount: Object.keys(NPCS).length,
+    }),
+    reset() {
+      st = freshState(); save(); syncQuestMarkers(); refreshHud();
+      for (const ev of evStates) resetEvent(ev);
+    },
+  };
+}

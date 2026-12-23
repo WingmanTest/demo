@@ -169,11 +169,41 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   ].join('\n');
   document.head.appendChild(css);
   const wui = document.getElementById('wui') || document.body;
-  for (const e of enemies) {
+  function makePlate(e) {
     const el = document.createElement('div'); el.className = 'owfp';
     el.innerHTML = '<span class="n"></span><span class="hb"><i></i></span><span class="db"></span>';
     el.querySelector('.n').innerHTML = ''; const nm = document.createElement('span'); nm.textContent = e.name + ' · '; const lv = document.createElement('b'); lv.textContent = 'Lv ' + e.level; el.querySelector('.n').append(nm, lv);
     wui.appendChild(el); e.plate = el;
+    return el;
+  }
+  for (const e of enemies) makePlate(e);
+
+  function spawnDynamicEnemy(opts) {
+    const def = KINDS[opts.kind];
+    if (!def) return null;
+    const camp = { id: opts.camp || 'event', x: opts.x, z: opts.z };
+    const e = makeEnemy(camp, opts.kind, opts.level || 3, 0, 0);
+    if (opts.id) e.id = opts.id;
+    if (opts.aggroRadius != null) e.aggroRadius = opts.aggroRadius;
+    if (opts.leashRadius != null) e.leashRadius = opts.leashRadius;
+    e.noRespawn = opts.noRespawn !== false;
+    e.dynamic = true;
+    makePlate(e);
+    return e;
+  }
+  function removeDynamicEnemy(id) {
+    const i = enemies.findIndex((x) => x.id === id);
+    if (i < 0) return false;
+    const e = enemies[i];
+    if (e.group) {
+      root.remove(e.group);
+      try { e.tele?.geometry?.dispose(); } catch (err) {}
+      if (e.rend?.placeholder) e.rend.object.traverse((o) => o.geometry?.dispose());
+    }
+    if (e.plate) e.plate.remove();
+    enemies.splice(i, 1);
+    for (let k = i; k < enemies.length; k++) enemies[k].idx = k;
+    return true;
   }
   const fcts = [];
   function fct(x, y, z, text, cls, follow) {
@@ -575,6 +605,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
         else { const k = Math.min(1, e.deadT / 0.6); e.group.rotation.x = 0; e.rend.object.rotation.z = k * Math.PI / 2; }
         if (e.deadT > 2.2) e.group.visible = false;
       }
+      if (e.noRespawn) { e.plate.style.display = 'none'; return; }
       e.respawnIn -= dt;
       const far = (q) => Math.hypot(q.x - e.x, q.z - e.z) > 22 && Math.hypot(q.x - e.home.x, q.z - e.home.z) > 22;
       let clear = far(player);
@@ -801,7 +832,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   }
 
   const api = {
-    update, on, registerEnemyRenderer, engaged, onAttack, onSkill, slotSkill,
+    update, on, registerEnemyRenderer, spawnDynamicEnemy, removeDynamicEnemy, engaged, onAttack, onSkill, slotSkill,
     enemies, camps: CAMPS, kinds: KINDS, pouches, lootPouch, safeSpots: SAFE_SPOTS,
     setCtx(c) { ctxRef = c; },
     target: () => currentTarget() || nearestEnemy(SKILL_REACH),

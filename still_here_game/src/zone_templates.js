@@ -42,6 +42,10 @@ registerZoneTemplate({
     { x: -650, z: 1470, name: 'the road by Mabry Tull', zoneId: 'Z1' },
     { x: -650, z: 1330, name: "the road by Rusk's cart", zoneId: 'Z1' },
     { x: -650, z: 1232, name: 'the road south of Corrick', zoneId: 'Z1' },
+    { x: -420, z: 1282, name: 'the east farm hamlet', zoneId: 'Z1' },
+    { x: -873, z: 1325, name: 'the overlook camp', zoneId: 'Z1' },
+    { x: -320, z: 945, name: 'the roadside watch stop', zoneId: 'Z1' },
+    { x: -740, z: 842, name: 'the mid-route camp', zoneId: 'Z1' },
   ],
   enemyKinds: {
     pulled_hound: {
@@ -87,6 +91,20 @@ registerZoneTemplate({
     { id: 'pine_trail_2', name: 'Black Pine Stand', x: -806, z: 1118, members: [['brush_prowler', 3, 0, 0], ['pulled_hound', 4, 3.2, 2]] },
     { id: 'pine_trail_3', name: 'Hollow Approach', x: -872, z: 1016, members: [['pulled_hound', 4, 0, 0], ['brush_prowler', 4, -3, -2.4], ['moor_stray', 3, 2.6, -2.8]] },
     { id: 'hollow_flank', name: 'Pine-Hush Flank', x: -944, z: 922, members: [['brush_prowler', 4, 0, 0], ['pulled_hound', 4, -3.2, 2.2]] },
+    // Corrick life & gap fill packs (all reuse Pulled Hound, Moor Stray, Brush Prowler — existing models)
+    { id: 'farm_hamlet_east', name: 'Farm Hamlet East', x: -394, z: 1274, members: [['pulled_hound', 2, 0, 0], ['moor_stray', 2, 3.0, 2.2], ['brush_prowler', 3, -2.6, 3.0]] },
+    { id: 'farm_hamlet_south', name: 'Farm Hamlet South', x: -432, z: 1310, members: [['moor_stray', 2, 0, 0], ['pulled_hound', 3, 3.2, -2.2]] },
+    { id: 'thresh_camp_pack', name: 'Overlook Brush Pack', x: -898, z: 1304, members: [['pulled_hound', 3, 0, 0], ['brush_prowler', 3, -3.0, 2.4], ['moor_stray', 3, 2.8, -2.6]] },
+    { id: 'estate_courtyard', name: 'Ruined Estate Yard', x: -852, z: 804, members: [['brush_prowler', 4, 0, 0], ['pulled_hound', 4, 3.2, 2.0], ['moor_stray', 4, -3.0, -2.2]] },
+    { id: 'estate_west', name: 'Ruined Estate West', x: -882, z: 816, members: [['pulled_hound', 4, 0, 0], ['brush_prowler', 4, -3.0, 2.6]] },
+    { id: 'mid_route_verge', name: 'Mid-Route Verge', x: -722, z: 826, members: [['pulled_hound', 4, 0, 0], ['brush_prowler', 5, 3.2, -2.4]] },
+    // Sparse open-area packs (east road, far west, north-west corner, north moor road, south-east mill)
+    { id: 'east_road_pack', name: 'East Road Scrub', x: -310, z: 1162, members: [['moor_stray', 3, 0, 0], ['pulled_hound', 3, 3.2, 2.0]] },
+    { id: 'east_edge_pack', name: 'East Edge Brush', x: -160, z: 1105, members: [['brush_prowler', 4, 0, 0], ['moor_stray', 4, -3.0, 2.4]] },
+    { id: 'far_west_pack', name: 'Far West Woods', x: -1135, z: 1088, members: [['pulled_hound', 3, 0, 0], ['brush_prowler', 4, 3.0, -2.2]] },
+    { id: 'nw_corner_pack', name: 'North-West Falls Pack', x: -1065, z: 765, members: [['brush_prowler', 4, 0, 0], ['pulled_hound', 4, -3.0, 2.4]] },
+    { id: 'north_moor_pack', name: 'North Moor Road Pack', x: -605, z: 938, members: [['pulled_hound', 3, 0, 0], ['moor_stray', 3, 3.0, -2.4]] },
+    { id: 'se_mill_pack', name: 'South-East Mill Pack', x: -258, z: 1425, members: [['moor_stray', 2, 0, 0], ['pulled_hound', 2, 3.0, 2.2]] },
   ],
   boss: {
     config: {
