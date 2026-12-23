@@ -8,7 +8,7 @@ export const WORLD_BOUNDS = { minX: -3200, maxX: 3200, minZ: -5400, maxZ: 2200 }
 // 12 open-world zones arranged according to the approved Rev 4 overview map (North = -Z, East = +X)
 export const ZONES = [
   {
-    id: 'Z1', name: 'Corrick & Southern Vessmoor', act: 'Act I', levels: [1, 5],
+    id: 'Z1', name: 'Corrick & Southern Vessmoor', act: 'Act I', levels: [1, 10],
     cx: -650, cz: 1100, hw: 650, hd: 550,
     spawn: [-650, 1180], baseElev: 4, hillAmp: 5.5,
     groundCol: 0x4b543b, accentCol: 0x6b6352, fogTint: 0x8a9280, fogBoost: 0.10,
@@ -28,7 +28,7 @@ export const ZONES = [
     ]
   },
   {
-    id: 'Z2', name: 'Vessmoor Bog-Beds & Colony Garrison', act: 'Act I', levels: [6, 10],
+    id: 'Z2', name: 'Vessmoor Bog-Beds & Colony Garrison', act: 'Act I', levels: [10, 20],
     cx: 750, cz: 1050, hw: 700, hd: 550,
     spawn: [650, 1080], baseElev: 1.5, hillAmp: 3.2,
     groundCol: 0x3b4436, accentCol: 0x524b3d, fogTint: 0x6f7d6e, fogBoost: 0.35,

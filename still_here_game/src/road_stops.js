@@ -13,7 +13,8 @@ const SAVE_KEY = 'sh_road_stops_v1';   // quest progress only; coin, bag and gea
 export const formatCoin = formatCoinHtml;
 export function coinText(copper) { return coinPlain(copper); }
 // XP + coin rewards for the roadside quests (approved Z1 Lv 1-5 sheet, Dec 21 2026).
-export const QUEST_XP = { mabry: 70, rusk: 90 };
+// Corrick 1-10 pacing (Dec 23 2026): quest XP raised ~15% so doing the Corrick content lands near Lv 10.
+export const QUEST_XP = { mabry: 80, rusk: 105 };
 export const QUEST_COIN = { mabry: 40, rusk: 60 };
 const ROAD_X = -650;
 export const STOPS = {

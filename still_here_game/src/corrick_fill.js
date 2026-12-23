@@ -125,7 +125,7 @@ export const QUESTS = {
     remind: 'Still hearing hounds along the east and south fence lines.',
     turnIn: 'That should keep the fence line clear for a few days. Take this coin and salve.',
     done: 'Appreciate the help out here. The fields are breathing easier.',
-    reward: { xp: 60, coin: 45, items: [{ id: 'salve', qty: 1 }] },
+    reward: { xp: 70, coin: 45, items: [{ id: 'salve', qty: 1 }] },
   },
   farm_grain: {
     id: 'farm_grain', title: 'Gather Lost Grain Sacks', giver: 'field_hand', estMin: '5 min',
@@ -138,7 +138,7 @@ export const QUESTS = {
     remind: 'The dropped grain sacks are just outside the farmhouse and barn.',
     turnIn: 'Dry enough to mill! Here is your pay and some broth for the road.',
     done: 'Thanks again for saving those sacks.',
-    reward: { xp: 55, coin: 40, items: [{ id: 'broth', qty: 1 }] },
+    reward: { xp: 65, coin: 40, items: [{ id: 'broth', qty: 1 }] },
   },
   thresh_scout: {
     id: 'thresh_scout', title: 'Inspect the High Stone', giver: 'overlook_scout', estMin: '5–8 min',
@@ -149,7 +149,7 @@ export const QUESTS = {
     remind: 'Check the top of the stone steps and clear 3 enemies from the brush pack.',
     turnIn: 'Good eyes and a steady swing. That keeps the overlook camp safe.',
     done: 'The view from those steps is still clear.',
-    reward: { xp: 80, coin: 65, items: [] },
+    reward: { xp: 90, coin: 65, items: [] },
   },
   estate_cave: {
     id: 'estate_cave', title: 'Scout the Cave Entrance', giver: 'estate_scout', estMin: '5–10 min',
@@ -160,7 +160,7 @@ export const QUESTS = {
     remind: 'Check the Cave block on the east side and clear 4 enemies in the yard.',
     turnIn: 'Tracks going both ways—good to know before anyone goes deeper. Take your pay.',
     done: 'We are keeping watch on that cave mouth now.',
-    reward: { xp: 110, coin: 90, items: [{ id: 'salve', qty: 1 }] },
+    reward: { xp: 125, coin: 90, items: [{ id: 'salve', qty: 1 }] },
   },
   town_farm_check: {
     id: 'town_farm_check', title: 'Check the East Farm', giver: 'town_mill_hand', estMin: '5–6 min',
@@ -170,7 +170,7 @@ export const QUESTS = {
     remind: 'The farm hamlet is about 260 m east-southeast of town. Speak with the Farm Elder.',
     turnIn: 'Good to hear they are still holding out. Here is coin for the run.',
     done: 'Once the east road settles down we will send a cart out.',
-    reward: { xp: 65, coin: 50, items: [] },
+    reward: { xp: 75, coin: 50, items: [] },
   },
   town_estate_salvage: {
     id: 'town_estate_salvage', title: 'Salvage from the Ruined Estate', giver: 'town_smith', estMin: '7–9 min',
@@ -183,7 +183,7 @@ export const QUESTS = {
     remind: 'Look around the ruined estate yard north-west of town for 3 pieces of iron scrap.',
     turnIn: 'Solid iron—beats smelting bog ore. Here is your coin and a repair kit.',
     done: 'That scrap will keep my anvil ringing all week.',
-    reward: { xp: 95, coin: 75, items: [{ id: 'kit', qty: 1 }] },
+    reward: { xp: 110, coin: 75, items: [{ id: 'kit', qty: 1 }] },
   },
   town_north_patrol: {
     id: 'town_north_patrol', title: 'Patrol the North Moor Road', giver: 'town_watchman', estMin: '6–8 min',
@@ -194,7 +194,7 @@ export const QUESTS = {
     remind: 'Inspect the Watchtower on the north moor road and clear 3 enemies nearby.',
     turnIn: 'Road is clearer already. Good work, carrier.',
     done: 'Keep an eye out if you head farther north.',
-    reward: { xp: 85, coin: 70, items: [] },
+    reward: { xp: 100, coin: 70, items: [] },
   },
 };
 
@@ -203,31 +203,31 @@ export const EVENTS = [
   {
     id: 'salt_post_defense', name: 'Defend the Roadside Stop', x: -320, z: 940,
     triggerRadius: 36, joinRadius: 48, cooldown: 90,
-    reward: { xp: 95, coin: 80 },
+    reward: { xp: 110, coin: 80 },
     waves: [
       // Waves spawn on the open south side of the stop (was north, behind the buildings, where approaching players could not see them).
       // Kept within ~3 m of the stop's centre line: on a portrait phone the view is narrow, and the earlier +-8-12 m sideways offsets put them off screen.
-      [['pulled_hound', 3, 2, 27], ['moor_stray', 3, -3, 29]],
-      [['brush_prowler', 4, 3, 30], ['pulled_hound', 3, -2, 31], ['moor_stray', 3, 0, 33]],
+      [['pulled_hound', 5, 2, 27], ['moor_stray', 5, -3, 29]],
+      [['brush_prowler', 7, 3, 30], ['pulled_hound', 5, -2, 31], ['moor_stray', 5, 0, 33]],
     ],
   },
   {
     id: 'mid_camp_defense', name: 'Defend the Supply Camp', x: -740, z: 837,
     triggerRadius: 36, joinRadius: 48, cooldown: 90,
-    reward: { xp: 120, coin: 100 },
+    reward: { xp: 140, coin: 100 },
     waves: [
-      [['pulled_hound', 4, 12, -10], ['brush_prowler', 4, -12, -8]],
-      [['brush_prowler', 5, 13, 9], ['pulled_hound', 4, -11, 11]],
+      [['pulled_hound', 7, 12, -10], ['brush_prowler', 7, -12, -8]],
+      [['brush_prowler', 9, 13, 9], ['pulled_hound', 7, -11, 11]],
     ],
   },
   {
     id: 'peat_rack_waves', name: 'Clear the Peat-Rack Waves', x: -580, z: 780,
     triggerRadius: 38, joinRadius: 50, cooldown: 105,
-    reward: { xp: 150, coin: 125 },
+    reward: { xp: 175, coin: 125 },
     waves: [
-      [['pulled_hound', 4, 13, -9], ['moor_stray', 4, -12, -9]],
-      [['brush_prowler', 4, 14, 8], ['pulled_hound', 5, -13, 8]],
-      [['brush_prowler', 5, 0, -14], ['pulled_hound', 5, 11, 10], ['moor_stray', 5, -11, 10]],
+      [['pulled_hound', 8, 13, -9], ['moor_stray', 8, -12, -9]],
+      [['brush_prowler', 8, 14, 8], ['pulled_hound', 9, -13, 8]],
+      [['brush_prowler', 10, 0, -14], ['pulled_hound', 10, 11, 10], ['moor_stray', 10, -11, 10]],
     ],
   },
 ];
