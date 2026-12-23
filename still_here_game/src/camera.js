@@ -27,7 +27,7 @@ export const TURN = {
 export const FOLLOW = {
   deadDeg: 35, sideDelay: 0.25, followRate: 2.2, maxFollowSpeed: 80, idleRate: 1.6,
   backDeg: 125, backHold: 1.25, backTurn: 0.6, grace: 1.0, graceMax: 4.0, catchUpDeg: 30, straightDeg: 12,
-  fwdDeg: 50, releaseMag: 0.15, minMag: 0.35
+  fwdDeg: 50, releaseMag: 0.15, minMag: 0.35, downSideDeg: 100
 };
 // Drag-to-orbit (slow drag on the world; a quick flick is still a dodge): degrees per CSS pixel, pitch and distance margins.
 export const GROUP_ZOOM_CAP = 5.4;   // m: max additive zoom-out from nearby players / party
@@ -45,7 +45,7 @@ export class CameraRig {
     this.horizonNdc = 0.8;
     // sustained-turn yaw
     this.yaw = 0; this.tpN = undefined; this.stickActive = false;
-    this.sideT = 0; this.backT = 0; this.backPhase = 0; this.graceT = 0; this.backFrom = 0; this.backDelta = 0; this.backTarget = 0; this.backAnimT = 0; this.backRearm = false;
+    this.sideT = 0; this.backT = 0; this.backPhase = 0; this.graceT = 0; this.backFrom = 0; this.backDelta = 0; this.backTarget = 0; this.backAnimT = 0; this.backRearm = false; this.postBack = false; this.backOldRef = 0;
     this.cardinal = 0; this.targetCardinal = 0;   // resting heading is always an exact cardinal
     this.moveRefYaw = 0; this.latched = false;      // movement is relative to moveRefYaw (== yaw unless latched)
     this.holdT = 0; this.zone = 0;                  // zone: +1 right, -1 left, 2 down, 0 none
@@ -136,7 +136,7 @@ export class CameraRig {
   _unlatch() { this.latched = false; this.committed = false; this.releaseAfterTurn = false; this.moveRefYaw = this.yaw; }
 
   resetTurn() {
-    this.sideT = 0; this.backT = 0; this.backPhase = 0; this.graceT = 0; this.stickActive = false; this.backRearm = false;
+    this.sideT = 0; this.backT = 0; this.backPhase = 0; this.graceT = 0; this.stickActive = false; this.backRearm = false; this.postBack = false;
     this.free = false; this.pitchOff = 0; this.distOff = 0; this.orbiting = false;
     this.cardinal = 0; this.targetCardinal = 0; this.yaw = 0; this.moveRefYaw = 0; this.latched = false;
     this.holdT = 0; this.zone = 0; this.committed = false; this.turning = false; this.releaseAfterTurn = false;
@@ -192,7 +192,7 @@ export class CameraRig {
           let d = wrapPi(behind - this.yaw);
           if (Math.PI - Math.abs(d) < 1e-3) d = Math.abs(ix) > 0.05 ? (ix > 0 ? Math.PI : -Math.PI) : Math.PI;
           this.backFrom = this.yaw; this.backDelta = d; this.backTarget = wrapPi(this.yaw + d);
-          this.backAnimT = 0; this.backPhase = 2;
+          this.backAnimT = 0; this.backPhase = 2; this.backOldRef = this.moveRefYaw;
         }
       } else {
         // left Down before the delay: no turn, back to normal follow
@@ -206,26 +206,38 @@ export class CameraRig {
       const e = u * u * (3 - 2 * u);
       this.yaw = wrapPi(this.backFrom + this.backDelta * e);
       this.free = false;
-      if (u >= 1) { this.yaw = this.backTarget; this.backPhase = 3; this.graceT = 0; }
+      if (u >= 1) { this.yaw = this.backTarget; this.backPhase = 3; this.graceT = 0; this.postBack = true; }
       this.turning = this.backPhase === 2; this.latched = true;
       return;
     }
     if (this.backPhase === 3) {
-      // grace: camera holds behind the character's new heading; movement keeps the pre-turn reference.
-      // Ends once the grace time has passed AND the stick is forward or released (so a roll back to forward never lands
-      // mid-way with the reference flipped), or after graceMax as a safety.
+      // After the 180 the pre-turn movement reference is kept only while the stick is still on the down side of the
+      // screen (|angle| > 90), so a held Down keeps walking away from the new camera. As soon as the stick crosses to the
+      // forward side (rolls toward forward or sideways past about 90) or is released, movement follows the new camera yaw:
+      // stick-up then keeps walking away from the new camera, and left/right match the new screen. The camera itself holds
+      // behind the character until the stick is forward or released, so a roll back to forward is never fought.
       this.graceT += dt;
       this.turning = false; this.latched = true;
-      const reoriented = !active || forward;
-      if ((this.graceT >= F.grace && reoriented) || (this.graceT >= F.graceMax && !down)) {
-        // still holding Down after the 180 keeps the hold (and the pre-turn movement reference) until the stick leaves Down
-        this.backPhase = 0; this.backT = 0; this.sideT = 0; this.backRearm = down;
-        if (!active) { this.moveRefYaw = this.yaw; this.latched = false; }
-        else if (forward) this.moveRefYaw = this.yaw;
+      const downSide = active && adeg > F.downSideDeg;
+      if (this.postBack) {
+        if (downSide) this.moveRefYaw = this.backOldRef;
+        else { this.moveRefYaw = this.yaw; this.postBack = false; }
+      }
+      if (!active) {
+        this.backPhase = 0; this.backT = 0; this.sideT = 0; this.backRearm = false;
+        this.moveRefYaw = this.yaw; this.latched = false;
+      } else if (!down && (forward || this.graceT >= F.graceMax)) {
+        this.backPhase = 0; this.backT = 0; this.sideT = 0; this.backRearm = false;
       }
       return;
     }
     if (this.backPhase === 1) { this.turning = false; this.latched = true; return; }
+
+    if (this.postBack) {
+      // the Down that produced the 180 may still be held after the grace hold ended (backRearm)
+      if (active && adeg > F.downSideDeg) this.moveRefYaw = this.backOldRef;
+      else { this.moveRefYaw = this.yaw; this.postBack = false; }
+    }
 
     if (this.backRearm && down) {
       // the Down that already produced a 180 is still held: do not start another one
@@ -260,6 +272,11 @@ export class CameraRig {
       }
       if (active) this.free = false;
     }
+    // Forward / inside the left/right dead zone: movement follows the live view, so after the camera has drifted behind a
+    // sideways walk, pushing straight up walks straight up the screen (away from the camera) and the character is seen from
+    // behind. While the stick is sideways the reference stays locked to the view at the start of the gesture, so the slow
+    // camera follow cannot feed back into the stick and spin the controls.
+    if (active && this.backPhase === 0 && !this.postBack && adeg <= F.deadDeg && !(this.free && !active)) this.moveRefYaw = this.yaw;
     this.turning = false; this.latched = this.stickActive || this.backPhase !== 0;
     if (!this.stickActive) this.moveRefYaw = this.yaw;
   }
