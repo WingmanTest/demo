@@ -367,7 +367,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   chatTab.addEventListener('click', (e) => { e.stopPropagation(); if (fullOpen) closeFull(); else openFull(); });
   full.querySelector('.x').addEventListener('click', closeFull);
   function fullSend() { const t = clean(fullIn.value, CHAT_MAX); if (!t) return false; fullIn.value = ''; return whisperTo != null ? sendWhisper(whisperTo, t) : sendChat(t, ''); }
-  full.querySelector('.send button').addEventListener('click', fullSend);
+  full.querySelector('.send button:not(.whx)').addEventListener('click', fullSend);
   guardTyping(fullIn, () => { fullSend(); });
   function peekLine(e) {
     if (fullOpen) return;

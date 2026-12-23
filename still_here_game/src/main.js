@@ -287,7 +287,12 @@ async function boot() {
     const dlg = ui.dialogueOpen;
     input.setEnabled(!player.locked);
     { const cl = document.getElementById('cluster'); if (cl) { if (dlg) cl.style.pointerEvents = 'auto'; else if (cl.style.pointerEvents) cl.style.pointerEvents = ''; } }   // body.dlg disables cluster touches in CSS; re-enable hit-testing only (look unchanged)
-    const mv = input.poll(); const events = input.drain();
+    const mv = input.poll(); let events = input.drain();
+    // Dec 22: while a quest giver / NPC dialogue is up, the player stands still and plays the idle animation, and the world keeps
+    // running. Movement, camera turns from the stick, and dodges are ignored until the dialogue closes. The world is not paused.
+    const shown = (id) => { const el = document.getElementById(id); return !!el && el.style.display !== 'none' && getComputedStyle(el).display !== 'none'; };
+    const talking = dlg || shown('rsDlg') || shown('svDlg') || shown('cfDlg');
+    if (talking) { mv.x = 0; mv.y = 0; mv.mag = 0; events = events.filter((e) => e.type !== 'dodge'); }
     // sustained non-forward movement turns the camera to that exact heading; movement, dodges and aim follow the camera's heading
     const rawX = mv.x, rawY = mv.y;
     camera.syncTeleport(player.tpN || 0);
