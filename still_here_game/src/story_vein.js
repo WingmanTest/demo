@@ -16,6 +16,17 @@ export const REWARD = { nesta: TPL.rewards.nesta, pine: TPL.rewards.pine, marrow
 export const GRIST_REWARD = TPL.rewards.grist;
 const LINES = TPL.lines;
 
+// Causeway Watch fix (Dec 22, 2026): stage 8 used to point at Half-Mile Causeway, ~930 m east of the Marrow-Sill stone.
+// The Garrison Dispatch for this step now sits a short walk east of the stone, along the line toward the causeway, and once
+// the step is done a small portal appears just past it that takes the player to the west end of Half-Mile Causeway (same
+// shared open world, a local move only). The dispatch on Half-Mile Causeway itself still completes the step for anyone who
+// walks the old route, and walking between zones stays open. Markers are floating plates only: no new world geometry.
+const _M = SPOTS.marrow, _C = SPOTS.causeway;
+const _D = Math.hypot(_C.x - _M.x, _C.z - _M.z) || 1, _UX = (_C.x - _M.x) / _D, _UZ = (_C.z - _M.z) / _D;
+export const WATCH_DISPATCH = { x: +(_M.x + _UX * 45).toFixed(1), z: +(_M.z + _UZ * 45).toFixed(1), name: 'Garrison Dispatch', role: 'Near Marrow-Sill', plateY: 1.8 };
+export const PORTAL = { x: +(_M.x + _UX * 60).toFixed(1), z: +(_M.z + _UZ * 60).toFixed(1), name: 'Portal', role: 'To Half-Mile Causeway', plateY: 2.4 };
+export const PORTAL_ARRIVAL = { x: _C.x - 16, z: _C.z, name: 'Half-Mile Causeway' };
+
 const MABRY = { x: -646.7, z: 1450, name: 'Mabry Tull' };
 const RUSK = { x: -653.3, z: 1310, name: 'Rusk' };
 
@@ -61,7 +72,8 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     if (s === 3) return { stage: 3, title: 'Racks Without Cutters', text: st.nesta === 'heard' ? 'Hear Nesta Quill out at the Corrick market stalls' : 'Ask after the peat-cut crew at the Corrick market stalls', target: SPOTS.nesta };
     if (s === 4) return { stage: 4, title: 'Grist at Pine-Hush', text: 'Bring down Cullane Grist at Pine-Hush Hollow (Group Encounter · 2–4 players)', target: SPOTS.grist };
     if (s === 7) return { stage: 7, title: 'Marrow-Sill Crossing', text: 'Follow the crowned trail north-east to the turnback post at Marrow-Sill', target: SPOTS.marrow };
-    if (s === 8) return { stage: 8, title: 'Causeway Watch', text: 'Cross east onto Half-Mile Causeway into Vessmoor Bog-Beds and read the Garrison Dispatch', target: SPOTS.causeway };
+    if (s === 8) return { stage: 8, title: 'Causeway Watch', text: 'Read the Garrison Dispatch a short way east of the Marrow-Sill turnback post', target: WATCH_DISPATCH };
+    if (portalGuides()) return { stage: 9, title: 'Into the Bog-Beds', text: 'Step through the portal east of the Marrow-Sill turnback post to reach Half-Mile Causeway, or walk the bog road.', target: PORTAL };
     return { stage: 9, title: 'Into the Bog-Beds', text: 'Vessmoor Bog-Beds foothold open. Head east toward Old Colony Garrison.', target: SPOTS.garrison };
   }
 
@@ -118,19 +130,28 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
   const act = mk('button', 'svAct'); act.type = 'button';
   const dlg = mk('div', 'svDlg');
   const wui = document.getElementById('wui') || document.body;
-  const PLATE_KEYS = ['nesta', 'pine', 'marrow', 'causeway'];
+  const PLATE_KEYS = ['nesta', 'pine', 'marrow', 'causeway', 'watch', 'portal'];
+  const SPOT_OF = (k) => (k === 'watch' ? WATCH_DISPATCH : k === 'portal' ? PORTAL : SPOTS[k]);
   const PLATE_LABELS = {
     nesta: SPOTS.nesta.name + ' · ' + SPOTS.nesta.role,
     pine: 'Carrier Cairns · Pine-Hush Hollow',
     marrow: 'Turnback Post · Marrow-Sill',
     causeway: 'Garrison Dispatch · Half-Mile Causeway',
+    watch: 'Garrison Dispatch',
+    portal: 'Portal · To Half-Mile Causeway',
   };
   const ACT_LABELS = {
     nesta: 'Talk · ' + SPOTS.nesta.name,
     pine: 'Inspect · Carrier Cairns',
     marrow: 'Inspect · Turnback Post',
     causeway: 'Read · Garrison Dispatch',
+    watch: 'Read · Garrison Dispatch',
+    portal: 'Enter · Portal',
   };
+  // small ground ring marking where the portal is (flat DOM ellipse projected onto the ground; no world geometry)
+  const ring = mk('div', 'svPortalRing', wui);
+  ring.style.cssText = 'position:fixed;left:0;top:0;z-index:11;pointer-events:none;display:none;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;' +
+    'border:3px solid rgba(150,220,255,.85);box-shadow:0 0 14px 4px rgba(120,200,255,.55), inset 0 0 18px 6px rgba(120,200,255,.45);background:radial-gradient(circle, rgba(170,230,255,.35), rgba(80,150,230,.12) 70%)';
   const plates = {};
   for (const k of PLATE_KEYS) {
     const e = mk('div', null, wui); e.className = 'svnp';
@@ -217,7 +238,7 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     ui.toast('Marrow-Sill Crossing · +' + REWARD.marrow.xp + ' XP · +' + coinPlain(REWARD.marrow.coin));
     rpg.addXp(REWARD.marrow.xp);
     emitStage('marrow');
-    showPanel('Turnback Post · Marrow-Sill', 'Marrow-Sill Crossing complete. Next: follow the bog road east onto Half-Mile Causeway into Vessmoor Bog-Beds.', [['Leave', closePanel]]);
+    showPanel('Turnback Post · Marrow-Sill', 'Marrow-Sill Crossing complete. Next: read the Garrison Dispatch a short way east of this post.', [['Leave', closePanel]]);
     refreshTracker(); syncCompass();
   }
   function openCauseway() {
@@ -233,11 +254,53 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     ui.toast('Causeway Watch · +' + REWARD.causeway.xp + ' XP · +' + coinPlain(REWARD.causeway.coin));
     rpg.addXp(REWARD.causeway.xp);
     emitStage('causeway');
-    showPanel('Garrison Dispatch · Half-Mile Causeway', 'Causeway Watch complete. Zone 2 (Vessmoor Bog-Beds) is open—Old Colony Garrison waits east across the reeds.', [['Leave', closePanel]]);
+    const nearSide = onNearSide();
+    showPanel(nearSide ? 'Garrison Dispatch' : 'Garrison Dispatch · Half-Mile Causeway', nearSide
+      ? 'Causeway Watch complete. A portal has opened just east of here; step through it to reach Half-Mile Causeway. The bog road east stays open if you would rather walk.'
+      : 'Causeway Watch complete. Zone 2 (Vessmoor Bog-Beds) is open—Old Colony Garrison waits east across the reeds.', [['Leave', closePanel]]);
     refreshTracker(); syncCompass();
   }
 
+  // ---------- portal (appears once Causeway Watch is done) ----------
+  const portalOpen = () => st.causeway === 'done';
+  function onNearSide() {   // player is still on the Marrow-Sill side rather than already at the causeway / in Z2
+    return Math.hypot(player.x - PORTAL.x, player.z - PORTAL.z) < Math.hypot(player.x - PORTAL_ARRIVAL.x, player.z - PORTAL_ARRIVAL.z);
+  }
+  function portalGuides() { return portalOpen() && onNearSide(); }
+  let portalBusy = false;
+  function fadeEl() {
+    let f = document.getElementById('svFade');
+    if (!f) {
+      f = document.createElement('div'); f.id = 'svFade';
+      f.style.cssText = 'position:fixed;inset:0;z-index:60;background:#05060a;opacity:0;pointer-events:none;transition:opacity .32s ease';
+      document.body.appendChild(f);
+    }
+    return f;
+  }
+  function enterPortal() {
+    if (!portalOpen() || portalBusy || !player.alive) return false;
+    portalBusy = true;
+    if (panel) closePanel();
+    const f = fadeEl(); f.style.opacity = '1';
+    setTimeout(() => {
+      const a = PORTAL_ARRIVAL;
+      player.teleport(a.x, a.z, -Math.PI / 2);   // same shared open world; facing east into the causeway
+      player.tpN = (player.tpN || 0) + 1;
+      if (camera) camera.y = gy(a.x, a.z);
+      ui.toast('Half-Mile Causeway');
+      refreshTracker(); syncCompass();
+      setTimeout(() => { f.style.opacity = '0'; portalBusy = false; }, 140);
+    }, 360);
+    return true;
+  }
+  function openPortal() {
+    if (!portalOpen()) return;
+    return showPanel('Portal · To Half-Mile Causeway', 'The portal leads to the west end of Half-Mile Causeway.', [['Enter', () => { closePanel(); enterPortal(); }], ['Leave', closePanel, 'sec']]);
+  }
+
   function openSpot(k) {
+    if (k === 'watch') return openCauseway();
+    if (k === 'portal') return openPortal();
     if (k === 'pine') return openPine();
     if (k === 'marrow') return openMarrow();
     if (k === 'causeway') return openCauseway();
@@ -260,21 +323,28 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     if (k === 'pine') { if (st.nesta === 'done' && st.pine !== 'done') return st.grist === 'done' ? '?' : '!'; return ''; }
     if (k === 'marrow') return s === 7 ? '!' : '';
     if (k === 'causeway') return s === 8 ? '!' : '';
+    if (k === 'watch') return s === 8 ? '!' : '';
+    if (k === 'portal') return portalOpen() ? '\u25ce' : '';
     return '';
   }
   let hudT = 0;
   function update(dt) {
     if (panel && panelFrom && (!player.alive || Math.hypot(player.x - panelFrom.x, player.z - panelFrom.z) > 7)) closePanel();
     const blocked = panel || (roadStops && roadStops.dialogueOpen && roadStops.dialogueOpen());
+    const s0 = stage();
     let bestK = null, bestD = Infinity;
     const dists = {};
     for (const k of PLATE_KEYS) {
-      const sp = SPOTS[k];
+      const sp = SPOT_OF(k);
       const d = Math.hypot(sp.x - player.x, sp.z - player.z);
       dists[k] = d;
+      if (k === 'watch' && s0 !== 8) continue;              // the nearby dispatch only matters during Causeway Watch
+      if (k === 'portal' && !portalOpen()) continue;
       const r = k === 'nesta' ? 3.8 : 4.6;
       if (!blocked && d < r && d < bestD) { bestD = d; bestK = k; }
     }
+    // Guild Wars 2 style: walking into the portal takes you through (small radius, must be alive and not in a dialogue)
+    if (portalOpen() && !blocked && player.alive && !portalBusy && dists.portal < 1.9) enterPortal();
     target = bestK;
     if (target) {
       const label = ACT_LABELS[target];
@@ -283,7 +353,7 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     } else act.style.display = 'none';
 
     for (const k of PLATE_KEYS) {
-      const el = plates[k], m = marker(k), sp = SPOTS[k], d = dists[k];
+      const el = plates[k], m = marker(k), sp = SPOT_OF(k), d = dists[k];
       if (!m || d > 36 || blocked) { el.style.display = 'none'; continue; }
       camera.worldToScreen(sp.x, gy(sp.x, sp.z) + (sp.plateY || 1.8), sp.z, sc);
       if (!sc.vis) { el.style.display = 'none'; continue; }
@@ -292,6 +362,28 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
       const hw = el.offsetWidth / 2 + 6, cx = Math.max(hw, Math.min(innerWidth - hw, sc.x));
       el.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + sc.y.toFixed(1) + 'px,0) translate(-50%,-100%)';
     }
+    // portal ground ring
+    {
+      const d = dists.portal;
+      let shown = false;
+      if (portalOpen() && d < 40 && !blocked) {
+        const y0 = gy(PORTAL.x, PORTAL.z);
+        camera.worldToScreen(PORTAL.x, y0 + 0.05, PORTAL.z, sc);
+        if (sc.vis) {
+          const c = { x: sc.x, y: sc.y };
+          camera.worldToScreen(PORTAL.x + 1.6, y0 + 0.05, PORTAL.z, sc);
+          const rx = Math.hypot(sc.x - c.x, sc.y - c.y);
+          camera.worldToScreen(PORTAL.x, y0 + 0.05, PORTAL.z + 1.6, sc);
+          const rz = Math.hypot(sc.x - c.x, sc.y - c.y);
+          if (rx > 2) {
+            ring.style.display = 'block';
+            ring.style.transform = 'translate3d(' + c.x.toFixed(1) + 'px,' + c.y.toFixed(1) + 'px,0) scale(' + (rx / 32).toFixed(3) + ',' + (Math.max(rz, rx * 0.3) / 32).toFixed(3) + ')';
+            shown = true;
+          }
+        }
+      }
+      if (!shown) ring.style.display = 'none';
+    }
     hudT += dt; if (hudT > 0.4) { hudT = 0; refreshTracker(); syncCompass(); }
   }
   syncCompass();
@@ -299,6 +391,7 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
   return {
     update, stage, objective, state: () => JSON.parse(JSON.stringify(st)), spots: SPOTS, open: openSpot, interact, close: closePanel,
     reset() { st = fresh(); save(); refreshTracker(); syncCompass(); },
+    portal: { spot: PORTAL, arrival: PORTAL_ARRIVAL, dispatch: WATCH_DISPATCH, open: portalOpen, enter: enterPortal },
     completeGrist,
     sync: () => { refreshTracker(); syncCompass(); },
   };
