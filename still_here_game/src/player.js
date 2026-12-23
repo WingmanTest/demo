@@ -166,6 +166,7 @@ export class Player {
     let mx = 0, mz = 0, m = 0;
     if (!this.locked && this.state !== 'downed' && input) { mx = input.move.x; mz = input.move.y; m = input.move.mag; }
     if (m > 0.01) { this.moveDirX = mx / m; this.moveDirZ = mz / m; }
+    this.steerMag = m;
     let speed = 0;
     if (m > 0.01) {   // (downed: m is forced to 0 above, so no movement at all)
       if (m <= P.walkStick) speed = P.walkSpeed * Math.max(0.4, m / P.walkStick);
@@ -185,7 +186,10 @@ export class Player {
       const p = this.dodgeEl / D.time, s = D.speed * (1 - 0.45 * p * p);
       vx = this.ddx * s; vz = this.ddz * s;
     } else if (!this.locked) {
-      let mul = a.active ? A.moveMul : 1;
+      // Movement priority over auto-attack: while the player is steering (stick held), an auto-attack swing never slows
+      // or roots the movement, so kiting / pulling / running away keeps full speed. Standing still, and manual swings, keep moveMul.
+      const steering = m > 0.01;
+      let mul = a.active && !(a.auto && steering) ? A.moveMul : 1;
       vx = mx / (m || 1) * speed * mul; vz = mz / (m || 1) * speed * mul;
       if (m <= 0.01) { vx = 0; vz = 0; }
     }
@@ -194,11 +198,12 @@ export class Player {
     this.level.moveCircle(this, (vx + this.kx) * dt, (vz + this.kz) * dt, P.radius);
 
     // facing
-    if (!this.dodging && !a.active && Math.hypot(vx, vz) > 0.15 && this.state !== 'dead') this.yaw = dampAngle(this.yaw, Math.atan2(vx, vz), P.turnRate, dt);
+    const autoSteer = a.active && a.auto && m > 0.01;   // steering through an auto swing: face where you move, no turn-lock
+    if (!this.dodging && (!a.active || autoSteer) && Math.hypot(vx, vz) > 0.15 && this.state !== 'dead') this.yaw = dampAngle(this.yaw, Math.atan2(vx, vz), P.turnRate, dt);
     if (a.active && Math.hypot(vx, vz) > 0.3) { /* keep the aimed facing during a swing */ }
     // auto-attack swings turn smoothly toward their target (not while dodging or steering away to disengage)
     { const t = a.active && a.auto ? a.snapTarget : (!a.active && this.auto.target && this.auto.on ? this.auto.target : null);
-      if (t && t.targetable && !this.dodging && !this.auto.away && this.state === 'normal' && !(Math.hypot(vx, vz) > 0.3)) this.yaw = dampAngle(this.yaw, Math.atan2(t.x - this.x, t.z - this.z), 14, dt); }
+      if (t && t.targetable && !this.dodging && !this.auto.away && this.state === 'normal' && m <= 0.01 && !(Math.hypot(vx, vz) > 0.3)) this.yaw = dampAngle(this.yaw, Math.atan2(t.x - this.x, t.z - this.z), 14, dt); }
 
     // out-of-combat regen (alive only)
     if (this.state === 'normal' && this.sinceHurt > P.regen.delay && this.hp < this.maxHp && !(ctx && ctx.foes && ctx.foes.engaged(this.x, this.z, 11))) this.hp = Math.min(this.maxHp, this.hp + P.regen.perSec * dt);
@@ -213,7 +218,8 @@ export class Player {
       if (!f.targetable) continue;
       if (inSector(this.x, this.z, this.yaw, s.range + (this.atk.snapTarget === f ? CFG.targeting.hitLeniency : 0), s.arcDeg, f.x, f.z, f.radius)) { f.takeHit(s.dmg, this.x, this.z, s.knock); hits++; }
     }
-    if (hits) { this.hitStop = P_HITSTOP(); bus.emit('playerLanded', { hits }); }
+    // no hit-stop freeze while steering through an auto-attack swing (movement keeps priority); otherwise unchanged
+    if (hits) { if (!(this.atk.auto && this.steerMag > 0.01)) this.hitStop = P_HITSTOP(); bus.emit('playerLanded', { hits }); }
   }
 
   // Burden: pick the clip for the current state; locomotion timeScale = actual ground speed / authored speed
