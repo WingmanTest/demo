@@ -42,15 +42,15 @@ function border(o,height){
   }
   return points;
 }
-export function edges(chunks,x,z,height,pitch){
+export function edges(chunks,x,z,height,pitch,range=21){
   const samples=[];
   for(const ch of chunks.values()){
-    if(Math.abs(ch.cx*pitch-x)>pitch*.5+38 || Math.abs(ch.cz*pitch-z)>pitch*.5+38)continue;
+    if(Math.abs(ch.cx*pitch-x)>pitch*.5+range+17 || Math.abs(ch.cz*pitch-z)>pitch*.5+range+17)continue;
     for(const o of ch.group.children){
-      if(!match.test(o.name)||(o.position.x-x)**2+(o.position.z-z)**2>38**2)continue;
+      if(!match.test(o.name)||(o.position.x-x)**2+(o.position.z-z)**2>(range+17)**2)continue;
       let list=outlines.get(o);
       if(!list){list=border(o,height);outlines.set(o,list);}
-      for(const point of list)if((point[0]-x)**2+(point[1]-z)**2<21**2)samples.push(point);
+      for(const point of list)if((point[0]-x)**2+(point[1]-z)**2<range**2)samples.push(point);
     }
   }
   return samples;

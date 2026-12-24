@@ -1,3 +1,4 @@
+import {grassBatch,grassFade} from './grassHorizon.js?v=1';
 import {readShadow} from './hearthShade.js?v=1';
 import {roadBytes} from './streets18.js?v=1';
 import {street,verge} from './lanes11.js?v=1';
@@ -315,18 +316,21 @@ export function drawSedge(gfx, height) {
   const clock = { value: 0 },
     tone = { value: 1 },
     base = mat.onBeforeCompile;
-  mat.customProgramCacheKey = () => 'sedge125';
+  const crest={value:0};
+  mat.customProgramCacheKey = () => 'sedgeHorizon';
   mat.onBeforeCompile = (sh, renderer) => {
     base(sh, renderer);
     sh.uniforms.ripple = clock;
+    sh.uniforms.crest=crest;
     sh.uniforms.grassLight = tone;
     sh.vertexShader =
-      'attribute vec3 rootPoint;uniform float ripple;uniform float grassLight;\n' +
+      'attribute vec3 rootPoint;uniform float ripple,crest;uniform float grassLight;\n' +
       sh.vertexShader.replace(
         '#include <begin_vertex>',
         `
     #include <begin_vertex>
-    float heightScale=1.-smoothstep(6.4,11.25,distance(rootPoint.xz,uPlayer));
+    float dist=distance(rootPoint.xz,uPlayer);
+    float heightScale=1.-mix(smoothstep(6.4,11.25,dist),${grassFade},crest);
     transformed=mix(rootPoint,position,heightScale);
     if(gl_VertexID%3==1){
      transformed.x+=heightScale*.035*(sin(position.z*1.6+ripple)+.35*sin(position.x*3.1-ripple*2.));
@@ -341,26 +345,18 @@ export function drawSedge(gfx, height) {
   mesh.name = 'Moor sedge';
   gfx.scene.add(mesh);
   let lastX, lastZ;
-  return (dt, x, z) => {
+  const batch=grassBatch(mesh);
+  return (dt, x, z, field, sight) => {
     clock.value += dt * 1.38;
     tone.value =
       0.29 + gfx.lights.hemi.intensity * 0.21 + gfx.lights.moon.color.r * gfx.lights.moon.intensity * 0.16;
-    const cx = Math.floor(x / 3) * 3,
-      cz = Math.floor(z / 3) * 3;
-    if (lastX === cx && lastZ === cz) return;
-    lastX = cx;
-    lastZ = cz;
     let n = 0,
       seed = 0;
     const rand = () => ((seed = (Math.imul(1664525, seed) + 1013904223) | 0) >>> 0) / 4294967296;
-    // Stable disc about the centre of this 3 m cell. Include the half
-    // diagonal and blade lean so the outer, invisible cells can roll over.
-    for (let i=cx-13;i<=cx+15;i++)
-      for(let j=cz-13;j<=cz+15;j++){
-        if ((i-cx-1)**2+(j-cz-1)**2>14.4**2) continue;
+    function cell(i,j){
         const zone = zoneAt(i, j),
           type = regions[zone.id] ?? regions.Z1;
-        if (type[0] < 0.23) continue;
+        if (type[0] < 0.23) return;
         seed = Math.imul(i, 73856093) ^ Math.imul(j, 19349663);
         const wave = 0.5 + 0.27 * Math.sin(i * 0.62 + j * 0.87) + 0.18 * Math.cos(j * 1.61 - i * 0.9);
         for (let cl = 0; cl < 2; cl++) {
@@ -414,6 +410,39 @@ export function drawSedge(gfx, height) {
             );
           }
         }
+      }
+    crest.value=field?1:0;
+    if(field){
+      lastX=lastZ=undefined;
+      for(const p of field.tiles.values()){
+        if(!p.visible)continue;
+        if(!p.sedge){
+          n=0;
+          const ends=[];
+          for(let i=p.i;i<p.i+4;i++)for(let j=p.j;j<p.j+4;j++){
+            cell(i,j);
+            if(j&1)ends.push(n*3);
+          }
+          p.sedge=batch.capture(n*3,ends);
+        }
+        batch.include(p.sedge,sight);
+      }
+      batch.draw();
+      mesh.visible=mesh.geometry.drawRange.count>0;
+      return;
+    }
+    mesh.geometry=geo;
+    const cx = Math.floor(x / 3) * 3,
+      cz = Math.floor(z / 3) * 3;
+    if (lastX === cx && lastZ === cz) return;
+    lastX = cx;
+    lastZ = cz;
+    // Stable disc about the centre of this 3 m cell. Include the half
+    // diagonal and blade lean so the outer, invisible cells can roll over.
+    for (let i=cx-13;i<=cx+15;i++)
+      for(let j=cz-13;j<=cz+15;j++){
+        if ((i-cx-1)**2+(j-cz-1)**2>14.4**2) continue;
+        cell(i,j);
       }
     geo.setDrawRange(0, n * 3);
     mesh.visible = n > 0;

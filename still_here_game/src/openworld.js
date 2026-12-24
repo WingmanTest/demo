@@ -4,8 +4,8 @@ import {ambientCycle, poseWildlife, groundAnimal} from './wildlife16.js?v=1';
 import {scatterX, settle, fit} from './path105.js?v=3';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import {Sight} from './sight11.js?v=5pines';
-import {surfaceData,terrainPaint,drawSedge} from './land10.js?v=9moor4';
-import { Vessmoor } from './vessmoor.js?v=4moor';
+import {surfaceData,terrainPaint,drawSedge} from './land10.js?v=10grass';
+import { Vessmoor } from './vessmoor.js?v=5grass';
 // Still Here Open World runtime: chunked streaming terrain, real elevation + climbable stairs/rocks,
 // mountain pass corridors with towering walls, POIs, ruins, trees, animated animals, and open travel across Z1-Z12.
 import * as THREE from 'three';
@@ -600,7 +600,6 @@ export class OpenWorldBuilder {
   }
 
   update(dt, px, pz) {
-    this.sedge?.(dt,px,pz);
     const cx = Math.round(px / CHUNK_SIZE);
     const cz = Math.round(pz / CHUNK_SIZE);
     const cKey = cx + ',' + cz;
@@ -647,6 +646,7 @@ export class OpenWorldBuilder {
     this.sight?.update(this.chunks, this.animals);
     this.parish.update(dt);
     this.moor?.update(dt, px, pz, zNow, this.chunks, this.dayNight, this.sight);
+    this.sedge?.(dt,px,pz,this.moor?.horizon,this.sight);
     return zNow;
   }
 

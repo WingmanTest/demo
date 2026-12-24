@@ -1,9 +1,10 @@
+import {GrassHorizon,grassBatch,grassFade} from './grassHorizon.js?v=1';
 // Southern Vessmoor. All detail is cosmetic and follows the rendered height field.
-import {edges} from './verges.js?v=1';
+import {edges} from './verges.js?v=2grass';
 import {moorAir} from './moorAir.js?v=1';
 import * as T from 'three';
 import { HearthShade } from './hearthShade.js?v=1';
-import { trail, halfWidth } from './land10.js?v=9moor4';
+import { trail, halfWidth } from './land10.js?v=10grass';
 import { verge, reserved } from './lanes11.js?v=1';
 
 const { sin, cos, abs, min, max, round, floor, imul } = Math;
@@ -188,6 +189,8 @@ export class Vessmoor {
     if(this.detail) this.detail.mesh.visible=k>0;
     if(this.air)this.air.mesh.visible=k>0;
     if(!k) {
+      this.horizon?.tiles.clear();
+      this.horizon=null;
       if(this.sunMap) { this.sunMap.uniforms.hearthActive.value=0; this.sunMap.lastX=Infinity; }
       return;
     }
@@ -216,8 +219,11 @@ export class Vessmoor {
       this.air.update(dt,x,z);
     }
     this.detail??=understory(g,this.height,u);
-    this.detail.update(dt,x,z,zone,chunks,this.pitch);
-    this.detail.trim(sight,x,z);
+    if(this.finish){
+      this.horizon??=new GrassHorizon(this.height);
+      this.horizon.update(x,z,sight);
+    }
+    this.detail.update(dt,x,z,zone,chunks,this.pitch,this.horizon,sight);
     this.shade.update(x,z,key.position,chunks,this.pitch,this.detail.roots,this.detail.revision);
     this.sunMap?.update(x,z,chunks,this.height,this.pitch);
   }
@@ -226,7 +232,7 @@ export class Vessmoor {
 // A single mesh for small silhouettes. World-cell seeds are independent of
 // game RNG. Cell turnover occurs outside the visible ring in every direction.
 function understory(g,height,u) {
-  const geo=new T.BufferGeometry(), limit=(u.moorPolish?36000:27500)*9;
+  const geo=new T.BufferGeometry(), limit=(u.moorPolish?3200:27500)*9;
   const xyz=new Float32Array(limit), rgb=new Uint8Array(limit);
   const pos=new T.BufferAttribute(xyz,3).setUsage(T.DynamicDrawUsage);
   const col=new T.BufferAttribute(rgb,3,true).setUsage(T.DynamicDrawUsage);
@@ -234,7 +240,7 @@ function understory(g,height,u) {
   geo.setAttribute('color',col);
   const mat=g.basic(0xffffff,{vertexColors:true,side:T.DoubleSide});
   const bend=mat.onBeforeCompile, clock={value:0};
-  mat.customProgramCacheKey=()=> 'vessmoor-verge-1';
+  mat.customProgramCacheKey=()=> u.moorPolish?'vessmoor-horizon':'vessmoor-verge-1';
   mat.onBeforeCompile=(sh,r)=>{
     bend(sh,r);
     Object.assign(sh.uniforms,u,{gustTime:clock});
@@ -245,11 +251,12 @@ function understory(g,height,u) {
     `+sh.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       float dist=distance(position.xz,uPlayer);
-      float fade=moorWeight*(1.-smoothstep(9.,15.,dist));
+      float fade=moorWeight*(1.-${u.moorPolish?grassFade:'smoothstep(9.,15.,dist)'});
       transformed.y-=(1.-fade)*1.28;
       float gust=sin(dot(position.xz,vec2(.51,.83))+gustTime*1.55);
       transformed.x+=.062*gust*min(1.,vColor.g*3.)*step(vColor.b,vColor.g);
       vec3 shade=texture2D(shadeMap,.5+(position.xz-shadeCentre)/48.).rgb;
+      ${u.moorPolish?'shade*=1.-smoothstep(15.,20.,dist);':''}
       vec3 ambient=mix(vec3(.29,.40,.66),vec3(.96,.95,.89),daylight);
       vColor*=ambient*(1.-.5*shade.r-.23*shade.b)+vec3(1.45,.66,.11)*shade.g;
     `);
@@ -258,7 +265,7 @@ function understory(g,height,u) {
   mesh.name='Vessmoor groundcover';
   mesh.frustumCulled=false;
   g.scene.add(mesh);
-  const roots=[];
+  let roots=[];
   let lastX,lastZ,n,seed;
   const rand=()=>((seed=imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
   function vertex(x,y,z,c,f) {
@@ -358,48 +365,8 @@ function understory(g,height,u) {
     wood(X,Z,X+.56*cos(a-.83),Z+.56*sin(a-.83),.041,.012);
     rosette(x-.04,z+.11,.24);
   }
-  // Keep contiguous plant groups in a single draw. The visibility tests use
-  // the same camera and curved ground as the town. Only the index list changes
-  // on a turn, and only if a group actually entered or left the frame.
-  const patches=[], draw=u.moorPolish?new T.BufferAttribute(new Uint32Array(limit/3),1).setUsage(T.DynamicDrawUsage):null;
-  if(draw)geo.setIndex(draw);
-  let first=0,used=0;
-  function endPatch(){
-    if(!draw||n===first)return;
-    const group=patches[used]??={box:new T.Box3()};
-    used++;
-    const b=group.box;
-    b.makeEmpty();
-    for(let i=first;i<n;i+=3){
-      b.min.x=min(b.min.x,xyz[i]); b.max.x=max(b.max.x,xyz[i]);
-      b.min.y=min(b.min.y,xyz[i+1]); b.max.y=max(b.max.y,xyz[i+1]);
-      b.min.z=min(b.min.z,xyz[i+2]); b.max.z=max(b.max.z,xyz[i+2]);
-    }
-    b.min.y-=1.28; // Shader recesses blades on the far rim.
-    group.start=first/3;group.end=n/3;group.show=null;
-    first=n;
-  }
-  function trim(sight,x,z){
-    if(!draw)return;
-    let dirty=false;
-    for(let i=0;i<used;i++){
-      const q=patches[i],b=q.box;
-      const dx=max(b.min.x-x,x-b.max.x,0),dz=max(b.min.z-z,z-b.max.z,0);
-      const show=dx*dx+dz*dz<16*16&&(!sight?.enabled||sight.visible(b));
-      if(show!==q.show){dirty=true;q.show=show;}
-    }
-    if(!dirty)return;
-    let size=0;
-    for(let i=0;i<used;i++){
-      const q=patches[i];
-      if(q.show)for(let j=q.start;j<q.end;j++)draw.array[size++]=j;
-    }
-    geo.setDrawRange(0,size);
-    draw.clearUpdateRanges();draw.addUpdateRange(0,size);draw.needsUpdate=true;
-  }
   function fringe(list,zone){
     for(const [x,z,kind] of list){
-      if(n-first>540)endPatch();
       const [d,fade]=trail(x,z,zone);
       if((fade>.2 && abs(d)<halfWidth(zone))||verge(x,z,zone)<0)continue;
       seed=imul(round(x*33),176671)^imul(round(z*33),144269);
@@ -415,44 +382,32 @@ function understory(g,height,u) {
       }
     }
   }
-  let population=-1,revision=0;
-  function update(dt,x,z,zone,chunks,pitch) {
-    clock.value+=dt;
-    const cx=round(x/4)*4,cz=round(z/4)*4;
-    let total=0;
-    if(u.moorPolish)for(const ch of chunks.values())total+=ch.group.children.length;
-    if(cx===lastX && cz===lastZ && total===population) return;
-    population=total;revision++;
-    lastX=cx; lastZ=cz; n=0; roots.length=0;first=used=0;
-    if(u.moorPolish)fringe(edges(chunks,cx,cz,height,pitch),zone);
-    for(let i=cx-19;i<cx+19;i++) for(let j=cz-19;j<cz+19;j++){
-      if((j-cz+19)%4===0)endPatch();
-      if((i+.5-cx)**2+(j+.5-cz)**2>19**2) continue;
+  function cell(i,j,zone){
       seed=imul(i,6830623)^imul(j,19349663)^0x71a3fe;
       const px=i+rand(),pz=j+rand();
-      if(abs(px+635.97)<3.3 && abs(pz-1154.37)<2.8) continue;
+      if(abs(px+635.97)<3.3 && abs(pz-1154.37)<2.8) return;
       const [offset,fade]=trail(px,pz,zone);
       const edge=min(fade>.2?abs(offset)-halfWidth(zone):99,verge(px,pz,zone));
       const wave=.5+.28*sin(px*.81+pz*.45)+.22*cos(pz*1.81-px*.66);
       const town=reserved(px,pz);
-      if(n>limit-520) break;
+      if(n>limit-520) return;
       if(edge<.16){
-        if(edge<-.92 || rand()>.64) continue;
+        if(edge<-.92 || rand()>.64) return;
         for(let f=0;f<4;f++){
           const u=px+(rand()-.5)*.56,v=pz+(rand()-.5)*.56;
           leaf(u,height(u,v)+.014,v,rand()*6.28,.019+rand()*.026,.025,.082+rand()*.13,rand()<.5?0x7f390e:0x623c15,.92);
         }
-        continue;
+        return;
       }
       const vergePlant=edge<1.04;
-      if(rand()>(vergePlant ? .89 : .13+wave*wave*1.02)) continue;
+      if(rand()>(vergePlant ? .89 : .13+wave*wave*1.02)) return;
       const y=height(px,pz);
       if(rand()<(vergePlant ? .23 : .11)){
         const s=(.08+.24*rand())*(town ? .76 : 1);
         roots.push(px+s*.16,pz,s*1.65);
         shale(px,y,pz,s);
         shale(px+s,y,pz-.61*s,s*.58);
-        continue;
+        return;
       }
       const copper=sin(px*.32-pz*.42)+cos(pz*.73);
       const harvest=abs(px+420)<70 && abs(pz-1280)<65;
@@ -475,7 +430,72 @@ function understory(g,height,u) {
         plant(a,height(a,b)-.026,b,s*.60,type===4 ? 4 : 1);
       }
     }
-    endPatch();
+  const batch=grassBatch(mesh);
+  let population=-1,revision=0,priorField,priorRevision;
+  function update(dt,x,z,zone,chunks,pitch,field,sight) {
+    clock.value+=dt;
+    if(field){
+      let total=0;
+      for(const ch of chunks.values())total+=ch.group.children.length;
+      const changed=priorField!==field||priorRevision!==field.revision||total!==population;
+      if(changed){
+        priorField=field;priorRevision=field.revision;population=total;
+        for(const p of field.tiles.values()){
+          p.oldBorder=p.border;
+          p.border=null;
+        }
+        for(const q of edges(chunks,field.x,field.z,height,pitch,51)){
+          const tile=field.tileAt(q[0],q[1]);
+          if(tile)(tile.border??=[]).push(q);
+        }
+        // Static props can arrive after a tile first becomes visible.
+        for(const p of field.tiles.values()){
+          if(p.trim && (p.border?.length!==p.oldBorder?.length ||
+              p.border?.some((q,j)=>q!==p.oldBorder[j]))){
+            p.trim=null;
+            p.trimContacts=null;
+          }
+          p.oldBorder=null;
+        }
+        roots=[];revision++;
+      }
+      const contacts=roots;
+      for(const p of field.tiles.values()){
+        if(!p.visible && !(p.close&&changed))continue;
+        if(!p.plants){
+          n=0;roots=[];
+          const ends=[];
+          for(let i=p.i;i<p.i+4;i++)for(let j=p.j;j<p.j+4;j++){
+            cell(i,j,zone);
+            if(j&1)ends.push(n/3);
+          }
+          p.plants=batch.capture(n/3,ends);
+          p.contacts=roots;
+        }
+        if(p.border && !p.trim){
+          n=0;roots=[];fringe(p.border,zone);
+          p.trim=batch.capture(n/3);
+          p.trimContacts=roots;
+        }
+        if(changed && p.close){
+          contacts.push(...p.contacts);
+          if(p.border)contacts.push(...p.trimContacts);
+        }
+        if(p.visible){
+          batch.include(p.plants,sight);
+          if(p.border)batch.include(p.trim,sight);
+        }
+      }
+      roots=contacts;
+      batch.draw();
+      return;
+    }
+    const cx=round(x/4)*4,cz=round(z/4)*4;
+    if(cx===lastX && cz===lastZ)return;
+    lastX=cx;lastZ=cz;n=0;roots.length=0;revision++;
+    for(let i=cx-19;i<cx+19;i++)for(let j=cz-19;j<cz+19;j++){
+      if((i+.5-cx)**2+(j+.5-cz)**2<=19**2)cell(i,j,zone);
+    }
     geo.setDrawRange(0,n/3);
     for(const a of [pos,col]){
       a.clearUpdateRanges();
@@ -483,5 +503,5 @@ function understory(g,height,u) {
       a.needsUpdate=true;
     }
   }
-  return {mesh,update,trim,roots,get revision(){return revision;}};
+  return {mesh,update,get roots(){return roots;},get revision(){return revision;}};
 }
