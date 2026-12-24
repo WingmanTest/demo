@@ -1,7 +1,7 @@
 import { bus } from 'sh/events';
 import { rng } from 'sh/util';
 import { ironAudio } from './ironAudio.js?v=2';
-import { impactInk } from './impactInk.js?v=2';
+import { impactInk } from './impactInk.js?v=3folk';
 
 // Match the presentation contact times in burden15 without delaying gameplay events.
 const contact = {

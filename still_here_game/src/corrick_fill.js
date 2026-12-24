@@ -3,6 +3,7 @@
 // Zero edits to Astra's terrain, lighting, models, or town scenery files.
 // Every placeholder block carries a plain descriptive label so Astra does not have to guess.
 // Dialogue never locks movement; walking > 7 m away closes the panel.
+import { corrickFolk } from './corrickFolk.js?v=1';
 import * as THREE from 'three';
 import { bus } from 'sh/events';
 import { ITEMS, formatCoin as coinPlain, formatCoinHtml } from 'sh/rpg';
@@ -58,15 +59,15 @@ export const BLOCKS = [
   { id: 'sw_ridge_vista', label: 'Vista overlook', x: -980, z: 1500, w: 4.2, h: 1.8, d: 4.2, ry: 0.2, col: 0x636b5e },
 ];
 
-// ---------- 2. Pill-Shaped NPC Placeholders (Astra swaps in Phase 18) ----------
+// ---------- 2. Corrick residents and fallback colours ----------
 export const NPCS = {
   // Spot 1: Farm hamlet
   farm_elder: {
-    id: 'farm_elder', name: 'Farm Elder', role: 'Farm Hamlet · Quest', x: -418, z: 1281, yaw: 2.4, color: 0x8f7a53,
+    id: 'farm_elder', name: 'Farm Elder', role: 'Farm Hamlet · Quest', x: -418, z: 1282, yaw: -0.3, color: 0x8f7a53,
     questId: 'farm_pack', greeting: 'The fields out here used to be quiet. Since the hounds moved into the east ditch, nobody wants to walk the fence line.',
   },
   field_hand: {
-    id: 'field_hand', name: 'Field Hand', role: 'Farm Hamlet · Quest', x: -423, z: 1278, yaw: 1.2, color: 0x7e8759,
+    id: 'field_hand', name: 'Field Hand', role: 'Farm Hamlet · Quest', x: -423.2, z: 1283.9, yaw: 0.78, color: 0x7e8759,
     questId: 'farm_grain', greeting: 'We dropped three grain sacks when the dogs chased us off the terrace. They are still sitting just outside the yard.',
   },
   farm_peddler: {
@@ -77,7 +78,7 @@ export const NPCS = {
 
   // Spot 2: Camp at Old Threshing Floor
   overlook_scout: {
-    id: 'overlook_scout', name: 'Overlook Scout', role: 'Overlook Camp · Quest', x: -873, z: 1322, yaw: -1.6, color: 0x8a7550,
+    id: 'overlook_scout', name: 'Overlook Scout', role: 'Overlook Camp · Quest', x: -871.25, z: 1323.8, yaw: -0.56, color: 0x8a7550,
     questId: 'thresh_scout', greeting: 'Climb the stone steps behind me if you want a clear look over the west hills. Watch the brush pack north of the steps.',
   },
 
@@ -100,17 +101,23 @@ export const NPCS = {
     greeting: 'Our supply wagon threw a wheel halfway between the hollow and the north turnback stone. Help hold off the packs if they rush the camp.',
   },
 
-  // Spot 7: Corrick town (3 talkable quest givers beside existing market/road lanes, shown as pill placeholders)
+  // The stall at the southern approach uses the existing barter panel and prices.
+  market_factor: {
+    id: 'market_factor', name: 'Stall Keeper', role: 'South Market · Trader', x: -652.39, z: 1185.47, yaw: 1.42, color: 0x793d46,
+    trader: true, stock: ['broth','salve'],
+    greeting: 'Mind the lid. I can’t feel the heat anymore, but I’m told the broth is still boiling.',
+  },
+  // Corrick town
   town_mill_hand: {
     id: 'town_mill_hand', name: 'Town Mill Hand', role: 'Town Resident · Quest', x: -653.5, z: 1159.5, yaw: 1.4, color: 0x917c54,
     questId: 'town_farm_check', greeting: 'No grain cart came in from the east farm this morning. Could you jog out to the farm hamlet and check in with the Farm Elder?',
   },
   town_smith: {
-    id: 'town_smith', name: 'Town Smith', role: 'Town Resident · Quest', x: -636.2, z: 1156.5, yaw: -1.5, color: 0x87684f,
+    id: 'town_smith', name: 'Town Smith', role: 'Town Resident · Quest', x: -634.64, z: 1156.26, yaw: -1.5, color: 0x87684f,
     questId: 'town_estate_salvage', greeting: 'Running low on decent iron. The old broken manor north-west of here still has loose iron fittings lying around the yard.',
   },
   town_watchman: {
-    id: 'town_watchman', name: 'Town Watchman', role: 'Town Resident · Quest', x: -648.0, z: 1134.0, yaw: 3.1, color: 0x7b8058,
+    id: 'town_watchman', name: 'Town Watchman', role: 'Town Resident · Quest', x: -648.0, z: 1134.0, yaw: -0.63, color: 0x7b8058,
     questId: 'town_north_patrol', greeting: 'The north moor road has been quiet since dusk—too quiet. Walk up to the Watchtower and thin out whatever is prowling the verge.',
   },
 };
@@ -266,7 +273,7 @@ function makeLabelSprite(text) {
   return sp;
 }
 
-export function createCorrickFill({ gfx, level, player, camera, ui, rpg, owCombat, navMap, mp = null }) {
+export function createCorrickFill({ world, roadCast, gfx, level, player, camera, ui, rpg, owCombat, navMap, mp = null }) {
   const gy = (x, z) => level.terrainY(x, z);
   const root = new THREE.Group();
   root.name = 'corrick_fill';
@@ -292,7 +299,7 @@ export function createCorrickFill({ gfx, level, player, camera, ui, rpg, owComba
     blockEntries.push({ def: b, group: g, y0, labelEl: null });
   }
 
-  // ---------- 3D Pill-Shaped NPC Placeholders ----------
+  // ---------- Low-cost fallback during the first wardrobe load ----------
   const pillGeo = new THREE.CapsuleGeometry(0.32, 1.05, 4, 10);
   const noseGeo = new THREE.BoxGeometry(0.28, 0.16, 0.22);
   const shadowGeo = new THREE.CircleGeometry(0.55, 14); shadowGeo.rotateX(-Math.PI / 2);
@@ -315,6 +322,8 @@ export function createCorrickFill({ gfx, level, player, camera, ui, rpg, owComba
     root.add(g);
     npcEntries.set(n.id, { def: n, group: g });
   }
+
+  const locals = gfx.locals = corrickFolk(gfx,world,level,root,npcEntries,roadCast);
 
   // ---------- Quest state (persisted in localStorage) ----------
   const freshState = () => {
@@ -920,6 +929,7 @@ export function createCorrickFill({ gfx, level, player, camera, ui, rpg, owComba
   refreshHud();
 
   function update(dt, time = 0) {
+    locals.update(time,player.x,player.z,panel);
     syncSideTracking();
     // Movement-safe auto-close when player walks > 7 m away
     if (panel && panelFrom && (!player.alive || Math.hypot(player.x - panelFrom.x, player.z - panelFrom.z) > 7)) {
@@ -983,7 +993,7 @@ export function createCorrickFill({ gfx, level, player, camera, ui, rpg, owComba
     }
     refreshEventBar();
 
-    // Find nearest interactable (pickup, inspect, or pill NPC)
+    // Find nearest interactable (pickup, inspect, or NPC)
     const blocked = !!panel || otherDialogOpen();
     let best = null, bestD = Infinity;
     if (!blocked && !otherActionVisible()) {
@@ -1012,7 +1022,7 @@ export function createCorrickFill({ gfx, level, player, camera, ui, rpg, owComba
     for (const n of Object.values(NPCS)) {
       const el = plates[n.id];
       const d = Math.hypot(n.x - player.x, n.z - player.z);
-      if (d > 38 || blocked) { el.style.display = 'none'; continue; }
+      if (d > 23 || blocked || (n.id === "town_smith" && d > 16)) { el.style.display = 'none'; continue; }
       camera.worldToScreen(n.x, gy(n.x, n.z) + 2.1, n.z, sc);
       if (!sc.vis) { el.style.display = 'none'; continue; }
       const mkInfo = npcMarker(n);

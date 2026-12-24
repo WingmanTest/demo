@@ -453,8 +453,13 @@ export class OpenWorldBuilder {
   _spawnAnimal(chunk, species, x, z) {
     this.pending.add(chunk);
     if (!this.animalCache.has(species)) {
-      const url = ANIMAL_BASE + 'animal_' + species + '.glb';
-      this.animalCache.set(species, this.loader.loadAsync(url).then(gltf => {
+      // Passive copies use vertex colors and retain the full rig and ambient clips.
+      const file = 'animal_' + species + '.glb';
+      const original = () => this.loader.loadAsync(ANIMAL_BASE + file);
+      const load = /^(horse|cow|deer|hound)$/.test(species)
+        ? this.loader.loadAsync('./assets/open_world/passive/' + file).catch(original)
+        : original();
+      this.animalCache.set(species, load.then(gltf => {
         applyBendToScene(this.gfx, gltf.scene);
         return gltf;
       }).catch(err => {

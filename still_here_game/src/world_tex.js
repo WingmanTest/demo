@@ -6,6 +6,7 @@ const TRANSCODER_PATH = './vendor/three/addons/libs/basis_v4/';
 
 // Eligible standalone world textures -> UASTC KTX2 twin path
 const KTX2_MAP = {
+  './assets/field07/strike.png': './assets/field07/ktx2/strike.ktx2',
   './assets/field07/meadow-color.jpg': './assets/field07/ktx2/meadow-color.ktx2',
   './assets/field07/meadow-detail.jpg': './assets/field07/ktx2/meadow-detail.ktx2',
   './assets/field07/outcrop-color.jpg': './assets/field07/ktx2/outcrop-color.ktx2',

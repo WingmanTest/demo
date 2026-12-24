@@ -78,8 +78,9 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     const l = add(parent, new THREE.SphereGeometry(0.55, 10, 8), gfx.basic(0xffb45a, { transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }), x, y, z);
     lanterns.push(l);
   }
+  const cast = {};
   function person(parent, kind) {
-    const g = new THREE.Group(); parent.add(g);
+    const g = new THREE.Group(); parent.add(g); cast[kind] = g;
     const coat = kind === 'mabry' ? M.mabryShawl : M.ruskCoat, skin = kind === 'mabry' ? M.skin : M.ruskSkin;
     const stoop = kind === 'mabry' ? 0.16 : 0;
     add(g, new THREE.CylinderGeometry(0.2, 0.3, 0.95, 8), kind === 'mabry' ? M.mabrySkirt : coat, 0, 0.48, 0);
@@ -700,6 +701,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   }
 
   const api = {
+    cast,
     update, state: () => JSON.parse(JSON.stringify(st)), stops: STOPS, fen, spool, groups: { mabry, rusk },
     interact, open: openPanel, close: closePanel, buy, sell, sellValue, useItem,
     reset() { st = fresh(); save(); rpg.reset(); syncPickups(); closeDrawer(); closePanel(); refreshHud(); },

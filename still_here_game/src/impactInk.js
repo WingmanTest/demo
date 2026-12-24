@@ -1,10 +1,10 @@
 import { Vector3 } from 'three';
-import { inkBatch } from './strikeBatch15.js?v=2';
+import { inkBatch } from './strikeBatch15.js?v=3folk';
 
 // One transient draw for sparks, cuts, droplets and ground marks together.
 // Keep everything in world metres so the regular terrain bend applies.
 export function impactInk(gfx, level, random, blood) {
-  const batch = inkBatch(gfx, false, 'Impact', 1800);
+  const batch = inkBatch(gfx, false, 'Impact', 1800, './assets/field07/strike.png');
   const max = 144,
     pool = Array.from({ length: max }, () => ({
       pos: new Vector3(),
@@ -33,10 +33,16 @@ export function impactInk(gfx, level, random, blood) {
     s.life = life;
     s.age = 0;
     busy = true;
+    return s;
   }
   function hit(x, z, h, yaw, power, metal, side, cold = false) {
     const origin = a.set(x, level.terrainY(x, z) + h, z);
     const palette = blood ? claret : dust;
+    // A single flash replaces the four double-edged glints after the atlas loads.
+    if(batch.textured) {
+      const flash=spawn('flash',origin,b.set(side,cold?1:0,0),power,cold?0xaff4ff:0xffbc61,.155);
+      flash.metal=metal;
+    } else
     // A brief broken cross, followed by a fan that carries the swing direction.
     for (let i = 0; i < 4; i++) {
       const angle = 0.41 * side + (i * Math.PI) / 2;
@@ -84,7 +90,12 @@ export function impactInk(gfx, level, random, blood) {
         age = s.age,
         fade = 1 - age / s.life;
       s.age += dt;
-      if (s.kind === 'glint') {
+      if (s.kind === 'flash') {
+        const r=s.width*(.72+.45*(1-fade)),angle=v.x*(.34+.42*(1-fade));
+        batch.sprite(p,angle,r*.95,r*.95,v.y?3:0,s.color,fade);
+        batch.sprite(p,angle,r*.51,r*.51,0,v.y?0xe3fdff:0xfff6db,fade*1.3);
+        if(!s.metal)batch.sprite(p,angle+v.x*.38,r*1.07,r*.76,2,s.color,fade*.73);
+      } else if (s.kind === 'glint') {
         b.copy(p)
           .addScaledVector(right, v.x * s.width * fade)
           .addScaledVector(up, v.y * s.width * fade);
@@ -115,6 +126,12 @@ export function impactInk(gfx, level, random, blood) {
         }
         const width = s.width * (spark ? fade : 0.96);
         a.copy(p).addScaledVector(v, -(spark ? 0.062 : 0.056) * fade);
+        if(spark && batch.textured){
+          const dx=v.dot(right),dy=v.dot(up),w=width*3.9;
+          b.copy(p).addScaledVector(v,-.023*fade);
+          batch.sprite(b,Math.atan2(-dx,dy),w,.065+.055*Math.hypot(dx,dy)*fade,1,s.color,Math.min(1,fade*2.6));
+          continue;
+        }
         batch.edge(a, p, 0.001, width, s.color, spark ? Math.min(1, fade * 2) : 0.95);
         if (spark) {
           b.copy(p).addScaledVector(v, -0.014 * fade);
@@ -132,5 +149,5 @@ export function impactInk(gfx, level, random, blood) {
     busy = false;
     batch.finish();
   }
-  return { hit, update, clear };
+  return { hit, update, clear, ready:batch.ready };
 }

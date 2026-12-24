@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CFG } from 'sh/config';
 import { DBG, fatal } from 'sh/debug';
 import { bus } from 'sh/events';
-import { combatFeedback } from './combatFeedback.js?v=2';
+import { combatFeedback } from './combatFeedback.js?v=3folk';
 import { clamp } from 'sh/util';
 import { loadLevel } from 'sh/level';
 import { createGfx } from 'sh/gfx';
@@ -199,9 +199,9 @@ async function boot() {
   let owBoss = null;
   if (isOpenWorld && owCombat && rpg && skills) { try { owBoss = createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes, targeting, owCombat, storyVein, mp }); } catch (e) { console.warn('[ow boss] skipped:', e); } }
   window.__game.owBoss = owBoss;
-  // Corrick (Z1) life & gap fill: labeled placeholder blocks, pill NPCs, short side quests & shared events (corrick_fill.js).
+  // Corrick (Z1) life & gap fill: labeled placeholder blocks, rigged NPCs, short side quests & shared events (corrick_fill.js).
   let corrickFill = null;
-  if (isOpenWorld && owCombat && rpg) { try { corrickFill = createCorrickFill({ gfx, level, player, camera, ui, rpg, owCombat, navMap, mp }); } catch (e) { console.warn('[corrick fill] skipped:', e); } }
+  if (isOpenWorld && owCombat && rpg) { try { corrickFill = createCorrickFill({ world: ow, roadCast: roadStops?.cast, gfx, level, player, camera, ui, rpg, owCombat, navMap, mp }); } catch (e) { console.warn('[corrick fill] skipped:', e); } }
   window.__game.corrickFill = corrickFill;
   try { footsteps = createFootsteps({ music, player, ui, isOpenWorld, qs: DBG.qs }); window.__game.footsteps = footsteps; } catch (e) { console.warn('[footsteps] skipped:', e); }
   let sfx = null;
