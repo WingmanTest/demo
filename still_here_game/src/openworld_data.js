@@ -8,7 +8,7 @@ export const WORLD_BOUNDS = { minX: -3200, maxX: 3200, minZ: -5400, maxZ: 2200 }
 // 12 open-world zones arranged according to the approved Rev 4 overview map (North = -Z, East = +X)
 export const ZONES = [
   {
-    id: 'Z1', name: 'Corrick & Southern Vessmoor', act: 'Act I', levels: [1, 10],
+    id: 'Z1', name: 'Vessmoor Hearth & Southern Vessmoor', act: 'Act I', levels: [1, 10],
     cx: -650, cz: 1100, hw: 650, hd: 550,
     spawn: [-650, 1180], baseElev: 4, hillAmp: 5.5,
     groundCol: 0x4b543b, accentCol: 0x6b6352, fogTint: 0x8a9280, fogBoost: 0.10,
@@ -17,14 +17,14 @@ export const ZONES = [
     ruins: ['ruin_wall_broken', 'poi_corrick_lantern_post', 'stairs_stone_flight', 'climbable_rock_lichen'],
     animals: ['horse', 'cow', 'hound', 'deer'],
     pois: [
-      { name: 'Corrick', x: -650, z: 1150, model: 'poi_corrick_lantern_post', scale: 1.15 },
-      { name: 'The Farmlands', x: -420, z: 1280, model: 'ruin_wall_broken', scale: 1.2 },
-      { name: 'Old Threshing Floor', x: -880, z: 1320, model: 'stairs_stone_flight', scale: 1.1, climbable: { w: 4.6, d: 7.2, h: 3.0 } },
-      { name: 'Pine-Hush Hollow', x: -980, z: 960, model: 'poi_speaking_stones', scale: 1.1 },
-      { name: 'Salt-Post', x: -320, z: 940, model: 'poi_corrick_lantern_post', scale: 1.1 },
-      { name: 'Peat-Rack Cut', x: -580, z: 780, model: 'climbable_rock_lichen', scale: 1.1, climbable: { w: 5.8, d: 5.4, h: 2.7 } },
-      { name: 'The Ruined Estate', x: -860, z: 820, model: 'ruin_cathedral_nave', scale: 0.85 },
-      { name: 'Marrow-Sill', x: -460, z: 680, model: 'poi_turnback_cairn', scale: 1.1 }
+      { name: 'Vessmoor Hearth', x: -650, z: 1150, model: 'poi_corrick_lantern_post', scale: 1.15 },
+      { name: 'Grain Terraces', x: -420, z: 1280, model: 'ruin_wall_broken', scale: 1.2 },
+      { name: 'Stone Ring Overlook', x: -880, z: 1320, model: 'stairs_stone_flight', scale: 1.1, climbable: { w: 4.6, d: 7.2, h: 3.0 } },
+      { name: 'Cairn Hollow', x: -980, z: 960, model: 'poi_speaking_stones', scale: 1.1 },
+      { name: 'Brazen Marker', x: -320, z: 940, model: 'poi_corrick_lantern_post', scale: 1.1 },
+      { name: 'Sodden Flats', x: -580, z: 780, model: 'climbable_rock_lichen', scale: 1.1, climbable: { w: 5.8, d: 5.4, h: 2.7 } },
+      { name: 'Broken Manor', x: -860, z: 820, model: 'ruin_cathedral_nave', scale: 0.85 },
+      { name: 'Hearth Terrace', x: -460, z: 680, model: 'poi_turnback_cairn', scale: 1.1 }
     ]
   },
   {

@@ -22,7 +22,7 @@ export const BUBBLE_S = 4.5;
 export const QUICK = [
   { id: 'wave', label: 'Wave \ud83d\udc4b', text: 'Wave \ud83d\udc4b' },
   { id: 'follow', label: 'Follow me', text: 'Follow me' },
-  { id: 'corrick', label: 'Head to Corrick', text: 'Head to Corrick' },
+  { id: 'corrick', label: 'Head to Vessmoor Hearth', text: 'Head to Vessmoor Hearth' },
   { id: 'heal', label: 'Need heal', text: 'Need heal' },
   { id: 'ready', label: 'Ready!', text: 'Ready!' },
   { id: 'wait', label: 'Wait up', text: 'Wait up' },

@@ -33,15 +33,15 @@ export const CART_STOCK = ['salve', 'kit', 'boots', 'jerkin', 'peatcutter_axe', 
 const GEAR_SLOTS = ['weapon', 'shoulders', 'chest', 'wrists', 'feet', 'trinket'];
 const LINES = {
   mabryBark: 'Mud\'s too deep for my knees today. Still needs cutting, though.',
-  mabryHook: 'You\'ve got young knees and dry boots—well, drier than mine. I\'ve a carrier in my cart with a hound bite and a worse fright. He swears he saw standing dead—crowned ones—walking south off the moor in the grey before dawn, and hounds pulling after them. Three houses in Corrick have fresh dead behind the curtain this week, and I\'m short on Fen-Rime. Pull five tufts from the ditch up the lane and bring \'em back. I\'ll pay you fair.',
+  mabryHook: 'You\'ve got young knees and dry boots—well, drier than mine. I\'ve a carrier in my cart with a hound bite and a worse fright. He swears he saw standing dead—crowned ones—walking south off the moor in the grey before dawn, and hounds pulling after them. Three houses in Vessmoor Hearth have fresh dead behind the curtain this week, and I\'m short on Fen-Rime. Pull five tufts from the ditch up the lane and bring \'em back. I\'ll pay you fair.',
   mabryRemind: 'Pale-green leaves, smells like crushed pine and vinegar. Look where the ditch stays wet—five bundles, and keep an eye on the moor side while you cut.',
-  mabryTurn: 'Good roots on these. Thank you, Carrier. Take the shoulder-wrap—my boy outgrew it years back, and you\'re walking into Corrick in nothing but shirt-cloth. And take my warning north with the herbs: whatever stood up on the moor is walking this road. Ask after it in Corrick.',
+  mabryTurn: 'Good roots on these. Thank you, Carrier. Take the shoulder-wrap—my boy outgrew it years back, and you\'re walking into Vessmoor Hearth in nothing but shirt-cloth. And take my warning north with the herbs: whatever stood up on the moor is walking this road. Ask after it in Vessmoor Hearth.',
   mabryDone: 'My carrier still won\'t sleep for thinking of those standing dead. Mind the moor side on your way north.',
   ruskBark: 'Need hide on your ribs, or wire for the shelf? Both keep things together.',
   ruskGreet: 'Walking out of Pye\'s Bend in plain cloth—bold, or broke. Look over the cart. I don\'t ask whose grandfather fought who on this moor.',
   ruskHook: 'Cart went over on its side two hundred paces north and dumped my wire-box into the ruts. I wasn\'t drunk, Carrier—I was running. A crowned figure came down the verge after dark, standing dead, whistling, with Pulled Hounds loping at its heel. Good binding wire\'s hard to draw since Ostrand went quiet. Grab four spools on your way up and I\'ll stitch you a pair of wrist-wraps—plus a fair cut on anything off my cart.',
   ruskRemind: 'Look in the deep wagon ruts north of here. Tarnished brass coils—mud hasn\'t swallowed them yet. And watch the verge.',
-  ruskTurn: 'Still clean, barely bent. You\'ve got better eyes than half the garrison. See the drag marks beside them? Hound tracks, and bare bone feet, all heading north. That trail runs straight into Corrick. Here—wrap your wrists before whatever\'s in the brush takes a piece of them.',
+  ruskTurn: 'Still clean, barely bent. You\'ve got better eyes than half the garrison. See the drag marks beside them? Hound tracks, and bare bone feet, all heading north. That trail runs straight into Vessmoor Hearth. Here—wrap your wrists before whatever\'s in the brush takes a piece of them.',
   ruskBye: 'Keep the straps tight. Mud takes anything you drop.',
 };
 

@@ -9,9 +9,9 @@ function poi(name) {
   return null;
 }
 
-const PINE = poi('Pine-Hush Hollow') || { x: -980, z: 960 };
-const PEAT = poi('Peat-Rack Cut') || { x: -580, z: 780 };
-const MARROW = poi('Marrow-Sill') || { x: -460, z: 680 };
+const PINE = poi('Cairn Hollow') || { x: -980, z: 960 };
+const PEAT = poi('Sodden Flats') || { x: -580, z: 780 };
+const MARROW = poi('Hearth Terrace') || { x: -460, z: 680 };
 const CAUSEWAY = poi('Half-Mile Causeway') || { x: 380, z: 1080 };
 const GARRISON = poi('Old Colony Garrison') || { x: 1120, z: 920 };
 
@@ -34,14 +34,14 @@ export function allZoneTemplates() {
 // ---------- Z1: Corrick & Southern Vessmoor (Levels 1-10, pacing approved Dec 23 2026) ----------
 registerZoneTemplate({
   id: 'Z1',
-  name: 'Corrick & Southern Vessmoor',
+  name: 'Vessmoor Hearth & Southern Vessmoor',
   act: 'Act I',
   levels: [1, 10],
   safeSpots: [
     { x: -650, z: 1580, name: 'the southern road', zoneId: 'Z1' },
     { x: -650, z: 1470, name: 'the road by Mabry Tull', zoneId: 'Z1' },
     { x: -650, z: 1330, name: "the road by Rusk's cart", zoneId: 'Z1' },
-    { x: -650, z: 1232, name: 'the road south of Corrick', zoneId: 'Z1' },
+    { x: -650, z: 1232, name: 'the road south of Vessmoor Hearth', zoneId: 'Z1' },
     { x: -420, z: 1282, name: 'the east farm hamlet', zoneId: 'Z1' },
     { x: -873, z: 1325, name: 'the overlook camp', zoneId: 'Z1' },
     { x: -320, z: 945, name: 'the roadside watch stop', zoneId: 'Z1' },
@@ -91,13 +91,13 @@ registerZoneTemplate({
     { id: 'pine_trail_1', name: 'Pine Trail Verge', x: -724, z: 1102, members: [['pulled_hound', 6, 0, 0], ['moor_stray', 6, -2.8, 2.6]] },
     { id: 'pine_trail_2', name: 'Black Pine Stand', x: -806, z: 1118, members: [['brush_prowler', 7, 0, 0], ['pulled_hound', 8, 3.2, 2]] },
     { id: 'pine_trail_3', name: 'Hollow Approach', x: -872, z: 1016, members: [['pulled_hound', 8, 0, 0], ['brush_prowler', 8, -3, -2.4], ['moor_stray', 7, 2.6, -2.8]] },
-    { id: 'hollow_flank', name: 'Pine-Hush Flank', x: -944, z: 922, members: [['brush_prowler', 8, 0, 0], ['pulled_hound', 8, -3.2, 2.2]] },
+    { id: 'hollow_flank', name: 'Cairn Hollow Flank', x: -944, z: 922, members: [['brush_prowler', 8, 0, 0], ['pulled_hound', 8, -3.2, 2.2]] },
     // Corrick life & gap fill packs (all reuse Pulled Hound, Moor Stray, Brush Prowler — existing models)
     { id: 'farm_hamlet_east', name: 'Farm Hamlet East', x: -394, z: 1274, members: [['pulled_hound', 3, 0, 0], ['moor_stray', 3, 3.0, 2.2], ['brush_prowler', 4, -2.6, 3.0]] },
     { id: 'farm_hamlet_south', name: 'Farm Hamlet South', x: -432, z: 1310, members: [['moor_stray', 3, 0, 0], ['pulled_hound', 4, 3.2, -2.2]] },
     { id: 'thresh_camp_pack', name: 'Overlook Brush Pack', x: -898, z: 1304, members: [['pulled_hound', 5, 0, 0], ['brush_prowler', 5, -3.0, 2.4], ['moor_stray', 5, 2.8, -2.6]] },
-    { id: 'estate_courtyard', name: 'Ruined Estate Yard', x: -852, z: 804, members: [['brush_prowler', 9, 0, 0], ['pulled_hound', 9, 3.2, 2.0], ['moor_stray', 9, -3.0, -2.2]] },
-    { id: 'estate_west', name: 'Ruined Estate West', x: -882, z: 816, members: [['pulled_hound', 9, 0, 0], ['brush_prowler', 9, -3.0, 2.6]] },
+    { id: 'estate_courtyard', name: 'Broken Manor Yard', x: -852, z: 804, members: [['brush_prowler', 9, 0, 0], ['pulled_hound', 9, 3.2, 2.0], ['moor_stray', 9, -3.0, -2.2]] },
+    { id: 'estate_west', name: 'Broken Manor West', x: -882, z: 816, members: [['pulled_hound', 9, 0, 0], ['brush_prowler', 9, -3.0, 2.6]] },
     { id: 'mid_route_verge', name: 'Mid-Route Verge', x: -722, z: 826, members: [['pulled_hound', 9, 0, 0], ['brush_prowler', 10, 3.2, -2.4]] },
     // Sparse open-area packs (east road, far west, north-west corner, north moor road, south-east mill)
     { id: 'east_road_pack', name: 'East Road Scrub', x: -310, z: 1162, members: [['moor_stray', 6, 0, 0], ['pulled_hound', 6, 3.2, 2.0]] },
@@ -152,7 +152,7 @@ registerZoneTemplate({
       { id: 'grist_iron_knife', chance: 0.20 },
     ],
     castNames: { sweep: 'Cut-Hook Sweep', whistle: 'Whistle Up the Pack', mire: 'Mire Drag', melee: '' },
-    spot: { x: PINE.x + 9, z: PINE.z + 7, name: 'Pine-Hush Hollow' },
+    spot: { x: PINE.x + 9, z: PINE.z + 7, name: 'Cairn Hollow' },
   },
 });
 
@@ -163,7 +163,7 @@ registerZoneTemplate({
   act: 'Act I',
   levels: [10, 20],
   safeSpots: [
-    { x: MARROW.x, z: MARROW.z + 10, name: 'Marrow-Sill verge', zoneId: 'Z2' },
+    { x: MARROW.x, z: MARROW.z + 10, name: 'Hearth Terrace verge', zoneId: 'Z2' },
     { x: CAUSEWAY.x - 16, z: CAUSEWAY.z, name: 'Half-Mile Causeway', zoneId: 'Z2' },
     { x: GARRISON.x, z: GARRISON.z + 14, name: 'Old Colony Garrison', zoneId: 'Z2' },
   ],
@@ -187,8 +187,8 @@ registerZoneTemplate({
   },
   // Opening Z2 handoff packs leading north-east out of Corrick (Peat-Rack Cut -> Marrow-Sill -> Half-Mile Causeway -> Bog-Beds).
   camps: [
-    { id: 'peat_rack_north', name: 'Peat-Rack North Verge', x: -545, z: 735, members: [['pulled_hound', 10, 0, 0], ['mire_stalker', 10, 3.2, -2.2]] },
-    { id: 'marrow_sill_approach', name: 'Marrow-Sill Approach', x: -492, z: 706, members: [['silt_hound', 10, 0, 0], ['mire_stalker', 10, -3.0, 2.4]] },
+    { id: 'peat_rack_north', name: 'Sodden Flats North Verge', x: -545, z: 735, members: [['pulled_hound', 10, 0, 0], ['mire_stalker', 10, 3.2, -2.2]] },
+    { id: 'marrow_sill_approach', name: 'Hearth Terrace Approach', x: -492, z: 706, members: [['silt_hound', 10, 0, 0], ['mire_stalker', 10, -3.0, 2.4]] },
     { id: 'causeway_west_apron', name: 'Causeway West Apron', x: 332, z: 1072, members: [['silt_hound', 6, 0, 0], ['mire_stalker', 6, 3.4, 2.2]] },
     { id: 'causeway_east_reeds', name: 'Causeway East Reeds', x: 432, z: 1094, members: [['mire_stalker', 6, 0, 0], ['silt_hound', 6, -3.2, -2.4], ['silt_hound', 5, 2.8, -2.6]] },
     { id: 'bog_bed_skirmish', name: 'Bog-Bed Skirmish', x: 685, z: 1110, members: [['mire_stalker', 6, 0, 0], ['silt_hound', 6, 3.0, 2.6]] },
@@ -201,10 +201,10 @@ export const STORY_TEMPLATE = {
   veinTitle: 'The Hunt for Death',
   spots: {
     nesta: { x: -650.41, z: 1175.07, name: 'Nesta Quill', role: 'Market Keeper', zoneId: 'Z1', plateY: 2.5 },
-    pine: { x: PINE.x, z: PINE.z, name: 'Pine-Hush Hollow', role: 'Carrier cairns', zoneId: 'Z1', plateY: 1.6 },
-    grist: { x: PINE.x + 9, z: PINE.z + 7, name: 'Pine-Hush Hollow', role: 'Cullane Grist', zoneId: 'Z1', plateY: 2.6 },
-    peat: { x: PEAT.x, z: PEAT.z, name: 'Peat-Rack Cut', role: '', zoneId: 'Z1', plateY: 1.6 },
-    marrow: { x: MARROW.x, z: MARROW.z, name: 'Marrow-Sill', role: 'Turnback Post', zoneId: 'Z1', plateY: 1.8 },
+    pine: { x: PINE.x, z: PINE.z, name: 'Cairn Hollow', role: 'Carrier cairns', zoneId: 'Z1', plateY: 1.6 },
+    grist: { x: PINE.x + 9, z: PINE.z + 7, name: 'Cairn Hollow', role: 'Cullane Grist', zoneId: 'Z1', plateY: 2.6 },
+    peat: { x: PEAT.x, z: PEAT.z, name: 'Sodden Flats', role: '', zoneId: 'Z1', plateY: 1.6 },
+    marrow: { x: MARROW.x, z: MARROW.z, name: 'Hearth Terrace', role: 'Turnback Post', zoneId: 'Z1', plateY: 1.8 },
     causeway: { x: CAUSEWAY.x, z: CAUSEWAY.z, name: 'Half-Mile Causeway', role: 'Garrison Dispatch', zoneId: 'Z2', plateY: 1.8 },
     garrison: { x: GARRISON.x, z: GARRISON.z, name: 'Old Colony Garrison', role: 'Colony Watch', zoneId: 'Z2', plateY: 2.0 },
   },
@@ -217,17 +217,17 @@ export const STORY_TEMPLATE = {
   },
   lines: {
     nestaEarly: "Road dust still on you? Most carriers coming up from Pye's Bend stop at Mabry Tull's herb basket first, then Rusk's cart. Whatever news you're carrying north, bring it to me once you've heard theirs.",
-    nestaOffer: "You came up the south road? Then you've heard it too. Nine days ago a peat-cut crew of six went down to Peat-Rack Cut with their hounds and never came back up. Yesterday their hounds came home alone—torn, and pulling at nothing. And last night the night-watch saw dead standing on the racks, straight-backed, like someone had called them to their feet. Only the crowned dead stand.",
-    nestaAfter: "The crew's tally-boy ran west to Pine-Hush Hollow and never came back either. The carriers keep cairns there. If anyone saw where those hounds were driven, it's written in the stones. Go and read them.",
-    nestaDone: 'Pine-Hush Hollow, west through the black pines. Mind the cairns—and whatever is keeping them.',
+    nestaOffer: "You came up the south road? Then you've heard it too. Nine days ago a peat-cut crew of six went down to Sodden Flats with their hounds and never came back up. Yesterday their hounds came home alone—torn, and pulling at nothing. And last night the night-watch saw dead standing on the racks, straight-backed, like someone had called them to their feet. Only the crowned dead stand.",
+    nestaAfter: "The crew's tally-boy ran west to Cairn Hollow and never came back either. The carriers keep cairns there. If anyone saw where those hounds were driven, it's written in the stones. Go and read them.",
+    nestaDone: 'Cairn Hollow, west through the black pines. Mind the cairns—and whatever is keeping them.',
     pineLocked: 'Stacked carrier stones, each one scratched with a name. Nothing here means anything to you yet.',
     pineRead: "A tally-stick is wedged between the cairn stones, notched six times—one for each of the crew. Scratched beneath, in a hard overseer's hand: GRIST. Hound tracks circle the cairn, fresh ones, pressed deep. Cullane Grist has gathered the lost crew's hounds right here in the hollow.",
     pineDone: 'The tally-stick still carries his name: GRIST.',
-    gristDone: "The overseer's Dominion crown lies shattered among the cairn stones. Only the crowned dead stand—and the trail of crowned dead leads north-east past Marrow-Sill, toward Half-Mile Causeway.",
-    marrowLocked: "A turnback cairn marking the northern edge of Corrick's peat-cut. You have unfinished business in Pine-Hush Hollow before following the bog road.",
-    marrowRead: 'Fresh iron-shod boot prints and dragged peat-hooks cut east off the Corrick verge toward Half-Mile Causeway. Tied to the turnback stone is a torn garrison strip stamped VESSMOOR WATCH. Whoever crowned Cullane Grist moved east across the bog-beds.',
-    marrowDone: 'The torn garrison strip still flutters from the Marrow-Sill stone, pointing east to Half-Mile Causeway.',
-    causewayLocked: 'Planks slick with dark silt stretching out over Vessmoor Bog-Beds. Follow the trail from Marrow-Sill first to read what the watch left behind.',
+    gristDone: "The overseer's Dominion crown lies shattered among the cairn stones. Only the crowned dead stand—and the trail of crowned dead leads north-east past Hearth Terrace, toward Half-Mile Causeway.",
+    marrowLocked: "A turnback cairn marking the northern edge of Vessmoor Hearth's peat-cut. You have unfinished business in Cairn Hollow before following the bog road.",
+    marrowRead: 'Fresh iron-shod boot prints and dragged peat-hooks cut east off the Vessmoor Hearth verge toward Half-Mile Causeway. Tied to the turnback stone is a torn garrison strip stamped VESSMOOR WATCH. Whoever crowned Cullane Grist moved east across the bog-beds.',
+    marrowDone: 'The torn garrison strip still flutters from the Hearth Terrace stone, pointing east to Half-Mile Causeway.',
+    causewayLocked: 'Planks slick with dark silt stretching out over Vessmoor Bog-Beds. Follow the trail from Hearth Terrace first to read what the watch left behind.',
     causewayRead: 'Pinned beneath a rusted lantern spike on the causeway rail is a soaked dispatch from Old Colony Garrison: "Three crowned dead crossed the reeds before dusk. Hounds turned back at the cistern. Hold the causeway until relief arrives." Zone 2 opens ahead—Old Colony Garrison lies east across the bog-beds.',
     causewayDone: 'Old Colony Garrison lies east across Vessmoor Bog-Beds. The road is open.',
   },

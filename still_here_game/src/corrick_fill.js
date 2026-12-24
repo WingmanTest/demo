@@ -90,7 +90,7 @@ export const NPCS = {
 
   // Spot 4: Ruined Estate
   estate_scout: {
-    id: 'estate_scout', name: 'Estate Scout', role: 'Ruined Estate · Quest', x: -865, z: 828, yaw: 0.7, color: 0x876f52,
+    id: 'estate_scout', name: 'Estate Scout', role: 'Broken Manor · Quest', x: -865, z: 828, yaw: 0.7, color: 0x876f52,
     questId: 'estate_cave', greeting: 'There is a dark cave opening on the east side of the ruins. Too many prowlers in the yard for me to check it alone.',
   },
 
@@ -107,7 +107,7 @@ export const NPCS = {
   },
   town_smith: {
     id: 'town_smith', name: 'Town Smith', role: 'Town Resident · Quest', x: -636.2, z: 1156.5, yaw: -1.5, color: 0x87684f,
-    questId: 'town_estate_salvage', greeting: 'Running low on decent iron. The old ruined estate north-west of here still has loose iron fittings lying around the yard.',
+    questId: 'town_estate_salvage', greeting: 'Running low on decent iron. The old broken manor north-west of here still has loose iron fittings lying around the yard.',
   },
   town_watchman: {
     id: 'town_watchman', name: 'Town Watchman', role: 'Town Resident · Quest', x: -648.0, z: 1134.0, yaw: 3.1, color: 0x7b8058,
@@ -173,14 +173,14 @@ export const QUESTS = {
     reward: { xp: 75, coin: 50, items: [] },
   },
   town_estate_salvage: {
-    id: 'town_estate_salvage', title: 'Salvage from the Ruined Estate', giver: 'town_smith', estMin: '7–9 min',
+    id: 'town_estate_salvage', title: 'Salvage from Broken Manor', giver: 'town_smith', estMin: '7–9 min',
     type: 'collect', need: 3, itemLabel: 'Iron Scrap',
     pickups: [
       { x: -856, z: 824 }, { x: -864, z: 815 }, { x: -850, z: 829 },
     ],
-    track: { name: 'Ruined Estate Iron', x: -856, z: 824 },
-    offer: 'Bring me 3 pieces of usable iron scrap from the ruined estate yard north-west of town. Plenty of fittings still sit by the fallen walls.',
-    remind: 'Look around the ruined estate yard north-west of town for 3 pieces of iron scrap.',
+    track: { name: 'Broken Manor Iron', x: -856, z: 824 },
+    offer: 'Bring me 3 pieces of usable iron scrap from the broken manor yard north-west of town. Plenty of fittings still sit by the fallen walls.',
+    remind: 'Look around the broken manor yard north-west of town for 3 pieces of iron scrap.',
     turnIn: 'Solid iron—beats smelting bog ore. Here is your coin and a repair kit.',
     done: 'That scrap will keep my anvil ringing all week.',
     reward: { xp: 110, coin: 75, items: [{ id: 'kit', qty: 1 }] },
@@ -221,7 +221,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'peat_rack_waves', name: 'Clear the Peat-Rack Waves', x: -580, z: 780,
+    id: 'peat_rack_waves', name: 'Clear the Sodden Flats Waves', x: -580, z: 780,
     triggerRadius: 38, joinRadius: 50, cooldown: 105,
     reward: { xp: 175, coin: 125 },
     waves: [

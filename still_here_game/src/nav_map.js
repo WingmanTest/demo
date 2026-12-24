@@ -21,7 +21,7 @@ function poi(name) {
   return null;
 }
 const TOWN_DEFS = [
-  { name: 'Corrick', poi: 'Corrick', tier: 4, kind: 'Hub town' },
+  { name: 'Vessmoor Hearth', poi: 'Vessmoor Hearth', tier: 4, kind: 'Hub town' },
   { name: 'Old Colony Garrison', poi: 'Old Colony Garrison', tier: 3, kind: 'Garrison' },
   { name: 'Burned Capital', poi: 'Ash-Market', tier: 5, kind: 'Ruined capital' },
   { name: 'Hobble', poi: 'Hobble Camp', tier: 2, kind: 'Settlement' },
@@ -169,6 +169,9 @@ export function createNavMap({ player, camera, ui }) {
   const sideQuests = () => { try { return sideSource ? (sideSource() || []) : []; } catch (e) { return []; } };
   const mapPlayers = () => { try { return playerSource ? (playerSource() || []) : []; } catch (e) { return []; } };
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && isFinite(s.x) && isFinite(s.z)) { track = { name: String(s.name || 'Destination'), x: +s.x, z: +s.z }; if (s.partyNr != null) track.partyNr = s.partyNr; if (s.story) track.story = true; if (s.side) { track.side = String(s.side); track.sidePhase = s.sidePhase === 'return' ? 'return' : 'go'; } } else if (s && s.hold) { track = { hold: true }; if (s.side) track.side = String(s.side); } } catch (e) {}
+  // Zone 1 place renames (Dec 23 2026): a destination saved under an old Zone 1 name shows the new name.
+  const Z1_RENAMED = { 'Corrick': 'Vessmoor Hearth', 'The Farmlands': 'Grain Terraces', 'Old Threshing Floor': 'Stone Ring Overlook', 'Pine-Hush Hollow': 'Cairn Hollow', 'Salt-Post': 'Brazen Marker', 'Peat-Rack Cut': 'Sodden Flats', 'The Ruined Estate': 'Broken Manor', 'Marrow-Sill': 'Hearth Terrace', 'Ruined Estate Iron': 'Broken Manor Iron' };
+  if (track && track.name && Object.prototype.hasOwnProperty.call(Z1_RENAMED, track.name)) track.name = Z1_RENAMED[track.name];
   const saveTrack = () => { try { if (track) localStorage.setItem(SAVE_KEY, JSON.stringify(track)); else localStorage.removeItem(SAVE_KEY); } catch (e) {} };
 
   const camYaw = () => (camera && isFinite(camera.yaw)) ? camera.yaw : 0;
