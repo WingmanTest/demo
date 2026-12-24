@@ -1,3 +1,4 @@
+import {moorVista} from "./moorVista.js?v=1";
 import {GrassHorizon,grassBatch,grassFade} from './grassHorizon.js?v=1';
 // Southern Vessmoor. All detail is cosmetic and follows the rendered height field.
 import {edges} from './verges.js?v=2grass';
@@ -170,6 +171,7 @@ export class Vessmoor {
       daylight:{value:1}, moorWeight:{value:0}
     };
     ridges(gfx.skyMaterial, this.uniforms.moorWeight);
+    this.vista=moorVista(gfx,this.uniforms.moorWeight);
     this.height=height;
     if(new URLSearchParams(location.search).get('hearth')!=='0') {
       this.sunMap=new HearthShade(gfx);
@@ -186,6 +188,7 @@ export class Vessmoor {
     const g=this.gfx, u=this.uniforms;
     const border=min(zone.hw-abs(x-zone.cx),zone.hd-abs(z-zone.cz));
     const k=u.moorWeight.value=zone.id==='Z1'?T.MathUtils.smoothstep(border,0,19):0;
+    this.vista(dt,x,z);
     if(this.detail) this.detail.mesh.visible=k>0;
     if(this.air)this.air.mesh.visible=k>0;
     if(!k) {

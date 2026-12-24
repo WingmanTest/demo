@@ -5,7 +5,7 @@ import {scatterX, settle, fit} from './path105.js?v=3';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import {Sight} from './sight11.js?v=5pines';
 import {surfaceData,terrainPaint,drawSedge} from './land10.js?v=10grass';
-import { Vessmoor } from './vessmoor.js?v=5grass';
+import { Vessmoor } from './vessmoor.js?v=6vista';
 // Still Here Open World runtime: chunked streaming terrain, real elevation + climbable stairs/rocks,
 // mountain pass corridors with towering walls, POIs, ruins, trees, animated animals, and open travel across Z1-Z12.
 import * as THREE from 'three';
