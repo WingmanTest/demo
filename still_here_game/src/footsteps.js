@@ -14,7 +14,7 @@ import { zoneAt } from 'sh/openworld_data';
 import { trail, halfWidth } from './land10.js?v=6';
 import { verge } from './lanes11.js?v=1';
 
-const MASTER = 0.18;
+const MASTER = 0.09;   // Dec 23, 2026: user asked for footsteps at half volume (was 0.18)
 const DIR = './assets/audio/footsteps/';
 const SETS = {
   road: ['road_01', 'road_02', 'road_03', 'road_04', 'road_05', 'road_06', 'road_07'],

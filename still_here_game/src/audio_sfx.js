@@ -84,10 +84,11 @@ export function createAudioSfx({ music, footsteps, player, isOpenWorld, qs }) {
   };
   // Recorded ambience bed per profile, layered under the procedural ambience. Kept subtle.
   const BEDS = {
-    wilds:    { file: 'amb_dark', gain: 0.20 },
-    town:     { file: 'amb_dark', gain: 0.13 },
-    bog:      { file: 'amb_bog', gain: 0.22 },
-    prologue: { file: 'amb_dungeon', gain: 0.18 },
+    // Dec 23, 2026: user said the recorded beds interfered with the background music, so each bed is ~30% of its first level.
+    wilds:    { file: 'amb_dark', gain: 0.06 },
+    town:     { file: 'amb_dark', gain: 0.04 },
+    bog:      { file: 'amb_bog', gain: 0.066 },
+    prologue: { file: 'amb_dungeon', gain: 0.054 },
   };
   const samples = {};
   const takeCursor = {};
