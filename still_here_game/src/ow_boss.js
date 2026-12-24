@@ -288,7 +288,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   if (!document.getElementById('owBossCss')) {
     const css = document.createElement('style'); css.id = 'owBossCss';
     css.textContent = [
-      '.owBossBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 204px);z-index:12;display:none;width:min(236px,62vw);padding:5px 9px 6px;border-radius:9px;background:linear-gradient(rgba(18,12,14,.86),rgba(8,7,9,.9));border:1px solid rgba(150,60,50,.75);box-shadow:0 3px 14px #000;pointer-events:none;color:var(--bone);text-shadow:0 1px 2px #000}',
+      '.owBossBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 66px);z-index:12;display:none;width:min(236px,62vw);padding:5px 9px 6px;border-radius:9px;background:linear-gradient(rgba(18,12,14,.86),rgba(8,7,9,.9));border:1px solid rgba(150,60,50,.75);box-shadow:0 3px 14px #000;pointer-events:none;color:var(--bone);text-shadow:0 1px 2px #000}',
       '.owBossBar .hd{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;font-weight:700;letter-spacing:.06em}',
       '.owBossBar .hd b{color:#e7a08c;font-weight:700}',
       '.owBossBar .pc{font-size:9.5px;padding:1px 5px;border-radius:6px;border:1px solid rgba(201,154,74,.7);color:#f0c46a;margin-left:6px}',
