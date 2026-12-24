@@ -1,7 +1,10 @@
 // Still Here zone-based ambient soundscapes + subtle WebAudio SFX (open world + prologue).
 // Shares the music AudioContext + first-tap iPhone Safari unlock (same pattern as footsteps.js and voice.js).
 // Respects ?sfx=0, ?music=0, document.hidden suspend/resume, and a persistent mute toggle (sh_audio_mute_v1).
-// Procedural WebAudio only: zero external asset failures, tiny CPU footprint, touch-only (no keyboard listeners).
+// Procedural ambience bed + WebAudio SFX, touch-only (no keyboard listeners).
+// Recorded CC0 sounds (assets/audio/recorded/*.m4a, see README there) replace the synthesized loot, coin, level-up and
+// quest tones, back up the combat hits while the combat sample bank is unavailable, add enemy aggro growls and menu
+// clicks, and layer a recorded ambience bed under the procedural one. If a recording fails to load, the old tone plays.
 import { bus } from 'sh/events';
 import { zoneAt } from 'sh/openworld_data';
 
@@ -62,6 +65,114 @@ export function createAudioSfx({ music, footsteps, player, isOpenWorld, qs }) {
 
   let ctx = null, master = null, ambGain = null, ambBp = null, ambLp = null, ambLfo = null, ambLfoGain = null, ambStarted = false, noiseBuf = null;
   let lastCoin = null, envT = 0;
+
+  // ---------- recorded CC0 samples ----------
+  const SAMPLE_DIR = './assets/audio/recorded/';
+  const SAMPLE_FILES = ['loot_drop', 'loot_pickup_1', 'coin_1', 'coin_2', 'level_up', 'quest_complete', 'ui_click',
+    'aggro_1', 'aggro_2', 'aggro_3', 'hit_1', 'hit_2', 'player_hit', 'amb_dark', 'amb_dungeon', 'amb_bog'];
+  // kind -> takes, gain, playback-rate jitter
+  const SAMPLE_KINDS = {
+    lootDrop:      { takes: ['loot_drop'], gain: 0.55 },
+    lootPickup:    { takes: ['loot_pickup_1'], gain: 0.5 },
+    coin:          { takes: ['coin_1', 'coin_2'], gain: 0.42, jitter: 0.05 },
+    levelUp:       { takes: ['level_up'], gain: 0.62 },
+    questComplete: { takes: ['quest_complete'], gain: 0.55 },
+    uiClick:       { takes: ['ui_click'], gain: 0.22, jitter: 0.04 },
+    aggro:         { takes: ['aggro_1', 'aggro_2', 'aggro_3'], gain: 0.34, jitter: 0.07 },
+    hit:           { takes: ['hit_1', 'hit_2'], gain: 0.5, jitter: 0.06 },
+    playerHit:     { takes: ['player_hit'], gain: 0.55, jitter: 0.06 },
+  };
+  // Recorded ambience bed per profile, layered under the procedural ambience. Kept subtle.
+  const BEDS = {
+    wilds:    { file: 'amb_dark', gain: 0.20 },
+    town:     { file: 'amb_dark', gain: 0.13 },
+    bog:      { file: 'amb_bog', gain: 0.22 },
+    prologue: { file: 'amb_dungeon', gain: 0.18 },
+  };
+  const samples = {};
+  const takeCursor = {};
+  let samplesRequested = false, sampleFails = 0, bedsStarted = false, bedProfile = null;
+  const bedNodes = {};   // file -> { src, gain }
+  const decode = (ab, c) => new Promise((res, rej) => { const p = c.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+
+  function loadSamples() {
+    if (samplesRequested || !ctx) return;
+    samplesRequested = true;
+    for (const name of SAMPLE_FILES) {
+      fetch(SAMPLE_DIR + name + '.m4a?v=1sfx')
+        .then((r) => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.arrayBuffer(); })
+        .then((ab) => decode(ab, ctx))
+        .then((buf) => { samples[name] = buf; if (name.indexOf('amb_') === 0) startBeds(); })
+        .catch(() => { sampleFails++; });
+    }
+  }
+
+  function playSample(kind, opts) {
+    const def = SAMPLE_KINDS[kind];
+    if (!def || !ctx || !master) return false;
+    const avail = def.takes.filter((n) => samples[n]);
+    if (!avail.length) return false;
+    const i = takeCursor[kind] || 0;
+    takeCursor[kind] = (i + 1) % avail.length;
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = samples[avail[i % avail.length]];
+      if (def.jitter) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * def.jitter;
+      const g = ctx.createGain();
+      let gain = def.gain * (opts.gainMul || 1);
+      if (kind === 'hit' && opts.crit) gain *= 1.25;
+      g.gain.value = gain;
+      src.connect(g);
+      const panner = (opts.pan && ctx.createStereoPanner) ? ctx.createStereoPanner() : null;
+      if (panner) { panner.pan.value = Math.max(-0.7, Math.min(0.7, opts.pan)); g.connect(panner); panner.connect(master); }
+      else g.connect(master);
+      src.onended = () => { try { src.disconnect(); g.disconnect(); if (panner) panner.disconnect(); } catch (e) {} };
+      src.start(ctx.currentTime + (opts.delay || 0));
+      A.lastSfx = kind + ':sample';
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function playCreature(kind, e, minGap) {
+    if (!e || !player) { play(kind, { minGap }); return; }
+    const dx = e.x - player.x, dz = e.z - player.z, d = Math.hypot(dx, dz);
+    if (d > 26) return;
+    play(kind, { minGap, gainMul: Math.max(0.25, Math.min(1, (26 - d) / 18)), pan: dx / Math.max(1, d) * 0.6 });
+  }
+
+  function startBeds() {
+    if (!ctx || ctx.state !== 'running' || !master) return;
+    for (const file of ['amb_dark', 'amb_dungeon', 'amb_bog']) {
+      if (bedNodes[file] || !samples[file]) continue;
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = samples[file];
+        src.loop = true;
+        const gain = ctx.createGain();
+        gain.gain.value = 0.0001;
+        src.connect(gain);
+        gain.connect(master);
+        src.start(0, Math.random() * Math.max(0, samples[file].duration - 0.1));
+        bedNodes[file] = { src, gain };
+        bedsStarted = true;
+      } catch (e) {}
+    }
+    if (bedsStarted) setBedProfile(A.profile, true);
+  }
+
+  function setBedProfile(profile, immediate) {
+    if (!bedsStarted || !ctx) return;
+    const want = BEDS[profile] || BEDS.wilds;
+    const t = ctx.currentTime;
+    for (const file of Object.keys(bedNodes)) {
+      const target = file === want.file ? want.gain : 0.0001;
+      const g = bedNodes[file].gain.gain;
+      g.cancelScheduledValues(t);
+      if (immediate) g.setValueAtTime(Math.max(0.0001, g.value), t);
+      g.setTargetAtTime(target, t, 1.2);
+    }
+    bedProfile = profile;
+  }
 
   function makeNoiseBuffer(c) {
     const len = c.sampleRate * 3;
@@ -128,6 +239,7 @@ export function createAudioSfx({ music, footsteps, player, isOpenWorld, qs }) {
       ambLfo.start();
       ambStarted = true;
       A.state = 'ready';
+      startBeds();
     } catch (e) {
       A.error = String(e);
     }
@@ -162,8 +274,9 @@ export function createAudioSfx({ music, footsteps, player, isOpenWorld, qs }) {
   function unlock() {
     const c = ensureCtx();
     if (!c) return;
-    if (c.state === 'suspended') c.resume().then(() => { applyMuteToAll(); startAmbience(); }).catch(() => {});
-    else { applyMuteToAll(); startAmbience(); }
+    loadSamples();
+    if (c.state === 'suspended') c.resume().then(() => { applyMuteToAll(); startAmbience(); startBeds(); }).catch(() => {});
+    else { applyMuteToAll(); startAmbience(); startBeds(); }
   }
 
   const EV = ['pointerdown', 'touchend', 'mousedown', 'click'];
@@ -224,6 +337,7 @@ export function createAudioSfx({ music, footsteps, player, isOpenWorld, qs }) {
     lastAt.set(kind, now);
     A.played++;
     A.lastSfx = kind;
+    if (playSample(kind, opts)) return;
 
     switch (kind) {
       case 'skillCast':
@@ -296,6 +410,20 @@ export function createAudioSfx({ music, footsteps, player, isOpenWorld, qs }) {
   bus.on('story:stage', () => play('questComplete', { minGap: 250 }));
   bus.on('social:whisper', () => play('whisper', { minGap: 250 }));
   bus.on('social:invite', () => play('invite', { minGap: 300 }));
+  bus.on('corrickFill:questDone', () => play('questComplete', { minGap: 250 }));
+  // Enemy aggro: open-world enemies starting a chase, and prologue dead rising.
+  bus.on('owCombat:aggro', (d) => playCreature('aggro', d && d.enemy, 1400));
+  bus.on('foeWoke', (d) => playCreature('aggro', d && d.foe, 1800));
+
+  // Menu / HUD button clicks (sound only; no UI change).
+  const CLICKABLE = 'button, [role="button"], [role="tab"], .tab, .btn, summary';
+  window.addEventListener('pointerdown', (e) => {
+    const t = e.target;
+    if (!t || !t.closest || e.button > 0) return;
+    const el = t.closest(CLICKABLE);
+    if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
+    play('uiClick', { minGap: 50 });
+  }, { capture: true, passive: true });
 
   function detectProfile() {
     if (!isOpenWorld || !player) return 'prologue';
@@ -310,6 +438,7 @@ export function createAudioSfx({ music, footsteps, player, isOpenWorld, qs }) {
   function update(dt) {
     if (!A.enabled) return;
     if (ctx && ctx.state === 'running' && !ambStarted) startAmbience();
+    if (ctx && ctx.state === 'running' && samplesRequested && !bedsStarted && samples.amb_dark) startBeds();
     envT += dt;
     if (envT < 0.75) return;
     envT = 0;
@@ -326,6 +455,7 @@ export function createAudioSfx({ music, footsteps, player, isOpenWorld, qs }) {
         ambLfo.frequency.setTargetAtTime(p.lfoHz, t, 0.7);
         ambLfoGain.gain.setTargetAtTime(p.lfoAmt, t, 0.7);
       }
+      setBedProfile(next);
     }
   }
 
@@ -344,6 +474,7 @@ export function createAudioSfx({ music, footsteps, player, isOpenWorld, qs }) {
       profile: A.profile,
       ctxState: ctx ? ctx.state : 'none',
       ambStarted,
+      samples: { loaded: Object.keys(samples).length, failed: sampleFails, bedsStarted, bed: bedProfile },
       played: A.played,
       lastSfx: A.lastSfx,
       error: A.error,
