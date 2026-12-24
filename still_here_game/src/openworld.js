@@ -1,9 +1,11 @@
+import {traces} from './traces.js?v=2moor';
 import {Parish} from './parish11.js?v=16';
 import {ambientCycle, poseWildlife, groundAnimal} from './wildlife16.js?v=1';
 import {scatterX, settle, fit} from './path105.js?v=3';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
-import {Sight} from './sight11.js?v=4';
-import {surfaceData,terrainPaint,drawSedge} from './land10.js?v=6';
+import {Sight} from './sight11.js?v=5pines';
+import {surfaceData,terrainPaint,drawSedge} from './land10.js?v=9moor4';
+import { Vessmoor } from './vessmoor.js?v=4moor';
 // Still Here Open World runtime: chunked streaming terrain, real elevation + climbable stairs/rocks,
 // mountain pass corridors with towering walls, POIs, ruins, trees, animated animals, and open travel across Z1-Z12.
 import * as THREE from 'three';
@@ -292,12 +294,16 @@ export class OpenWorldBuilder {
 
     // Shared terrain material with vertex colors + world bend
     this.terrainMat = gfx.bend(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96}),false);
-    this.paintReady=terrainPaint(this.terrainMat).then(ok=>{
+    if (new URLSearchParams(location.search).get('z1art') !== '0') {
+      this.moor = new Vessmoor(gfx, groundY, CHUNK_SIZE);
+    }
+    this.paintReady=terrainPaint(this.terrainMat, this.moor?.uniforms, gfx.hearth).then(ok=>{
       if(ok) this.sedge=drawSedge(gfx,groundY);
       return ok;
     });
     // Build static post-60 sealed pass barriers
     this.parish = new Parish(this,groundY,CHUNK_SIZE);
+    if(this.moor && gfx.hearth && new URLSearchParams(location.search).get('woodland')!=='0') this.traces=traces(this,groundY,CHUNK_SIZE);
     this._placeSealedPasses();
   }
 
@@ -483,6 +489,7 @@ export class OpenWorldBuilder {
     const Z = zoneAt(x0, z0);
 
     this.parish.populate(chunk, Z);
+    this.traces?.(chunk,Z);
     // 1. Place any zone POIs that fall inside this chunk
     for (const poi of Z.pois) {
       if (owns(x0, poi.x) && owns(z0, poi.z)) {
@@ -639,6 +646,7 @@ export class OpenWorldBuilder {
 
     this.sight?.update(this.chunks, this.animals);
     this.parish.update(dt);
+    this.moor?.update(dt, px, pz, zNow, this.chunks, this.dayNight, this.sight);
     return zNow;
   }
 

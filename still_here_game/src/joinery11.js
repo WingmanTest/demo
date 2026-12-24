@@ -1,3 +1,4 @@
+import {markPiece, finishTown, houseTrim} from './hearthPaint.js?v=2moor';
 import {mill,flour,forge} from './trades18.js?v=1';
 // Reusable, metre-scale façades. One baked draw per design, including fittings.
 import * as T from 'three';
@@ -19,7 +20,8 @@ export function townMaterial(gfx, clock) {
   const base = m.onBeforeCompile;
   const grain = new T.TextureLoader().load('./assets/grove08/wood.jpg');
   grain.flipY = false;
-  m.customProgramCacheKey = () => 'paintedGables12';
+  m.defaultAttributeValues={hearthTag:[0,0,0,0]};
+  m.customProgramCacheKey = () => gfx.hearth ? 'hearth-gables2' : 'paintedGables12';
   m.onBeforeCompile = (s) => {
     base(s);
     s.uniforms.oakSheet = { value: grain };
@@ -76,6 +78,7 @@ export function townMaterial(gfx, clock) {
           '#include <fog_fragment>',
           '#include <fog_fragment>\n gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,.47*smoothstep(16.,46.,vFadeZ));',
         );
+    if(gfx.hearth) finishTown(s,gfx.hearth);
   };
   return m;
 }
@@ -109,6 +112,7 @@ function kit(gfx, seed, far) {
     timber([x, y - h * 0.3, z + 0.046], [x, y + h * 0.31, z + 0.046], 0.027, brass);
     B(x, y + h * 0.5, z, w + 0.24, 0.06, 0.08, ash);
   }
+  const panes=[],cladding=[],shingles=[];
   function window(x, y, z, w, h, angle = 0, shutters = false) {
     const f = (i, j, k, a, b, d, c) =>
       B(
@@ -122,7 +126,9 @@ function kit(gfx, seed, far) {
         [0, angle, 0],
       );
     f(0, 0, 0, w + 0.23, h + 0.21, 0.12, ink);
+    const start=P.count();
     f(0, 0, 0.065, w, h, 0.055, lit);
+    panes.push([start,P.count()]);
     if (far) {
       f(0, 0, 0.14, 0.066, h + 0.06, 0.066, ink);
       f(0, 0, 0.16, w, 0.068, 0.065, ink);
@@ -183,6 +189,7 @@ function kit(gfx, seed, far) {
           let z = -run;
           while (z < run - 0.02) {
             const step = Math.min(run - z, 0.34 + 0.38 * R());
+            const first=P.count();
             B(
               x + a * 0.06,
               y + 0.068 + 0.022 * R(),
@@ -193,6 +200,7 @@ function kit(gfx, seed, far) {
               pick(R, colors),
               [0, 0, -a * (pitch + 0.102 + R() * 0.05)],
             );
+            shingles.push([first,P.count(),a]);
             z += step;
           }
         }
@@ -205,7 +213,7 @@ function kit(gfx, seed, far) {
     for (let z = -run; z < run; z += 0.6)
       B(0, e + r + 0.1, z + 0.27, 0.36, 0.19, 0.62, pick(R, colors), [0, 0, 0.16]);
   }
-  return { P, R, B, L, T, O, far, glass, banner, window, base, gable, timber };
+  return { P, R, B, L, T, O, far, panes, cladding, shingles, glass, banner, window, base, gable, timber };
 }
 
 function house(k, tall, blue, moss=false) {
@@ -217,10 +225,14 @@ function house(k, tall, blue, moss=false) {
   const wall = moss ? 0xb59775 : blue ? 0x8d8270 : tall ? 0xb29670 : 0x967555;
   const z = d * 0.5;
   base(w, d, 0.79);
+  const first=k.P.count();
   B(0, (h + 0.73) / 2, 0, w, h - 0.73, d, wall);
+  k.cladding.push([first,k.P.count()]);
   for (const a of [-1, 1]) {
     const f = z * a;
+    const gableStart=k.P.count();
     T([-w / 2, h, f], [w / 2, h, f], [0, h + r, f], wall);
+    k.cladding.push([gableStart,k.P.count()]);
     for (const u of [-1, 1]) {
       B((u * w) / 2, (h + 0.5) / 2, f, 0.24, h - 0.4, 0.24, oak);
       for (const y of tall ? [0.84, 3.12] : [0.84]) {
@@ -405,7 +417,7 @@ function counter(k,style) {
   }
   glass(1.31, 1.79, 0.82, 0.85);
 }
-export function makePiece(name, gfx, mat, far = false) {
+export function makePiece(name, gfx, mat, far = false, decorate = false) {
   const k = kit(gfx, 561 + name.length, far),
     { B, L, O, R, glass, timber, banner } = k;
   if (name === 'mill') mill(k);
@@ -464,7 +476,12 @@ export function makePiece(name, gfx, mat, far = false) {
         L([x, y, z], [x, y, z + 0.01], 0.107, 0.107, pick(R, [0xb28557, 0x8d6341, ash]), 8);
       }
   } else house(k, name.startsWith('inn'), name.endsWith('blue'),name==='housemoss');
+  if(decorate && !far) {
+    const inn=name.startsWith('inn');
+    houseTrim(k,name,inn?5.1:4.45,inn?4.6:3.9,inn?5.37:3.35);
+  }
   const geo = k.P.mesh(mat).geometry;
+  if(gfx.hearth) markPiece(geo,name,k);
   if (!far && /^(inn|house|bell|stall|mill|forge)/.test(name)) geo.userData.distant = makePiece(name, gfx, mat, true);
   return geo;
 }

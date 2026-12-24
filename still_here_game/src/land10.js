@@ -1,3 +1,4 @@
+import {readShadow} from './hearthShade.js?v=1';
 import {roadBytes} from './streets18.js?v=1';
 import {street,verge} from './lanes11.js?v=1';
 import * as T from 'three';
@@ -177,7 +178,7 @@ fine*=1.66-.88*snow-.79*wet;
 float mist=smoothstep(10.,31.,length(p-uPlayer));
 diffuseColor.rgb*=pow(max(soil,vec3(.018)),vec3(2.18));
 `;
-export async function terrainPaint(material) {
+export async function terrainPaint(material, moor, hearth) {
   if (new URLSearchParams(location.search).get('materials') === '0') return false;
   const loader = new T.TextureLoader();
   const maps = {
@@ -210,20 +211,24 @@ export async function terrainPaint(material) {
   lanes.needsUpdate=true;
   textures.streets18={value:lanes};
   const prev = material.onBeforeCompile;
-  material.customProgramCacheKey = () => 'land10-border';
+  material.customProgramCacheKey = () => hearth ? 'hearth-ground-2' : moor ? 'land10-moor' : 'land10-border';
   material.onBeforeCompile = (shader, renderer) => {
     prev(shader, renderer);
-    Object.assign(shader.uniforms, textures);
+    Object.assign(shader.uniforms, textures, moor, hearth);
+    const groundVary = hearth ? 'varying float groundLevel;\n' : '';
     shader.vertexShader =
-      vary +
+      groundVary + vary +
       'attribute vec4 district;attribute vec4 landClimate;attribute vec4 landTrail;attribute vec3 landGuide;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
+   ${hearth?'groundLevel=(modelMatrix*vec4(position,1.)).y;':''}
    ward=district;fieldXZ=(modelMatrix*vec4(position,1.)).xz;climate=landClimate;way=landTrail;guide=landGuide;`,
       );
     shader.fragmentShader =
-      vary +
+      groundVary + vary +
+      (hearth ? readShadow : '') +
+      (moor ? 'uniform float moorWeight, daylight; uniform vec2 shadeCentre; uniform sampler2D shadeMap;\n' : '') +
       'uniform vec2 uPlayer;uniform sampler2D ' +
       Object.keys(textures).join(',') +
       ';\n' +
@@ -247,7 +252,45 @@ export async function terrainPaint(material) {
           `
     outgoingLight=totalDiffuse+min(totalSpecular,vec3(.048))*(.19+.36*wet);
     outgoingLight+=max(0.,-ward.w)*vec3(.173,.062,.014)*(.79+.41*grain);
-    outgoingLight=mix(outgoingLight,fogColor,.37*mist);
+    ${moor ? `
+    if(moorWeight>0.){
+      vec2 delta=p-uPlayer;
+      float radius=length(delta);
+      vec3 mask=texture2D(shadeMap,.5+(p-shadeCentre)/48.).rgb;
+      mask*=1.-smoothstep(14.,19.,radius);
+      // Break up damp flagstones and moss with broad washes of lichen and exposed peat.
+      float drift=smoothstep(.17,.79,patchiness*.54+grain*.24+.26*sin(p.x*.84+p.y*.47+4.*mh));
+      float openTurf=(1.-cobble)*(1.-.67*stone);
+      vec3 light=outgoingLight;
+      vec3 peat=mix(vec3(1.04,.89,.91),vec3(2.38,1.83,.90),drift);
+      vec3 stoneHue=mix(vec3(.92,1.02,1.17),vec3(1.53,1.36,1.12),smoothstep(.26,.55,lh));
+      light*=mix(stoneHue,peat,openTurf);
+      // Keep existing pools of lamplight. Pick out facets on the lit side of each stone.
+      light+=vec3(.024,.024,.025)*smoothstep(.27,.6,lh)*cobble*(.6+.4*daylight);
+      light+=vec3(.016,.019,.012)*openTurf*(.1+grain)*(.5+.5*daylight);
+      ${hearth ? `
+      float blocked=shelter(vec3(p.x,groundLevel,p.y),vec3(0.,1.,0.));
+      // Preserve the lantern pools when a roof eclipses the key light.
+      light*=mix(vec3(1.),vec3(.39,.49,.66),max(mask.r*.83,blocked*(.64+.36*daylight))*(1.-.68*mask.g));
+      ` : 'light*=mix(vec3(1.),vec3(.46,.56,.71),mask.r);'}
+      ${hearth?.moorPolish ? `
+      float wick=mask.g*mask.g;
+      light+=vec3(.215,.075,.012)*mix(mask.g,wick,.46)*(.55+.78*grain)*(1.-.78*daylight);
+      ` : 'light+=mask.g*vec3(.16,.061,.009)*(.64+.56*grain)*(1.-.45*daylight);'}
+      ${hearth?.moorPolish ? `
+      // Eroded earth at the root, patchy lichen along the damp outer edge.
+      float fringe=smoothstep(.025,.41,mask.b)*(1.-smoothstep(.48,.91,mask.b));
+      float moss=smoothstep(.26,.61,grain*.39+patchiness*.47+mh*.26);
+      vec3 rim=mix(vec3(1.32,.77,.57),vec3(.88,1.34,.64),moss);
+      light*=mix(vec3(1.),rim,fringe*(1.-cobble*.81));
+      light*=1.-.73*mask.b;` : 'light*=1.-mask.b*.68;'}
+      vec2 contact=delta/vec2(.42,.27);
+      light*=1.-.71*exp(-dot(contact,contact));
+      light*=1.-.31*smoothstep(5.,12.,radius);
+      outgoingLight=mix(outgoingLight,light,moorWeight);
+    }
+    outgoingLight=mix(outgoingLight,fogColor,mix(.37,.74,moorWeight)*mist);
+    ` : 'outgoingLight=mix(outgoingLight,fogColor,.37*mist);'}
     #include <opaque_fragment>`,
         );
   };

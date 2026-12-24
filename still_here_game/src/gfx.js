@@ -145,6 +145,7 @@ export function createGfx(host, qs) {
       ' #include <colorspace_fragment>',
       '}'].join('\n')
   }));
+  gfx.skyMaterial = sky.material;
   sky.renderOrder = -10; sky.frustumCulled = false; camera.add(sky);
 
   // ---- backdrop: the faded far Waiting (level.backdrop_waiting_far). Screen-space silhouette, unfogged + unbent, at the far depth ----

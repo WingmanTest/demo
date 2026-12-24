@@ -287,7 +287,12 @@ export class Sight {
         // The enclosing circle keeps corner trees in view on diagonals.
         if(this.enabled && x*x+z*z > 135*135)continue;
         for(const tree of ch.forest){
-          if(!this.enabled||this.visible(tree.bounds))this.instance(tree,0);
+          if(this.enabled && !this.visible(tree.bounds)) continue;
+          if(tree.far && this.useLOD){
+            const e=tree.matrixWorld.elements;
+            tree.reduced=(e[12]-p.x)**2+(e[14]-p.y)**2>(tree.reduced?21:24)**2;
+            this.instance(tree.reduced?tree.far:tree,0);
+          }else this.instance(tree,0);
         }
       }
     }

@@ -1,3 +1,4 @@
+import { zoneAt } from 'sh/openworld_data';
 import { additions } from './blocks18.js?v=1';
 import { Market } from './market12.js?v=16';
 import * as T from 'three';
@@ -132,10 +133,12 @@ export class Parish {
     }
   }
   set(ch, name, x, z, rot = 0, scale = 1) {
-    let g = this.models.get(name);
+    const decorate = !!this.world.gfx.hearth && /^(house|inn)/.test(name) && zoneAt(x,z).id==='Z1';
+    const key = decorate ? 'hearth_' + name : name;
+    let g = this.models.get(key);
     if (!g) {
-      g = makePiece(name, this.world.gfx, this.town);
-      this.models.set(name, g);
+      g = makePiece(name, this.world.gfx, this.town, false, decorate);
+      this.models.set(key, g);
     }
     const mesh = new T.Mesh(g, this.town);
     mesh.name = 'parish_' + name;

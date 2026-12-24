@@ -1,6 +1,7 @@
 // Repeatable woodland cells. The forest canopy reuses a forked twig mask
 // on ridged boughs, not a flat tree facing the camera.
 import * as T from 'three';
+import { pineMaterial, pine, habit } from './blackwood.js?v=2moor';
 import { rng } from 'sh/util';
 import { trail, halfWidth } from './land10.js?v=6';
 import { reserved, verge } from './lanes11.js?v=1';
@@ -61,9 +62,10 @@ function material(gfx, wind) {
     map = needleMask(),
     grain = new T.TextureLoader().load('./assets/grove08/wood.jpg');
   grain.flipY = false;
-  m.customProgramCacheKey = () => 'blackFir125';
+  m.customProgramCacheKey = () => gfx.hearth ? 'moorFir2' : 'blackFir125';
   m.onBeforeCompile = (s) => {
     before(s);
+    if(gfx.hearth) s.uniforms.moorWeight=gfx.hearth.moorWeight;
     Object.assign(s.uniforms, { frond: { value: map }, bark: { value: grain }, wind });
     s.vertexShader =
       'uniform float wind;varying vec2 firUV;varying vec3 twig;\n' +
@@ -76,6 +78,7 @@ function material(gfx, wind) {
  `,
       );
     s.fragmentShader =
+      (gfx.hearth?'uniform float moorWeight;':'')+
       'uniform sampler2D frond,bark;varying vec2 firUV;varying vec3 twig;\n' +
       s.fragmentShader
         .replace(
@@ -93,11 +96,23 @@ function material(gfx, wind) {
   vec4 mask=texture2D(frond,firUV);
   if(mask.a<.34)discard;
   diffuseColor.rgb*=vec3(1.13,.79,.74)*(.25+.98*mask.r);
+  ${gfx.hearth ? `
+  float tip=smoothstep(.08,.96,firUV.y);
+  float shade=smoothstep(1.,7.,twig.y);
+  vec3 coat=mix(vec3(.46,.55,.61),vec3(1.28,1.1,.91),tip*.64+shade*.36);
+  diffuseColor.rgb*=mix(vec3(1.),coat,moorWeight);
+  diffuseColor.rgb+=vec3(.015,.017,.006)*tip*mask.r*moorWeight;
+  ` : ''}
   totalEmissiveRadiance+=diffuseColor.rgb*.12;
  }else if(firUV.x< -1.5){
   vec2 st=vec2(atan(twig.x,twig.z)/6.283+.5,twig.y*.39);
   float barkLum=textureGrad(bark,vec2(.508,.008)+.484*fract(st),.484*dFdx(st),.484*dFdy(st)).r;
   diffuseColor.rgb*=clamp(1.+(barkLum-.34)*4.4,.27,1.86);
+  ${gfx.hearth ? `
+  float lichen=(1.-smoothstep(.31,1.81,twig.y))*smoothstep(.24,.53,barkLum+.12*sin(57.*st.x));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.044,.061,.022),moorWeight*lichen*.77);
+  diffuseColor.rgb*=mix(1.,.58+.44*smoothstep(-.01,1.18,twig.y),moorWeight);
+  ` : ''}
  }`,
         )
         .replace(
@@ -111,7 +126,7 @@ function material(gfx, wind) {
   };
   return m;
 }
-function tree(gfx, mat, species) {
+function tree(gfx, mat, species, moor) {
   const R = rng(7583 + species * 231),
     p = paint(gfx),
     { tri, beam } = p,
@@ -158,6 +173,16 @@ function tree(gfx, mat, species) {
       const a = i * 2.4,
         y = 1.89 + i * 0.29;
       beam([0.05, y, 0], [Math.cos(a) * 0.43, y + 0.172, Math.sin(a) * 0.43], 0.054, 0.012, 0x382b26, 4);
+    }
+    if(moor) {
+      const root=rng(835+species);
+      for(let j=0;j<6;j++){
+        const a=j*tau/6+root()*.53, u=Math.cos(a),v=Math.sin(a);
+        const reach=.52+.55*root();
+        const joint=[u*.39,.114,v*.39];
+        beam([.06*u,.58+root()*.39,.06*v],joint,.142,.093,0x45332b,5);
+        beam(joint,[reach*u,-.18,reach*v],.101,.018,0x3b3026,4);
+      }
     }
     mark(-2);
     const rows = species === 1 ? 9 : 10;
@@ -207,7 +232,9 @@ function tree(gfx, mat, species) {
 export function groves(gfx) {
   const wind = { value: 0 },
     geos = [];
-  let mat;
+  let mat,needles;
+  const forms=[];
+  const detailed=!!gfx.hearth && new URLSearchParams(location.search).get('woodland')!=='0';
   return {
     update(dt) {
       wind.value += dt;
@@ -220,8 +247,18 @@ export function groves(gfx) {
       if (!amount) return;
       if (!mat) mat = material(gfx, wind);
       const add = (kind, x, z, s, angle) => {
-        if (!geos[kind]) geos[kind] = tree(gfx, mat, kind);
-        const mesh = new T.Mesh(geos[kind], mat);
+        const moor=zone.id==='Z1' && !!gfx.hearth;
+        let mesh;
+        if(moor && detailed && kind!==2) {
+          const form=habit(x,z,gfx.hearth.moorPolish);
+          needles??=pineMaterial(gfx,wind);
+          forms[form]??=pine(gfx,needles,form);
+          mesh=new T.Mesh(forms[form],needles);
+        } else {
+          const index=kind+(moor?3:0);
+          if (!geos[index]) geos[index] = tree(gfx, mat, kind, moor);
+          mesh=new T.Mesh(geos[index], mat);
+        }
         mesh.name = 'parish_fir' + kind;
         mesh.frustumCulled = false;
         mesh.scale.setScalar(s);
@@ -232,9 +269,11 @@ export function groves(gfx) {
           if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
           (ch.forest ??= []).push({
             geometry: mesh.geometry,
-            material: mat,
+            material: mesh.material,
             matrixWorld: mesh.matrixWorld,
             bounds: mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld),
+            far: mesh.geometry.userData.farPine ? {geometry:mesh.geometry.userData.farPine,
+              material:mesh.material,matrixWorld:mesh.matrixWorld} : null,
           });
         } else ch.group.add(mesh);
         if (kind !== 2)
