@@ -2,6 +2,7 @@ import {markPiece, finishTown, houseTrim} from './hearthPaint.js?v=2moor';
 import {mill,flour,forge} from './trades18.js?v=1';
 // Reusable, metre-scale façades. One baked draw per design, including fittings.
 import * as T from 'three';
+import { loadWorldTextureUniform } from 'sh/world_tex';
 import { paint } from './homestead.js?v=23';
 import { rng } from 'sh/util';
 const pi = Math.PI,
@@ -18,13 +19,12 @@ const stone = [0x625650, 0x696466, 0x625e59, 0x595356, 0x494447, 0x797067];
 export function townMaterial(gfx, clock) {
   const m = gfx.lambertFade(0xffffff, { vertexColors: true, side: T.DoubleSide });
   const base = m.onBeforeCompile;
-  const grain = new T.TextureLoader().load('./assets/grove08/wood.jpg');
-  grain.flipY = false;
+  const grain = loadWorldTextureUniform('./assets/grove08/wood.jpg', { flipY: false, anisotropy: 2 });
   m.defaultAttributeValues={hearthTag:[0,0,0,0]};
   m.customProgramCacheKey = () => gfx.hearth ? 'hearth-gables2' : 'paintedGables12';
   m.onBeforeCompile = (s) => {
     base(s);
-    s.uniforms.oakSheet = { value: grain };
+    s.uniforms.oakSheet = grain;
     s.uniforms.tick = clock;
     s.vertexShader =
       'uniform float tick;varying vec3 houseP;varying vec3 houseN;varying float clearance;\n' +

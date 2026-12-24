@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadWorldTexture } from 'sh/world_tex';
 // Unbent world coordinates. Use exactly the diagonal of Three.PlaneGeometry,
 // including on negative chunk boundaries. Only grid vertices call the noise function.
 export function triangleGround(height, spacing) {
@@ -243,17 +244,28 @@ export function addCore(root, inst, gfx, name) {
       uv.setXY(i, (ax > az && ax > ay ? z : x) / 4.6, (ay > ax && ay > az ? z : y) / 4.6);
     }
     if (!rockMap) {
-      rockMap = new THREE.TextureLoader().load('./assets/field07/outcrop-color.jpg');
-      rockMap.wrapS = rockMap.wrapT = THREE.RepeatWrapping;
-      rockMap.colorSpace = THREE.NoColorSpace;
-      rockMap.anisotropy = 2;
+      rockMap = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
+      rockMap.needsUpdate = true;
+      rockMap._pending = [];
+      loadWorldTexture('./assets/field07/outcrop-color.jpg', {
+        wrapS: THREE.RepeatWrapping,
+        wrapT: THREE.RepeatWrapping,
+        colorSpace: THREE.NoColorSpace,
+        anisotropy: 2,
+      }).then((tex) => {
+        const list = rockMap._pending || [];
+        rockMap = tex;
+        for (const m of list) { m.map = tex; m.needsUpdate = true; }
+      }).catch(() => {});
     }
     const tint = name.includes('ice')
       ? 0x77b2c9
       : name.includes('salt') || name.includes('coastal')
         ? 0xc3bba6
         : 0x959896;
-    core = new THREE.Mesh(geo, gfx.lambert(tint, { map: rockMap, side: THREE.DoubleSide }));
+    const coreMat = gfx.lambert(tint, { map: rockMap, side: THREE.DoubleSide });
+    if (rockMap._pending) rockMap._pending.push(coreMat);
+    core = new THREE.Mesh(geo, coreMat);
     // Reduce the moss pigment on exposed salt and ice.
     const shade = core.material.onBeforeCompile;
     const moss = name.includes('ice') || name.includes('coastal') || name.includes('salt') ? '0.0' : '0.35';

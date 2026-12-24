@@ -4,6 +4,7 @@ import { court } from './court.js?v=20';
 // Builds the static prologue world from levels/prologue.json using instanced grey blocks (very few draw calls).
 import { orchard, wash } from './homestead.js?v=24';
 import * as THREE from 'three';
+import { loadWorldTexture } from 'sh/world_tex';
 import { rng, lerp } from 'sh/util';
 
 const BOX_COL = { post_lantern: 0x6b5a3a, homestead: 0x6d655b, shed: 0x625b52, fence: 0x5d554b, ruin_house: 0x5c5b55, ruin_wall: 0x62625c, dog_basket: 0x5b4a38 };
@@ -71,8 +72,10 @@ export function buildWorld(gfx, level, hide) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 4));
     g.setIndex(I); g.computeVertexNormals();
-    const tex = new THREE.TextureLoader().load('./assets/env/path_cobble.jpg?v=17'); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const m = new THREE.Mesh(g, gfx.lambert(0xffffff, { map: tex, vertexColors: true, transparent: true, depthWrite: false, flatShading: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const tex = new THREE.DataTexture(new Uint8Array([120, 118, 115, 255]), 1, 1); tex.needsUpdate = true;
+    const pathMat = gfx.lambert(0xffffff, { map: tex, vertexColors: true, transparent: true, depthWrite: false, flatShading: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    loadWorldTexture('./assets/env/path_cobble.jpg?v=17', { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, colorSpace: THREE.SRGBColorSpace, anisotropy: 4, cache: false }).then((t) => { if (pathMat.map === tex) { pathMat.map = t; pathMat.needsUpdate = true; tex.dispose(); } }).catch(() => {});
+    const m = new THREE.Mesh(g, pathMat);
     m.frustumCulled = false; m.renderOrder = 1; scene.add(m); W.path = m;
   }
 

@@ -1,6 +1,7 @@
 // Repeatable woodland cells. The forest canopy reuses a forked twig mask
 // on ridged boughs, not a flat tree facing the camera.
 import * as T from 'three';
+import { loadWorldTextureUniform } from 'sh/world_tex';
 import { pineMaterial, pine, habit } from './blackwood.js?v=2moor';
 import { rng } from 'sh/util';
 import { trail, halfWidth } from './land10.js?v=6';
@@ -60,13 +61,12 @@ function material(gfx, wind) {
   const m = gfx.lambertFade(0xffffff, { vertexColors: true, side: T.DoubleSide });
   const before = m.onBeforeCompile,
     map = needleMask(),
-    grain = new T.TextureLoader().load('./assets/grove08/wood.jpg');
-  grain.flipY = false;
+    grain = loadWorldTextureUniform('./assets/grove08/wood.jpg', { flipY: false, anisotropy: 2 });
   m.customProgramCacheKey = () => gfx.hearth ? 'moorFir2' : 'blackFir125';
   m.onBeforeCompile = (s) => {
     before(s);
     if(gfx.hearth) s.uniforms.moorWeight=gfx.hearth.moorWeight;
-    Object.assign(s.uniforms, { frond: { value: map }, bark: { value: grain }, wind });
+    Object.assign(s.uniforms, { frond: { value: map }, bark: grain, wind });
     s.vertexShader =
       'uniform float wind;varying vec2 firUV;varying vec3 twig;\n' +
       s.vertexShader.replace(

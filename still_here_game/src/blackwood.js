@@ -1,6 +1,7 @@
 // Vessmoor pines. One seeded mesh per growth habit, shared by all instances.
 // UV.x < 0 marks bark and exposed wood. The remaining faces are folded sprays.
 import * as T from 'three';
+import { loadWorldTextureUniform } from 'sh/world_tex';
 import { paint } from './homestead.js?v=23';
 import { rng } from 'sh/util';
 
@@ -44,12 +45,11 @@ function sprays(){
 export function pineMaterial(gfx,wind) {
   const m=gfx.lambertFade(0xffffff,{vertexColors:true,side:T.DoubleSide});
   const base=m.onBeforeCompile, needles=sprays();
-  const bark=new T.TextureLoader().load('./assets/grove08/wood.jpg');
-  bark.flipY=false;
+  const bark=loadWorldTextureUniform('./assets/grove08/wood.jpg',{flipY:false,anisotropy:2});
   m.customProgramCacheKey=()=> 'vessmoor-pine-3';
   m.onBeforeCompile=sh=>{
     base(sh);
-    Object.assign(sh.uniforms,{wind,needles:{value:needles},pineBark:{value:bark}});
+    Object.assign(sh.uniforms,{wind,needles:{value:needles},pineBark:bark});
     if(gfx.hearth.moorPolish){
       sh.uniforms.moorWeight=gfx.hearth.moorWeight;
       sh.fragmentShader='uniform float moorWeight;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`

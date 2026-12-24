@@ -1,6 +1,7 @@
 // Prologue forestry. Only the render representation changes. Level data and
 // the entire original collider registration path live outside this module.
 import * as T from 'three';
+import { loadWorldTexture } from 'sh/world_tex';
 import { rng } from 'sh/util';
 const V = (x, y, z) => new T.Vector3(x, y, z),
   pi = Math.PI,
@@ -622,14 +623,10 @@ function woodMaterial(gfx) {
     normalTex = { value: null },
     ready = { value: 0 },
     time = { value: 0 };
-  const loader = new T.TextureLoader();
   gfx.groveReady = Promise.all(
-    ['wood', 'relief'].map(async (id) => {
-      const t = await loader.loadAsync('./assets/grove08/' + id + '.jpg');
-      t.flipY = false;
-      t.anisotropy = 2;
-      return t;
-    }),
+    ['wood', 'relief'].map((id) =>
+      loadWorldTexture('./assets/grove08/' + id + '.jpg', { flipY: false, anisotropy: 2 }),
+    ),
   )
     .then(([a, b]) => {
       atlas.value = a;

@@ -1,6 +1,7 @@
 // Hand-placed traces along the Vessmoor routes. Each site is one static mesh.
 // No pickups, prompts, triggers, colliders or changes to the shared RNG.
 import * as T from 'three';
+import { loadWorldTextureUniform } from 'sh/world_tex';
 import {paint} from './homestead.js?v=23';
 import {rng} from 'sh/util';
 
@@ -435,8 +436,7 @@ export function traces(world,ground,size){
   const cache=new Map(), gfx=world.gfx;
   const mat=gfx.lambertFade(0xffffff,{vertexColors:true,side:T.DoubleSide});
   const base=mat.onBeforeCompile;
-  const patina=new T.TextureLoader().load('./assets/grove08/wood.jpg');
-  patina.flipY=false;
+  const patina=loadWorldTextureUniform('./assets/grove08/wood.jpg',{flipY:false,anisotropy:2});
   mat.onBeforeCompile=function(sh,renderer){
     base.call(this,sh,renderer);
     sh.uniforms.storyTime=world.parish.time;
@@ -458,7 +458,7 @@ export function traces(world,ground,size){
         }
         #include <opaque_fragment>`);
     }
-    sh.uniforms.patina={value:patina};
+    sh.uniforms.patina=patina;
     sh.vertexShader='uniform float storyTime;attribute float flutter;varying vec3 storyPos;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       storyPos=position;
       transformed.x+=flutter*.062*sin(storyTime*1.86+position.x*2.7+position.y);

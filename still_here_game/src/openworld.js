@@ -10,6 +10,7 @@ import { Vessmoor } from './vessmoor.js?v=6vista';
 // mountain pass corridors with towering walls, POIs, ruins, trees, animated animals, and open travel across Z1-Z12.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { getWorldKTX2Loader, hasWorldKTX2, dedupeGltfTextures } from 'sh/world_tex';
 import { clamp, lerp } from 'sh/util';
 import { WORLD_BOUNDS, ZONES, SEALED_PASSES, zoneAt, zoneById } from 'sh/openworld_data';
 
@@ -19,6 +20,7 @@ const CHUNK_SIZE = 80;
 const CHUNK_SEGS = 40; // 80m / 40 = 2m terrain triangles (was 5m), matching the prologue ground step so the bent horizon stays round
 const VIEW_RADIUS = 2; // 5x5 chunks (~400m x 400m streamed around the player)
 const ASSET_BASE = './assets/open_world/models/latest/';
+const ASSET_BASE_KTX2 = './assets/open_world/models/latest_ktx2/';
 const ANIMAL_BASE = './assets/open_world/animals/';
 
 // Bark collars on the three standing GLBs have different local centres.
@@ -284,6 +286,8 @@ export class OpenWorldBuilder {
     }
 
     this.loader = new GLTFLoader();
+    const ktx2 = getWorldKTX2Loader(gfx.renderer);
+    if (ktx2) this.loader.setKTX2Loader(ktx2);
     this.animalCache = new Map();
     this.pending = new Set();
     this.modelCache = new Map(); // name -> Promise<THREE.Group|null>
@@ -309,11 +313,21 @@ export class OpenWorldBuilder {
 
   loadModel(name) {
     if (this.modelCache.has(name)) return this.modelCache.get(name);
-    const url = ASSET_BASE + name + '.glb';
-    const p = this.loader.loadAsync(url).then((gltf) => {
+    const srcUrl = ASSET_BASE + name + '.glb';
+    const p = (async () => {
+      let gltf = null;
+      if (hasWorldKTX2()) {
+        try {
+          gltf = await this.loader.loadAsync(ASSET_BASE_KTX2 + name + '.glb');
+          dedupeGltfTextures(gltf.scene);
+        } catch (e) {
+          console.warn('[openworld] KTX2 model failed, falling back:', name, e);
+        }
+      }
+      if (!gltf) gltf = await this.loader.loadAsync(srcUrl);
       applyBendToScene(this.gfx, gltf.scene);
       return gltf.scene;
-    }).catch((err) => {
+    })().catch((err) => {
       console.warn('[openworld] model failed:', name, err);
       return null;
     });

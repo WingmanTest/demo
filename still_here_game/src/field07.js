@@ -3,22 +3,23 @@
 import * as T from 'three';
 import { rng } from 'sh/util';
 import { wash } from './homestead.js?v=23';
+import { loadWorldTexture } from 'sh/world_tex';
 export const enabled = new URLSearchParams(location.search).get('materials') !== '0';
 const maps = new Map();
 function pair(id) {
   if (!maps.has(id)) {
-    const loader = new T.TextureLoader();
     maps.set(
       id,
       Promise.all(
-        ['color', 'detail'].map(async (k) => {
-          const tex = await loader.loadAsync('./assets/field07/' + id + '-' + k + '.jpg');
-          tex.wrapS = tex.wrapT = T.RepeatWrapping;
-          tex.anisotropy = 2;
+        ['color', 'detail'].map((k) =>
           // Color grading below is in perceptual space. Normal XY and roughness are raw.
-          tex.colorSpace = T.NoColorSpace;
-          return tex;
-        }),
+          loadWorldTexture('./assets/field07/' + id + '-' + k + '.jpg', {
+            wrapS: T.RepeatWrapping,
+            wrapT: T.RepeatWrapping,
+            anisotropy: 2,
+            colorSpace: T.NoColorSpace,
+          }),
+        ),
       ),
     );
   }
@@ -149,10 +150,13 @@ export async function field(gfx, W, level, orchard) {
       pair('meadow'),
       pair('outcrop'),
       pair('lane'),
-      new T.TextureLoader().loadAsync('./assets/field07/strokes.png'),
+      loadWorldTexture('./assets/field07/strokes.png', {
+        wrapS: T.RepeatWrapping,
+        wrapT: T.RepeatWrapping,
+        anisotropy: 2,
+        colorSpace: T.NoColorSpace,
+      }),
     ]);
-    bristles.wrapS = bristles.wrapT = T.RepeatWrapping;
-    bristles.anisotropy = 2;
     const ground = W.ground.material,
       lane = W.path.material;
     const fresh = {

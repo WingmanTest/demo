@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { loadWorldTexture } from 'sh/world_tex';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {rng,lerp} from 'sh/util';
 
@@ -47,9 +48,11 @@ export async function supplies(gfx){
  try{
    const [file,planks]=await Promise.all([
     new GLTFLoader().loadAsync('./assets/mire/waystation.glb'),
-    new T.TextureLoader().loadAsync('./assets/open_world/textures/jpg/weathered_planks_diff.jpg')
+    loadWorldTexture('./assets/open_world/textures/jpg/weathered_planks_diff.jpg', {
+     wrapS: T.RepeatWrapping,
+     wrapT: T.RepeatWrapping,
+    })
    ]);
-   planks.wrapS=planks.wrapT=T.RepeatWrapping;
    const mat=finish(gfx,planks), replacement=new Map();
    for(const [name,[node,w,h=w]] of Object.entries(swaps)){
      const mesh=file.scene.getObjectByName(node);

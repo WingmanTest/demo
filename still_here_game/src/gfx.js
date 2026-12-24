@@ -2,12 +2,14 @@ import { treeline } from './homestead.js?v=23';
 // Renderer, scene, lights, world-bend material factory, sky and the faded backdrop pile.
 import * as THREE from 'three';
 import { CFG } from 'sh/config';
+import { initWorldTex } from 'sh/world_tex';
 
 export const FOG_COL = new THREE.Color(0x49496a);
 
 export function createGfx(host, qs) {
   const C = CFG.camera;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: qs.has('shot') });
+  initWorldTex(renderer);
   const dprCap = qs.has('dpr') ? +qs.get('dpr') : CFG.world.maxDpr;
   const gfx = { renderer, dpr: Math.min(window.devicePixelRatio || 1, dprCap), dprMax: Math.min(window.devicePixelRatio || 1, dprCap) };
   renderer.setPixelRatio(gfx.dpr);

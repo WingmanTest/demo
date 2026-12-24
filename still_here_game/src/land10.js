@@ -3,6 +3,7 @@ import {readShadow} from './hearthShade.js?v=1';
 import {roadBytes} from './streets18.js?v=1';
 import {street,verge} from './lanes11.js?v=1';
 import * as T from 'three';
+import { loadWorldTexture } from 'sh/world_tex';
 import { zoneAt } from 'sh/openworld_data';
 
 // turf, snow, wet ground, worked stone, trail intensity, trail half-width
@@ -196,10 +197,10 @@ export async function terrainPaint(material, moor, hearth) {
   try {
     await Promise.all(
       Object.entries(maps).map(async ([k, f]) => {
-        const tex = await loader.loadAsync('./assets/field07/' + f);
-        tex.wrapS = tex.wrapT = T.RepeatWrapping;
-        tex.colorSpace = T.NoColorSpace;
-        tex.anisotropy = 2;
+        const url = './assets/field07/' + f;
+        const tex = k === 'bounds'
+          ? await loader.loadAsync(url).then((t) => { t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.NoColorSpace; t.anisotropy = 2; return t; })
+          : await loadWorldTexture(url, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, colorSpace: T.NoColorSpace, anisotropy: 2 });
         textures[k] = { value: tex };
       }),
     );
