@@ -38,6 +38,7 @@ import { createOwCombat } from 'sh/ow_combat';
 import { createOwBoss } from 'sh/ow_boss';
 import { getExtraZoneBosses } from 'sh/zone_templates';
 import { createCorrickFill } from 'sh/corrick_fill';
+import { createBossFocus } from 'sh/boss_focus';
 
 function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui) {
   const btn = document.getElementById('owbtn');
@@ -221,6 +222,10 @@ async function boot() {
     }
   }
   window.__game.owBoss2 = extraBosses[0] || null;
+  // Boss-fight focus fade: HUD fades away except health, skills, joystick and the boss bar while fighting a boss (local only).
+  let bossFocus = null;
+  if (isOpenWorld && owCombat) { try { bossFocus = createBossFocus({ player, owCombat, death, getGroupBosses: () => window.__game.owBosses || [owBoss].filter(Boolean) }); } catch (e) { console.warn('[boss focus] skipped:', e); } }
+  window.__game.bossFocus = bossFocus;
   window.__game.owBosses = [owBoss, ...extraBosses].filter(Boolean);
   if (navMap && navMap.setBossSource) {
     navMap.setBossSource(() => {
@@ -374,6 +379,7 @@ async function boot() {
     if (owCombat && !dlg) owCombat.update(dt);
     if (owBoss) owBoss.update(dt);
     for (const eb of extraBosses) eb.update(dt);
+    if (bossFocus) bossFocus.update(dt);
     if (corrickFill) corrickFill.update(dt, time);
     for (const f of foes.list) {
       const b = bars.get(f); if (!b) continue;   // open-world enemies draw their own nameplates (ow_combat.js)
