@@ -5,7 +5,7 @@ import {surface} from './grain16.js?v=1';
 // One local cast shared across chunk unloads. Each costume is a skinned draw.
 export async function loadResidents(world, roster) {
   try {
-    const gltf=await world.loader.loadAsync('./assets/open_world/corrick16.glb');
+    const gltf=await world.loader.loadAsync('./assets/open_world/corrick16.glb?v=2hair');
     const cast=Object.create(null);
     for (const [role] of roster) {
       const m=gltf.scene.getObjectByName(role);

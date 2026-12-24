@@ -87,7 +87,7 @@ export function corrickFolk(gfx,world,level,root,entries,stops){
   }
   let library,ready,shown=0,posed=0;
   function load(){
-    const url=new URL('../assets/open_world/corrickFolk.glb?v=1',import.meta.url);
+    const url=new URL('../assets/open_world/corrickFolk.glb?v=2hair',import.meta.url);
     return world.loader.loadAsync(url.href).then(({scene})=>{
       const mat=gfx.lambertFade(0xffffff,{side:T.DoubleSide,vertexColors:true,flatShading:false});
       const lookup={};

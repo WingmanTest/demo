@@ -34,9 +34,8 @@ function dress(src,role,dye,smith,gfx){
  for(let i=0;i<c.count;i++){
   const j=attrs.skinIndex.getX(i),r=c.getX(i),b=c.getZ(i),v=c.getY(i);
   const coat=j===2||j===1||j===11||j===14||j===12||j===15;
-  const hat=j===4&&attrs.position.getY(i)>1.644&&r<.28;
   const lum=.26*r+.6*v+.14*b;
-  if((coat||hat)&&lum>.012&&lum<.27&&!(r>v*1.6&&v>b*2.2)){
+  if(coat&&lum>.012&&lum<.27&&!(r>v*1.6&&v>b*2.2)){
    const amount=Math.min(2.1,lum*10+.11);
    out.setXYZ(i,r*.24+tint.r*amount,v*.24+tint.g*amount,b*.24+tint.b*amount);
   }else out.setXYZ(i,r,v,b);
