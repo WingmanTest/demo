@@ -166,6 +166,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     '.owfct.crit{font-size:23px;color:#ffd35a}.owfct.heal{color:#8fe08a;font-size:16px}.owfct.dot{font-size:13px;color:#e3b8ff}.owfct.taken{color:#ff7a66;font-size:16px}',
     '.owfct.block{color:#9fd0ff;font-size:13px}.owfct.debuff{font-size:11px;color:#e9c4ff;font-weight:700;letter-spacing:.05em}.owfct.buff{font-size:11px;color:#a9e3ff;font-weight:700;letter-spacing:.05em}',
     '.owfct.miss{font-size:12px;color:#cfc8bb}',
+    '.owfct.xp{font-size:15px;font-weight:700;color:#ffe08a;letter-spacing:.03em;text-shadow:0 1px 2px #000,0 0 6px #000,0 0 2px #000}',
   ].join('\n');
   document.head.appendChild(css);
   const wui = document.getElementById('wui') || document.body;
@@ -217,7 +218,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     }
     const el = document.createElement('div'); el.className = 'owfct' + (cls ? ' ' + cls : ''); el.textContent = text;
     wui.appendChild(el);
-    fcts.push({ el, x: x + dx, y: gy(x, z) + y, z, t: 0, life: cls === 'crit' ? 1.25 : 1.0, follow: follow || null, oy: 0 });
+    fcts.push({ el, x: x + dx, y: gy(x, z) + y, z, t: 0, life: cls === 'crit' ? 1.25 : cls === 'xp' ? 1.6 : 1.0, follow: follow || null, oy: 0, xp: cls === 'xp' });
     if (fcts.length > 40) { const f = fcts.shift(); f.el.remove(); }
   }
   const sc = { x: 0, y: 0, vis: false };
@@ -337,7 +338,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (e.rewarded) return false;
     e.rewarded = true;
     rpg.addXp(e.xpReward);
-    ui.toast(e.name + ' defeated · +' + e.xpReward + ' XP');
+    fct(e.x, e.height + 0.7, e.z, '+' + Math.max(0, Math.trunc(e.xpReward)) + ' XP', 'xp');
     dropPouch(e);
     return true;
   }
@@ -712,7 +713,10 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       // A charging foe can cross the original damage label in a few frames.
       // Keep the number below its bar, then let it rise slightly.
       const e = f.follow;
-      if (e && e.alive) {
+      if (f.xp) {
+        // Kill XP: small gold text floating up over the fallen enemy (replaces the old "<enemy> defeated" toast).
+        project(f.x, f.y + k * 0.75, f.z);
+      } else if (e && e.alive) {
         project(e.x, gy(e.x, e.z) + e.height + 0.55, e.z);
         sc.y += 40 - k * 16;
       } else {
@@ -721,7 +725,9 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       if (!sc.vis) { f.el.style.display = 'none'; continue; }
       f.el.style.display = 'block';
       f.el.style.opacity = String(k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3);
-      f.el.style.transform = 'translate3d(' + sc.x.toFixed(1) + 'px,' + sc.y.toFixed(1) + 'px,0) translate(-50%,-100%)';
+      let fx = sc.x;
+      if (f.xp) { const hw = f.el.offsetWidth / 2 + 6; fx = Math.max(hw, Math.min(innerWidth - hw, fx)); }   // keep kill XP on a portrait screen
+      f.el.style.transform = 'translate3d(' + fx.toFixed(1) + 'px,' + sc.y.toFixed(1) + 'px,0) translate(-50%,-100%)';
     }
   }
   function updatePouches(dt, t) {

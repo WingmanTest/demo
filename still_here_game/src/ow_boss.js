@@ -222,6 +222,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     '.owbp .hb{display:block;width:40px;height:4px;margin:2px auto 0;border-radius:2px;background:rgba(0,0,0,.65);overflow:hidden}.owbp .hb i{display:block;height:100%;background:#d8463a}',
     '.owbf{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font-size:17px;font-weight:700;color:#fff;text-shadow:0 2px 3px #000,0 0 6px #000;z-index:7}',
     '.owbf.crit{font-size:23px;color:#ffd35a}.owbf.taken{color:#ff7a66;font-size:16px}.owbf.miss{font-size:12px;color:#cfc8bb}.owbf.dot{font-size:13px;color:#e3b8ff}',
+    '.owbf.xp{font-size:15px;font-weight:700;color:#ffe08a;letter-spacing:.03em;text-shadow:0 1px 2px #000,0 0 6px #000,0 0 2px #000}',
   ].join('\n');
   document.head.appendChild(css);
   const wui = document.getElementById('wui') || document.body;
@@ -234,7 +235,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   const sc = { x: 0, y: 0, vis: false };
   function fct(x, y, z, text, cls) {
     const el = document.createElement('div'); el.className = 'owbf' + (cls ? ' ' + cls : ''); el.textContent = text; wui.appendChild(el);
-    fcts.push({ el, x: x + rnd(-0.3, 0.3), y: gy(x, z) + y, z, t: 0, life: 1.0 });
+    fcts.push({ el, x: x + rnd(-0.3, 0.3), y: gy(x, z) + y, z, t: 0, life: cls === 'xp' ? 1.6 : 1.0, xp: cls === 'xp' });
     if (fcts.length > 30) fcts.shift().el.remove();
   }
 
@@ -411,7 +412,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     if (!credited) return false;
     const copper = ri(BOSS.coinMin, BOSS.coinMax), items = rollLoot();
     rpg.addXp(BOSS.xp);
-    ui.toast(BOSS.name + ' defeated · +' + BOSS.xp + ' XP');
+    fct(b.x, BOSS.height + 0.8, b.z, '+' + Math.max(0, Math.trunc(BOSS.xp)) + ' XP', 'xp');
     dropPouch(copper, items);
     let quest = null;
     if (storyVein && storyVein.completeGrist) quest = storyVein.completeGrist();
@@ -445,7 +446,9 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     rpg.addCoin(copper);
     const got = [];
     for (const l of e.lootTable) if (Math.random() < l.chance) { const it = rpg.getItem(l.id); if (!it) continue; if (it.kind === 'equipment' && rpg.owns(l.id)) continue; if (rpg.addItem(l.id, 1) > 0) got.push(it.name); }
-    ui.toast(e.name + ' defeated · +' + e.xpReward + ' XP · +' + formatCoin(copper) + (got.length ? ' · ' + got.join(', ') : ''));
+    fct(e.x, e.height + 0.7, e.z, '+' + Math.max(0, Math.trunc(e.xpReward)) + ' XP', 'xp');
+    // Hound loot is granted directly (no pouch), so its loot line stays as a toast, without the old "defeated · +XP" part.
+    ui.toast('Looted: ' + formatCoin(copper) + (got.length ? ' · ' + got.join(', ') : ''));
   }
 
   // ---------- boss attacks on players ----------
@@ -754,10 +757,12 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       const f = fcts[i]; f.t += dt;
       if (f.t >= f.life) { f.el.remove(); fcts.splice(i, 1); continue; }
       const k = f.t / f.life;
-      camera.worldToScreen(f.x, f.y + k * 0.6, f.z, sc);
+      camera.worldToScreen(f.x, f.y + k * (f.xp ? 0.75 : 0.6), f.z, sc);
       if (!sc.vis) { f.el.style.display = 'none'; continue; }
       f.el.style.display = 'block'; f.el.style.opacity = String(k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3);
-      f.el.style.transform = 'translate3d(' + sc.x.toFixed(1) + 'px,' + sc.y.toFixed(1) + 'px,0) translate(-50%,-100%)';
+      let fx = sc.x;
+      if (f.xp) { const hw = f.el.offsetWidth / 2 + 6; fx = Math.max(hw, Math.min(innerWidth - hw, fx)); }   // keep kill XP on a portrait screen
+      f.el.style.transform = 'translate3d(' + fx.toFixed(1) + 'px,' + sc.y.toFixed(1) + 'px,0) translate(-50%,-100%)';
     }
   }
 
