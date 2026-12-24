@@ -120,6 +120,12 @@ export const NPCS = {
     id: 'town_watchman', name: 'Town Watchman', role: 'Town Resident · Quest', x: -648.0, z: 1134.0, yaw: -0.63, color: 0x7b8058,
     questId: 'town_north_patrol', greeting: 'The north moor road has been quiet since dusk—too quiet. Walk up to the Watchtower and thin out whatever is prowling the verge.',
   },
+  // Millrun Watch (pill placeholder NPC for the second Z1 group boss quest)
+  mill_watch: {
+    id: 'mill_watch', name: 'Besset Hurn', role: 'Millrun Watch · Quest', x: -398, z: 1302, yaw: 0.72, color: 0x7d6552,
+    pillOnly: true, questId: 'mill_boss',
+    greeting: 'Something crowned moved into the abandoned mill southeast of here. Nobody goes past the fence line anymore.',
+  },
 };
 
 // ---------- 3. Short Quests (<= 10 min each, plain descriptive titles) ----------
@@ -203,6 +209,16 @@ export const QUESTS = {
     done: 'Keep an eye out if you head farther north.',
     reward: { xp: 100, coin: 70, items: [] },
   },
+  mill_boss: {
+    id: 'mill_boss', title: 'Darragh Pell at Millrun', giver: 'mill_watch', estMin: '5–8 min',
+    type: 'boss', bossId: 'ow_boss_darragh_pell', targetLabel: 'Darragh Pell (Group Boss)',
+    track: { name: 'Darragh Pell · Millrun', x: -230, z: 1418 },
+    offer: 'Darragh Pell has claimed the old mill southeast of Grain Terraces, and the strays answer his whistle. Bring him down at Millrun—take a friend if you can.',
+    remind: 'Darragh Pell holds the yard by the abandoned mill at Millrun, southeast of here.',
+    turnIn: 'Millrun is clear, at least for now. Keep an eye on the yard—things like him do not stay down for long.',
+    done: 'Darragh Pell returns to Millrun every ten minutes or so. Watch the map if you want another crack at him.',
+    reward: { xp: 220, coin: 350, items: [{ id: 'salve', qty: 1 }] },
+  },
 };
 
 // ---------- 4. Shared Open-World Dynamic Events (non-instanced, anyone nearby joins) ----------
@@ -235,6 +251,35 @@ export const EVENTS = [
       [['pulled_hound', 8, 13, -9], ['moor_stray', 8, -12, -9]],
       [['brush_prowler', 8, 14, 8], ['pulled_hound', 9, -13, 8]],
       [['brush_prowler', 10, 0, -14], ['pulled_hound', 10, 11, 10], ['moor_stray', 10, -11, 10]],
+    ],
+  },
+  // Three new events placed off the east-west town line (portrait-friendly narrow sideways offsets)
+  {
+    id: 'south_road_ambush', name: 'Hold the South Road', x: -650, z: 1410,
+    triggerRadius: 34, joinRadius: 46, cooldown: 90,
+    reward: { xp: 75, coin: 55 },
+    waves: [
+      [['pulled_hound', 2, -2.5, -13], ['moor_stray', 2, 2.5, -15]],
+      [['brush_prowler', 3, 0, -14], ['pulled_hound', 2, -3.2, -16], ['moor_stray', 2, 3.2, -16]],
+    ],
+  },
+  {
+    id: 'sw_ridge_clash', name: 'Clear the Ridge Overlook', x: -980, z: 1495,
+    triggerRadius: 36, joinRadius: 48, cooldown: 95,
+    reward: { xp: 115, coin: 85 },
+    waves: [
+      [['moor_stray', 4, -3, -12], ['pulled_hound', 4, 3, -13]],
+      [['brush_prowler', 5, 0, -13], ['pulled_hound', 4, -3.5, -15], ['moor_stray', 4, 3.5, -15]],
+    ],
+  },
+  {
+    id: 'nw_falls_surge', name: 'Hold the Falls Clearing', x: -1090, z: 748,
+    triggerRadius: 36, joinRadius: 48, cooldown: 105,
+    reward: { xp: 180, coin: 135 },
+    waves: [
+      [['pulled_hound', 8, -3, 12], ['brush_prowler', 8, 3, 13]],
+      [['brush_prowler', 9, -2.5, 13], ['pulled_hound', 9, 2.5, 14]],
+      [['brush_prowler', 9, 0, 12], ['pulled_hound', 9, -3.5, 15], ['moor_stray', 9, 3.5, 15]],
     ],
   },
 ];
@@ -323,7 +368,8 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
     npcEntries.set(n.id, { def: n, group: g });
   }
 
-  const locals = gfx.locals = corrickFolk(gfx,world,level,root,npcEntries,roadCast);
+  const folkEntries = new Map([...npcEntries.entries()].filter(([, v]) => !v.def.pillOnly));
+  const locals = gfx.locals = corrickFolk(gfx,world,level,root,folkEntries,roadCast);
 
   // ---------- Quest state (persisted in localStorage) ----------
   const freshState = () => {
@@ -335,6 +381,7 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
         collected: def.pickups ? def.pickups.map(() => 0) : [],
         inspected: false,
         visited: false,
+        bossKilled: false,
       };
     }
     return { v: 1, quests: q };
@@ -397,6 +444,7 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
     else if (q.type === 'collect') done = qs.collected.reduce((a, b) => a + b, 0) >= q.need;
     else if (q.type === 'inspect_kill') done = qs.inspected && qs.kills >= q.needKills;
     else if (q.type === 'visit_npc') done = qs.visited;
+    else if (q.type === 'boss') done = !!qs.bossKilled;
     if (done) {
       qs.status = 'ready';
       save();
@@ -419,10 +467,32 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
       return parts.join(' · ');
     }
     if (q.type === 'visit_npc') return 'Talk to ' + q.targetLabel;
+    if (q.type === 'boss') return 'Defeat ' + (q.targetLabel || 'Boss') + ' ' + (qs.bossKilled ? '1/1' : '0/1');
     return '';
   }
 
   // ---------- Kill tracking for active side quests & events ----------
+  function onBossKilled(bossId) {
+    let any = false;
+    for (const q of Object.values(QUESTS)) {
+      const qs = st.quests[q.id];
+      if (!qs || q.type !== 'boss' || q.bossId !== bossId) continue;
+      if (qs.status === 'active' && !qs.bossKilled) {
+        qs.bossKilled = true;
+        save();
+        checkQuestReady(q.id);
+        refreshHud();
+        any = true;
+      }
+    }
+    return any;
+  }
+  function isQuestDone(qId) {
+    const qs = st.quests[qId];
+    return !!(qs && (qs.status === 'done' || qs.status === 'ready'));
+  }
+  bus.on('owBoss:killed', ({ id }) => { if (id) onBossKilled(id); });
+
   bus.on('owCombat:death', ({ enemy }) => {
     if (!enemy) return;
     // 1. Side quests
@@ -1047,6 +1117,8 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
     closePanel,
     acceptQuest,
     turnInQuest,
+    onBossKilled,
+    isQuestDone,
     startEvent,
     resetEvent: (id) => { const ev = evStates.find((x) => x.def.id === id); if (ev) resetEvent(ev); },
     triggerAction,

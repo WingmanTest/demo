@@ -72,6 +72,34 @@ registerZoneTemplate({
         { id: 'peatcutter_axe', chance: 0.03 }, { id: 'lantern_charm', chance: 0.03 },
       ],
     },
+    // Z1 mini bosses (pill-shape placeholders, bigger & stronger than nearby packs, normal enemy respawn)
+    mini_gorseback: {
+      kind: 'mini_gorseback', name: 'Gorseback', shape: 'pill', miniBoss: true, pillColor: 0x7c4f38,
+      hp: 230, hpPerLv: 20, attack: 13, atkPerLv: 2.2, defense: 6, defPerLv: 1.5,
+      xp: 90, xpPerLv: 9, speed: 3.3, radius: 0.72, height: 2.05, scale: 1.55, respawnDelay: 45,
+      loot: [
+        { id: 'hound_pelt', chance: 0.85 }, { id: 'cracked_fang', chance: 0.70 }, { id: 'salve', chance: 0.45 },
+        { id: 'corded_girdle', chance: 0.12 }, { id: 'peatcutter_axe', chance: 0.10 },
+      ],
+    },
+    mini_siltjaw: {
+      kind: 'mini_siltjaw', name: 'Siltjaw', shape: 'pill', miniBoss: true, pillColor: 0x5c475e,
+      hp: 260, hpPerLv: 24, attack: 15, atkPerLv: 2.4, defense: 7, defPerLv: 1.8,
+      xp: 105, xpPerLv: 10, speed: 3.2, radius: 0.76, height: 2.15, scale: 1.62, respawnDelay: 45,
+      loot: [
+        { id: 'bog_sinew', chance: 0.85 }, { id: 'wire_scrap', chance: 0.65 }, { id: 'salve', chance: 0.45 },
+        { id: 'lantern_charm', chance: 0.12 }, { id: 'corded_girdle', chance: 0.10 },
+      ],
+    },
+    mini_cragstalker: {
+      kind: 'mini_cragstalker', name: 'Cragstalker', shape: 'pill', miniBoss: true, pillColor: 0x3f4e5c,
+      hp: 380, hpPerLv: 30, attack: 20, atkPerLv: 2.8, defense: 10, defPerLv: 2.2,
+      xp: 150, xpPerLv: 12, speed: 3.35, radius: 0.82, height: 2.35, scale: 1.75, respawnDelay: 55,
+      loot: [
+        { id: 'bog_sinew', chance: 0.90 }, { id: 'cracked_fang', chance: 0.80 }, { id: 'salve', chance: 0.55 },
+        { id: 'peatcutter_axe', chance: 0.15 }, { id: 'lantern_charm', chance: 0.15 },
+      ],
+    },
   },
   // All Corrick packs, preserving exact coordinates. Enemy levels spread Lv 1-10 (Dec 23 2026 pacing): arrival road Lv 1-2, farms/Rusk Lv 3-4,
   // Corrick town and east/west stretches Lv 5-7, Pine-Hush / Salt-Post Lv 7-8, estate / Peat-Rack / Marrow-Sill end of zone Lv 9-10.
@@ -134,6 +162,10 @@ registerZoneTemplate({
     { id: 'chapel_east', name: 'chapel_east', x: -258, z: 1143, members: [['moor_stray', 6, 0, 0], ['pulled_hound', 6, 2.8, 2.4]] },
     { id: 'salt_road_3', name: 'salt_road_3', x: -505, z: 1036, members: [['moor_stray', 6, 0, 0], ['pulled_hound', 6, -3.0, 2.2]] },
     { id: 'north_stretch_1', name: 'north_stretch_1', x: -652, z: 1102, members: [['pulled_hound', 6, 0, 0], ['moor_stray', 6, 3.0, -2.2]] },
+    // Z1 mini bosses (pill placeholders; normal respawn; off the east-west town line)
+    { id: 'mini_sw_overlook', name: 'Southwest Overlook', x: -1148, z: 1272, miniBoss: true, place: 'Southwest Overlook', members: [['mini_gorseback', 4, 0, 0]] },
+    { id: 'mini_se_mill', name: 'Millrun Approach', x: -296, z: 1456, miniBoss: true, place: 'Millrun Approach', members: [['mini_siltjaw', 5, 0, 0]] },
+    { id: 'mini_nw_falls', name: 'Northwest Falls', x: -1076, z: 756, miniBoss: true, place: 'Northwest Falls', members: [['mini_cragstalker', 9, 0, 0]] },
   ],
   boss: {
     config: {
@@ -144,7 +176,7 @@ registerZoneTemplate({
       mireTele: 1.0, mireRadius: 2.7, mireDmg: 58, mireEvery: 11,
       whistleAt: [0.70, 0.35], houndLevel: 8,
       meleeRange: 3.0, meleeDmg: 24, meleeTele: 0.6, meleeCd: 2.3,
-      xp: 255, coinMin: 400, coinMax: 650, respawn: 105,
+      xp: 255, coinMin: 400, coinMax: 650, respawn: 105, timedRespawn: 600, place: 'Cairn Hollow',
     },
     lootRoll: [
       { id: 'corded_girdle', chance: 0.25 },
@@ -154,6 +186,29 @@ registerZoneTemplate({
     castNames: { sweep: 'Cut-Hook Sweep', whistle: 'Whistle Up the Pack', mire: 'Mire Drag', melee: '' },
     spot: { x: PINE.x + 9, z: PINE.z + 7, name: 'Cairn Hollow' },
   },
+  extraBosses: [
+    {
+      config: {
+        id: 'ow_boss_darragh_pell', name: 'Darragh Pell', place: 'Millrun', x: -230, z: 1418,
+        level: 6, hpSolo: 520, perExtra: 0.6, maxPlayers: 4,
+        scaleRange: 35, engageRange: 28, aggroRadius: 13, leashRadius: 46, creditRange: 40,
+        defense: 11, radius: 0.95, height: 2.55, speed: 3.1, bodyScale: 1.35,
+        sweepArcDeg: 110, sweepReach: 4.8, sweepTele: 0.85, sweepDmg: 32,
+        mireTele: 1.0, mireRadius: 2.7, mireDmg: 46, mireEvery: 12,
+        whistleAt: [0.68, 0.32], houndLevel: 6, addKind: 'moor_stray',
+        meleeRange: 3.0, meleeDmg: 20, meleeTele: 0.6, meleeCd: 2.3,
+        xp: 220, coinMin: 320, coinMax: 520, respawn: 105, timedRespawn: 600,
+        pillPlaceholder: true, pillColor: 0x6b3a3a, netPrefix: 'ow_b2_', questId: 'mill_boss',
+      },
+      lootRoll: [
+        { id: 'corded_girdle', chance: 0.25 },
+        { id: 'lantern_charm', chance: 0.25 },
+        { id: 'peatcutter_axe', chance: 0.25 },
+      ],
+      castNames: { sweep: 'Millstone Sweep', whistle: 'Call the Strays', mire: 'Silt Drag', melee: '' },
+      spot: { x: -230, z: 1418, name: 'Millrun' },
+    },
+  ],
 });
 
 // ---------- Z2: Vessmoor Bog-Beds & Colony Garrison (Levels 10-20, Opening Beat) ----------
@@ -262,6 +317,11 @@ export function getAllSafeSpots() {
 export function getZoneBoss(zoneId = 'Z1') {
   const tpl = ZONE_TEMPLATES.get(zoneId);
   return tpl ? tpl.boss : null;
+}
+
+export function getExtraZoneBosses(zoneId = 'Z1') {
+  const tpl = ZONE_TEMPLATES.get(zoneId);
+  return tpl && Array.isArray(tpl.extraBosses) ? tpl.extraBosses : [];
 }
 
 export function getStoryTemplate() {

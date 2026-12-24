@@ -166,8 +166,11 @@ export function createNavMap({ player, camera, ui }) {
   let playerSource = null;
   // Corrick side-quest hook (corrick_fill.js): () => [{ name, x, z, side, sidePhase, ready }] for active / ready side quests.
   let sideSource = null;
+  let bossSource = null;
   const sideQuests = () => { try { return sideSource ? (sideSource() || []) : []; } catch (e) { return []; } };
   const mapPlayers = () => { try { return playerSource ? (playerSource() || []) : []; } catch (e) { return []; } };
+  const mapBosses = () => { try { return bossSource ? (bossSource() || []) : []; } catch (e) { return []; } };
+  const fmtTimer = (sec) => { const s = Math.max(0, Math.ceil(sec || 0)); const m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; };
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && isFinite(s.x) && isFinite(s.z)) { track = { name: String(s.name || 'Destination'), x: +s.x, z: +s.z }; if (s.partyNr != null) track.partyNr = s.partyNr; if (s.story) track.story = true; if (s.side) { track.side = String(s.side); track.sidePhase = s.sidePhase === 'return' ? 'return' : 'go'; } } else if (s && s.hold) { track = { hold: true }; if (s.side) track.side = String(s.side); } } catch (e) {}
   // Zone 1 place renames (Dec 23 2026): a destination saved under an old Zone 1 name shows the new name.
   const Z1_RENAMED = { 'Corrick': 'Vessmoor Hearth', 'The Farmlands': 'Grain Terraces', 'Old Threshing Floor': 'Stone Ring Overlook', 'Pine-Hush Hollow': 'Cairn Hollow', 'Salt-Post': 'Brazen Marker', 'Peat-Rack Cut': 'Sodden Flats', 'The Ruined Estate': 'Broken Manor', 'Marrow-Sill': 'Hearth Terrace', 'Ruined Estate Iron': 'Broken Manor Iron' };
@@ -328,6 +331,57 @@ export function createNavMap({ player, camera, ui }) {
       g.font = (t.tier >= 4 ? '700 ' : '600 ') + (t.tier >= 4 ? 12 : 11) + 'px -apple-system, sans-serif';
       g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(t.name, sx, sy - r - 5);
       g.fillStyle = '#f6e7c1'; g.fillText(t.name, sx, sy - r - 5);
+    }
+    // bosses (timed group bosses show UP / waiting countdown; mini bosses show amber diamond)
+    const bosses = mapBosses();
+    for (const bs of bosses) {
+      const [sx, sy] = toScreen(bs.x, bs.z, w, h, mpp);
+      if (sx < -28 || sy < -28 || sx > w + 28 || sy > h + 28) continue;
+      g.save();
+      if (bs.kind === 'group') {
+        const up = !!bs.alive;
+        const r = 7.5;
+        // outer shadow
+        g.fillStyle = 'rgba(0,0,0,.6)';
+        g.beginPath(); g.moveTo(sx, sy - r + 1.5); g.lineTo(sx + r, sy + 1.5); g.lineTo(sx, sy + r + 1.5); g.lineTo(sx - r, sy + 1.5); g.closePath(); g.fill();
+        // diamond badge
+        g.fillStyle = up ? '#d8453a' : '#4a4f59';
+        g.strokeStyle = up ? '#f5d07a' : '#c99a4a';
+        g.lineWidth = 1.8;
+        if (!up) g.setLineDash([2.5, 2]);
+        g.beginPath(); g.moveTo(sx, sy - r); g.lineTo(sx + r, sy); g.lineTo(sx, sy + r); g.lineTo(sx - r, sy); g.closePath();
+        g.fill(); g.stroke();
+        g.setLineDash([]);
+        // crown pip above diamond
+        g.fillStyle = up ? '#ffd978' : '#b8a98a';
+        g.beginPath(); g.moveTo(sx - 4, sy - r - 1); g.lineTo(sx - 2, sy - r - 4.5); g.lineTo(sx, sy - r - 2); g.lineTo(sx + 2, sy - r - 4.5); g.lineTo(sx + 4, sy - r - 1); g.closePath(); g.fill();
+        // label + up/waiting status
+        if (zoom <= 2) {
+          const statusTxt = up ? 'UP' : (bs.respawnInSec > 0 ? fmtTimer(bs.respawnInSec) : 'WAIT');
+          const lbl = bs.name + ' · ' + statusTxt;
+          g.textAlign = 'center';
+          g.font = '700 10px -apple-system, sans-serif';
+          g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(lbl, sx, sy + r + 11);
+          g.fillStyle = up ? '#ffcf86' : '#bfc4cf';
+          g.fillText(lbl, sx, sy + r + 11);
+        }
+      } else {
+        const up = !!bs.alive;
+        const r = 5.5;
+        g.fillStyle = up ? '#e59b3c' : '#55524c';
+        g.strokeStyle = up ? '#2b1a08' : '#8a8275';
+        g.lineWidth = 1.5;
+        g.beginPath(); g.moveTo(sx, sy - r); g.lineTo(sx + r, sy); g.lineTo(sx, sy + r); g.lineTo(sx - r, sy); g.closePath();
+        g.fill(); g.stroke();
+        if (zoom <= 1) {
+          g.textAlign = 'center';
+          g.font = '600 9.5px -apple-system, sans-serif';
+          g.lineWidth = 2.8; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(bs.name, sx, sy + r + 10);
+          g.fillStyle = up ? '#f5cf88' : '#a9a49a';
+          g.fillText(bs.name, sx, sy + r + 10);
+        }
+      }
+      g.restore();
     }
     // tracked destination + dashed line
     if (track && !track.hold) {
@@ -579,7 +633,16 @@ export function createNavMap({ player, camera, ui }) {
       renderFooter(); openPop(ft); drawMap(); return;
     }
     if (popTarget) { closePop(); return; }   // tapping empty map space dismisses the Fast Travel popover
-    let best = null, bestD = 24;
+    let best = null, bestD = 26;
+    for (const bs of mapBosses()) {
+      const [mx, my] = toScreen(bs.x, bs.z, w, h, mpp);
+      const d = Math.hypot(mx - sx, my - sy);
+      if (d < bestD) {
+        bestD = d;
+        const status = bs.kind === 'group' ? (bs.alive ? 'Group Boss · Up' : ('Group Boss · Returns in ' + fmtTimer(bs.respawnInSec))) : ('Mini Boss · Lv ' + bs.level + (bs.alive ? ' · Up' : ' · Respawning'));
+        best = { name: bs.name + ' (' + status + ')', x: bs.x, z: bs.z, type: 'boss' };
+      }
+    }
     for (const it of AREAS) {
       const [mx, my] = toScreen(it.x, it.z, w, h, mpp);
       const d = Math.hypot(mx - sx, my - sy);
@@ -627,6 +690,7 @@ export function createNavMap({ player, camera, ui }) {
       selected: selected ? { ...selected } : null, fastTravelPop: popTarget ? { ...popTarget } : null,
       players: mapPlayers().map((q) => ({ nr: q.nr, name: q.name, party: !!q.party, x: Math.round(q.x), z: Math.round(q.z) })),
       partyDots: mapPlayers().filter((q) => q.party).map((q) => { const { w, h } = mapSize(); const [sx, sy] = toScreen(q.x, q.z, w, h, metresPerPx()); return { nr: q.nr, name: q.name, sx: Math.round(sx), sy: Math.round(sy), inView: sx >= 0 && sy >= 0 && sx <= w && sy <= h }; }),
+      bosses: mapBosses().map((bs) => { const { w, h } = mapSize(); const [sx, sy] = toScreen(bs.x, bs.z, w, h, metresPerPx()); return { id: bs.id, name: bs.name, place: bs.place, kind: bs.kind, level: bs.level, alive: !!bs.alive, timed: !!bs.timed, respawnInSec: bs.respawnInSec || 0, x: bs.x, z: bs.z, sx: Math.round(sx), sy: Math.round(sy), inView: sx >= 0 && sy >= 0 && sx <= w && sy <= h }; }),
       target: t ? { name: t.name, x: t.x, z: t.z, kind: t.kind, dist: Math.round(dist2(player.x, player.z, t.x, t.z)) } : null,
       arrowAngleDeg: Math.round(lastAngle * 180 / Math.PI * 10) / 10,
       cameraYawDeg: Math.round(camYaw() * 180 / Math.PI * 10) / 10,
@@ -638,7 +702,7 @@ export function createNavMap({ player, camera, ui }) {
 
   update();
   return {
-    update, getState, setTrack, setPlayerSource: (fn) => { playerSource = typeof fn === 'function' ? fn : null; }, setSideQuestSource: (fn) => { sideSource = typeof fn === 'function' ? fn : null; }, setPartyTravel: (h) => { partyTravel = h || null; }, clearTrack: () => clearTrack(true), openMap, closeMap, setZoom,
+    update, getState, setTrack, setPlayerSource: (fn) => { playerSource = typeof fn === 'function' ? fn : null; }, setSideQuestSource: (fn) => { sideSource = typeof fn === 'function' ? fn : null; }, setBossSource: (fn) => { bossSource = typeof fn === 'function' ? fn : null; }, setPartyTravel: (h) => { partyTravel = h || null; }, clearTrack: () => clearTrack(true), openMap, closeMap, setZoom,
     getNearestTown: (x = player.x, z = player.z, radius = NEAR_TOWN_RADIUS) => { const n = pickNearbyTown(x, z, radius); return n.town ? { ...n.town, dist: Math.round(n.town.dist), candidates: n.candidates.map((c) => c.name) } : null; },
     safeSpot, towns: TOWNS, areas: AREAS, NEAR_TOWN_RADIUS, ARRIVE_RADIUS,
   };

@@ -90,12 +90,34 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     add(g, new THREE.BoxGeometry(0.5 * s, 0.08 * s, 0.12 * s), PM.bone, 0, 0.95 * s, 0.2 * s);
     return { object: g, update(dt, t, en) { g.rotation.z = en.moving ? Math.sin(t * 9) * 0.06 : 0; } };
   }
+  function placeholderPill(e) {
+    const g = new THREE.Group(), s = e.def.scale || 1.5;
+    const bodyMat = gfx.lambert(e.def.pillColor || 0x7c4f38);
+    const body = add(g, new THREE.CapsuleGeometry(0.36 * s, 0.92 * s, 6, 12), bodyMat, 0, 0.88 * s, 0);
+    add(g, new THREE.BoxGeometry(0.30 * s, 0.16 * s, 0.24 * s), PM.bone, 0, 1.24 * s, 0.34 * s);
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(0.58 * s, 16).rotateX(-Math.PI / 2), gfx.basic(0x0a0a0c, { transparent: true, opacity: 0.5, depthWrite: false }));
+    sh.position.y = 0.05; g.add(sh);
+    if (e.def.miniBoss) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.62 * s, 0.78 * s, 24).rotateX(-Math.PI / 2), gfx.basic(0xf0b24a, { transparent: true, opacity: 0.65, depthWrite: false }));
+      ring.position.y = 0.07; g.add(ring);
+    }
+    return {
+      object: g,
+      update(dt, t, en) {
+        body.position.y = 0.88 * s + (en.moving ? Math.abs(Math.sin(t * 9)) * 0.06 : Math.sin(t * 2) * 0.02);
+        g.rotation.z = en.moving ? Math.sin(t * 9) * 0.04 : 0;
+      },
+    };
+  }
   function buildRenderer(e) {
     const fn = renderers.get(e.kind);
     let r = null;
     if (fn) { try { r = fn(e, { THREE, gfx, level }); } catch (err) { console.warn('[ow combat] renderer failed for', e.kind, err); r = null; } }
     if (r && r.isObject3D) r = { object: r };
-    if (!r || !r.object) { r = e.def.shape === 'prowler' ? placeholderProwler(e) : placeholderHound(e); r.placeholder = true; }
+    if (!r || !r.object) {
+      r = e.def.shape === 'pill' ? placeholderPill(e) : (e.def.shape === 'prowler' ? placeholderProwler(e) : placeholderHound(e));
+      r.placeholder = true;
+    }
     return r;
   }
   function registerEnemyRenderer(kind, fn) {
@@ -128,8 +150,9 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       home: { x: camp.x + ox, z: camp.z + oz }, x: camp.x + ox, z: camp.z + oz, yaw: Math.random() * 6.28,
       aggroRadius: level <= 2 ? 11 : 12.5, leashRadius: 28, attackRange: 2.6,
       radius: def.radius * def.scale, height: def.height * def.scale,
-      state: 'idle', targetable: true, awake: false, alive: true, deadT: 0, respawnIn: 25 + rnd(0, 4), atkCd: rnd(0.2, 1), windup: 0,
-      wanderT: rnd(1, 4), wanderTo: null, moving: false, kx: 0, kz: 0, engagedT: 0, hitFlash: 0, respawnDelay: 25,
+      state: 'idle', targetable: true, awake: false, alive: true, deadT: 0, respawnIn: (def.respawnDelay || 25) + rnd(0, 4), atkCd: rnd(0.2, 1), windup: 0,
+      wanderT: rnd(1, 4), wanderTo: null, moving: false, kx: 0, kz: 0, engagedT: 0, hitFlash: 0, respawnDelay: def.respawnDelay || 25,
+      miniBoss: !!def.miniBoss, place: camp.place || camp.name || '',
       contrib: new Set(), tgtNr: 0, nx: null, nz: 0, nyaw: 0, tags: '',
     };
     e.hp = e.maxHp;
@@ -163,6 +186,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     '.owfp .hb i{display:block;height:100%;background:linear-gradient(90deg,#b3372a,#e0583f)}',
     '.owfp .db{display:block;margin-top:2px;font-size:8.5px;letter-spacing:.06em;color:#e9c4ff}',
     '.owfp.tgt .n{color:#ffe2a0}.owfp.tgt .hb{width:56px;height:5px;border-color:rgba(240,196,106,.9);box-shadow:0 0 6px rgba(240,196,106,.55)}',
+    '.owfp.mini .n{color:#ffd88a}.owfp.mini .hb{width:62px;height:5px;border-color:rgba(240,176,78,.85)}',
     '.owfct{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font-size:17px;font-weight:700;line-height:1;color:#fff;text-shadow:0 2px 3px #000,0 0 6px #000;z-index:7;will-change:transform,opacity}',
     '.owfct.crit{font-size:23px;color:#ffd35a}.owfct.heal{color:#8fe08a;font-size:16px}.owfct.dot{font-size:13px;color:#e3b8ff}.owfct.taken{color:#ff7a66;font-size:16px}',
     '.owfct.block{color:#9fd0ff;font-size:13px}.owfct.debuff{font-size:11px;color:#e9c4ff;font-weight:700;letter-spacing:.05em}.owfct.buff{font-size:11px;color:#a9e3ff;font-weight:700;letter-spacing:.05em}',
@@ -172,9 +196,10 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   document.head.appendChild(css);
   const wui = document.getElementById('wui') || document.body;
   function makePlate(e) {
-    const el = document.createElement('div'); el.className = 'owfp';
+    const el = document.createElement('div'); el.className = 'owfp' + (e.def && e.def.miniBoss ? ' mini' : '');
     el.innerHTML = '<span class="n"></span><span class="hb"><i></i></span><span class="db"></span>';
-    el.querySelector('.n').innerHTML = ''; const nm = document.createElement('span'); nm.textContent = e.name + ' · '; const lv = document.createElement('b'); lv.textContent = 'Lv ' + e.level; el.querySelector('.n').append(nm, lv);
+    const prefix = e.def && e.def.miniBoss ? '★ ' : '';
+    el.querySelector('.n').innerHTML = ''; const nm = document.createElement('span'); nm.textContent = prefix + e.name + ' · '; const lv = document.createElement('b'); lv.textContent = 'Lv ' + e.level; el.querySelector('.n').append(nm, lv);
     wui.appendChild(el); e.plate = el;
     return el;
   }
@@ -855,6 +880,10 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   const api = {
     update, on, registerEnemyRenderer, spawnDynamicEnemy, removeDynamicEnemy, engaged, onAttack, onSkill, slotSkill,
     enemies, camps: CAMPS, kinds: KINDS, pouches, lootPouch, safeSpots: SAFE_SPOTS,
+    getMiniBosses: () => enemies.filter((e) => e.miniBoss && !e.noRespawn).map((e) => ({
+      id: e.id, name: e.name, place: e.place || '', x: e.home.x, z: e.home.z, level: e.level,
+      kind: 'mini', alive: e.alive, timed: false, respawnInSec: e.alive ? 0 : Math.max(0, Math.ceil(e.respawnIn)),
+    })),
     setCtx(c) { ctxRef = c; },
     target: () => currentTarget() || nearestEnemy(SKILL_REACH),
     state: () => ({ enemies: enemies.map((e) => ({ id: e.id, camp: e.camp, kind: e.kind, name: e.name, level: e.level, hp: e.hp, maxHp: e.maxHp, state: e.state, alive: e.alive, x: +e.x.toFixed(2), z: +e.z.toFixed(2), home: e.home, respawnIn: +e.respawnIn.toFixed(1) })),

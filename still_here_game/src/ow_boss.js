@@ -22,14 +22,67 @@ export const BOSS = Z1_BOSS.config;
 export const LOOT_ROLL = Z1_BOSS.lootRoll;
 const CAST_NAME = Z1_BOSS.castNames;
 
-export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes, targeting, owCombat, storyVein, mp }) {
+const TIMER_SAVE_KEY = 'sh_boss_timers_v1';
+function loadBossTimers() {
+  try { const raw = localStorage.getItem(TIMER_SAVE_KEY); return raw ? (JSON.parse(raw) || {}) : {}; } catch (e) { return {}; }
+}
+function saveBossTimer(id, nextSpawnAt) {
+  try {
+    const all = loadBossTimers();
+    if (nextSpawnAt > 0) all[id] = nextSpawnAt; else delete all[id];
+    localStorage.setItem(TIMER_SAVE_KEY, JSON.stringify(all));
+  } catch (e) {}
+}
+
+let announceEl = null, announceT = null, lastAnnounce = null;
+export function showBossAnnouncement(name, place) {
+  if (typeof document === 'undefined') return;
+  if (!document.getElementById('owBossAnnCss')) {
+    const s = document.createElement('style'); s.id = 'owBossAnnCss';
+    s.textContent = [
+      '#owBossAnnounce{position:fixed;left:50%;top:calc(var(--sat,0px) + 52px);transform:translate(-50%,-10px);z-index:42;pointer-events:none;opacity:0;transition:opacity .35s ease,transform .35s ease;',
+      'min-width:220px;max-width:calc(100vw - 36px);padding:8px 16px;border-radius:12px;background:linear-gradient(rgba(20,14,12,.94),rgba(10,9,12,.95));',
+      'border:1px solid rgba(235,176,84,.88);box-shadow:0 8px 26px rgba(0,0,0,.65);text-align:center;color:#f5ead2;text-shadow:0 1px 3px #000}',
+      '#owBossAnnounce.on{opacity:1;transform:translate(-50%,0)}',
+      '#owBossAnnounce .ey{display:block;font:700 9.5px/1.1 inherit;letter-spacing:.14em;text-transform:uppercase;color:#f0b85c;margin-bottom:2px}',
+      '#owBossAnnounce .ti{display:block;font:700 13.5px/1.25 inherit;color:#fff2d6}',
+    ].join('\n');
+    document.head.appendChild(s);
+  }
+  if (!announceEl) {
+    announceEl = document.createElement('div');
+    announceEl.id = 'owBossAnnounce';
+    announceEl.innerHTML = '<span class="ey">Boss Spawned</span><span class="ti"></span>';
+    document.body.appendChild(announceEl);
+  }
+  const msg = place ? (name + ' has spawned at ' + place) : (name + ' has spawned');
+  announceEl.querySelector('.ti').textContent = msg;
+  announceEl.classList.add('on');
+  lastAnnounce = { name, place: place || '', text: msg, at: Date.now() };
+  try { window.__owBossAnnounceLast = lastAnnounce; } catch (e) {}
+  if (announceT) clearTimeout(announceT);
+  announceT = setTimeout(() => { if (announceEl) announceEl.classList.remove('on'); }, 5500);
+}
+
+export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes, targeting, owCombat, storyVein, mp, bossDef = null, isQuestDone = null, onBossKilled = null }) {
+  const DEF = bossDef || Z1_BOSS;
+  const BCFG = DEF.config;
+  const B_LOOT = DEF.lootRoll || B_LOOT;
+  const B_CAST = DEF.castNames || B_CAST;
+  const NET_PFX = BCFG.netPrefix || 'ow_b_';
+  const PLACE = BCFG.place || (DEF.spot && DEF.spot.name) || 'Cairn Hollow';
+  const TIMED_SEC = BCFG.timedRespawn || 600;
   const gy = (x, z) => level.terrainY(x, z);
   const rnd = (a, b) => a + Math.random() * (b - a);
   const ri = (a, b) => Math.floor(rnd(a, b + 1));
   const r2 = (v) => Math.round(v * 100) / 100;
   const sp0 = storyVein && storyVein.spots;
-  const spot = (sp0 && (sp0.grist || sp0.pine)) || { x: -971, z: 967 };
+  const spot = DEF.spot || (BCFG.x != null ? { x: BCFG.x, z: BCFG.z } : ((sp0 && (sp0.grist || sp0.pine)) || { x: -971, z: 967 }));
   const HOME = { x: spot.x, z: spot.z };
+  const checkQuestDone = () => {
+    if (typeof isQuestDone === 'function') { try { return !!isQuestDone(); } catch (e) { return false; } }
+    return !!(storyVein && storyVein.state && storyVein.state().grist === 'done');
+  };
 
   // ---------- net ----------
   const net = {
@@ -42,12 +95,12 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   // EV.MSG code is 4 in net.js (checked below at runtime through mp if exposed)
   const isAuth = () => net.isMaster();
 
-  const root = new THREE.Group(); root.name = 'ow_boss'; gfx.scene.add(root);
+  const root = new THREE.Group(); root.name = 'ow_boss_' + BCFG.id; gfx.scene.add(root);
 
   // ---------- boss entity (joins foes.list so auto-target, tap-lock, swings and skills see it) ----------
   const b = {
-    id: BOSS.id, idx: -1, owEnemy: true, owExternal: true, boss: true, camp: 'peat_rack_cut', kind: 'cullane_grist', name: BOSS.name, level: BOSS.level,
-    maxHp: BOSS.hpSolo, hp: BOSS.hpSolo, defense: BOSS.defense, attack: BOSS.meleeDmg, radius: BOSS.radius, height: BOSS.height,
+    id: BCFG.id, idx: -1, owEnemy: true, owExternal: true, boss: true, camp: BCFG.id, kind: BCFG.id, name: BCFG.name, level: BCFG.level,
+    maxHp: BCFG.hpSolo, hp: BCFG.hpSolo, defense: BCFG.defense, attack: BCFG.meleeDmg, radius: BCFG.radius, height: BCFG.height,
     home: HOME, x: HOME.x, z: HOME.z, yaw: Math.PI, state: 'idle', targetable: true, alive: true, awake: false, moving: false,
     windup: 0, hitFlash: 0, deadT: 0, tgtNr: 0, players: 1, cast: '', castT: 0, castDur: 0, castYaw: 0, whistleN: 0,
     nx: null, nz: 0, nyaw: 0, respawnIn: 0, kx: 0, kz: 0,
@@ -62,13 +115,13 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
 
   // ---------- summoned Pulled Hounds (external foes, synced with the boss) ----------
   const adds = [];
-  const hdef = KINDS.pulled_hound;
+  const hdef = KINDS[BCFG.addKind || 'pulled_hound'] || KINDS.pulled_hound;
   function makeAdd(slot) {
-    const n = BOSS.houndLevel - 1;
+    const n = BCFG.houndLevel - 1;
     const e = {
-      id: 'ow_boss_hound_' + slot, idx: -1, owEnemy: true, owExternal: true, bossAdd: true, slot, camp: 'peat_rack_cut', kind: 'pulled_hound', name: 'Pulled Hound', level: BOSS.houndLevel, def: hdef,
+      id: 'ow_boss_hound_' + slot, idx: -1, owEnemy: true, owExternal: true, bossAdd: true, slot, camp: 'peat_rack_cut', kind: 'pulled_hound', name: 'Pulled Hound', level: BCFG.houndLevel, def: hdef,
       maxHp: Math.round(hdef.hp + hdef.hpPerLv * n), hp: 0, attack: hdef.attack + hdef.atkPerLv * n, defense: Math.round(hdef.defense + hdef.defPerLv * n),
-      xpReward: Math.round(hdef.xp + hdef.xpPerLv * n), copperRange: copperRangeFor(BOSS.houndLevel), lootTable: hdef.loot,
+      xpReward: Math.round(hdef.xp + hdef.xpPerLv * n), copperRange: copperRangeFor(BCFG.houndLevel), lootTable: hdef.loot,
       home: { x: HOME.x, z: HOME.z }, x: HOME.x, z: HOME.z, yaw: 0, radius: hdef.radius * hdef.scale, height: hdef.height * hdef.scale,
       attackRange: 2.4, state: 'idle', targetable: false, alive: false, active: false, awake: false, moving: false, windup: 0, atkCd: 1, hitFlash: 0, deadT: 0, tgtNr: 0,
       contrib: new Set(), rewarded: false, nx: null, nz: 0, nyaw: 0,
@@ -98,12 +151,12 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   function registerTelegraphStyle(fn) { teleStyle = typeof fn === 'function' ? fn : null; }
 
   // ground telegraphs
-  const halfArc = (BOSS.sweepArcDeg / 2) * Math.PI / 180;
-  const sweepMesh = new THREE.Mesh(new THREE.CircleGeometry(BOSS.sweepReach + b.radius * 0.6, 28, Math.PI / 2 - halfArc, halfArc * 2), M.tele);
+  const halfArc = (BCFG.sweepArcDeg / 2) * Math.PI / 180;
+  const sweepMesh = new THREE.Mesh(new THREE.CircleGeometry(BCFG.sweepReach + b.radius * 0.6, 28, Math.PI / 2 - halfArc, halfArc * 2), M.tele);
   sweepMesh.rotation.x = -Math.PI / 2; sweepMesh.visible = false; root.add(sweepMesh);
-  const mireMesh = new THREE.Mesh(new THREE.RingGeometry(BOSS.mireRadius - 0.22, BOSS.mireRadius, 36), M.teleEdge);
+  const mireMesh = new THREE.Mesh(new THREE.RingGeometry(BCFG.mireRadius - 0.22, BCFG.mireRadius, 36), M.teleEdge);
   mireMesh.rotation.x = -Math.PI / 2; mireMesh.visible = false; root.add(mireMesh);
-  const mireFill = new THREE.Mesh(new THREE.CircleGeometry(BOSS.mireRadius - 0.2, 36), M.mire);
+  const mireFill = new THREE.Mesh(new THREE.CircleGeometry(BCFG.mireRadius - 0.2, 36), M.mire);
   mireFill.rotation.x = -Math.PI / 2; mireFill.visible = false; root.add(mireFill);
   const meleeRing = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.05, 24), M.tele);
   meleeRing.rotation.x = -Math.PI / 2; meleeRing.visible = false; root.add(meleeRing);
@@ -114,7 +167,31 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   let rend = null, bossRenderer = null, bodyReady = false;
   function placeholderBody() {
     const g = new THREE.Group();
-    const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 1.3, 4, 8), M.ph); m.position.y = 1.15; g.add(m);
+    const pillMat = BCFG.pillColor ? gfx.lambert(BCFG.pillColor) : M.ph;
+    const rad = BCFG.pillPlaceholder ? 0.56 : 0.42;
+    const len = BCFG.pillPlaceholder ? 1.55 : 1.3;
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(rad, len, 6, 12), pillMat);
+    m.position.y = rad + len * 0.5 + 0.08;
+    g.add(m);
+    if (BCFG.pillPlaceholder) {
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 0.32), gfx.lambert(0xd8ccb4));
+      visor.position.set(0, m.position.y + 0.55, rad * 0.92);
+      g.add(visor);
+      const sh = new THREE.Mesh(new THREE.CircleGeometry(0.88, 16).rotateX(-Math.PI / 2), gfx.basic(0x0a0a0c, { transparent: true, opacity: 0.5, depthWrite: false }));
+      sh.position.y = 0.05; g.add(sh);
+      const crown = new THREE.Group();
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.032, 6, 20), M.crown); band.rotation.x = Math.PI / 2; crown.add(band);
+      crown.position.y = m.position.y + len * 0.5 + rad + 0.24;
+      g.add(crown);
+      return {
+        object: g, placeholder: true,
+        update(dt, t, en) {
+          crown.rotation.y = t * 0.8;
+          m.position.y = rad + len * 0.5 + 0.08 + (en.moving ? Math.abs(Math.sin(t * 8)) * 0.08 : Math.sin(t * 2) * 0.03);
+        },
+        reset() {},
+      };
+    }
     return { object: g, placeholder: true };
   }
   async function brawnyBody() {
@@ -137,7 +214,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     body.updateMatrixWorld(true);
     const box = new THREE.Box3(), tmp = new THREE.Box3();
     body.traverse((n) => { if (n.isSkinnedMesh && n.name !== 'Hammer') { n.skeleton.update(); tmp.makeEmpty().expandByObject(n, true); box.union(tmp); } });
-    const naturalH = Math.max(0.5, box.max.y - box.min.y), s = (1.75 / naturalH) * BOSS.bodyScale;
+    const naturalH = Math.max(0.5, box.max.y - box.min.y), s = (1.75 / naturalH) * BCFG.bodyScale;
     body.scale.setScalar(s); body.position.y = -box.min.y * s;
     const g = new THREE.Group(); g.add(body);
     // subtle Dominion crown glow: a thin pale circlet with short points floating just over the brow
@@ -147,7 +224,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; const p = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.075, 4), M.crown); p.position.set(Math.sin(a) * 0.13, 0.04, Math.cos(a) * 0.13); crown.add(p); }
     const glow = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), M.crownGlow); crown.add(glow);
     crown.position.set(0, 0.33, 0.0);   // floats just above the crown of the head (head bone sits at the skull base)
-    if (head) head.add(crown); else { crown.position.y = 1.75 * BOSS.bodyScale + 0.1; g.add(crown); }
+    if (head) head.add(crown); else { crown.position.y = 1.75 * BCFG.bodyScale + 0.1; g.add(crown); }
     let dead = false;
     return {
       object: g, crown,
@@ -179,7 +256,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     try { const r = bossRenderer(b, { THREE, gfx, level }); if (r && typeof r.then === 'function') r.then((rr) => setBody(rr)).catch((e) => console.warn('[ow boss] renderer', e)); else setBody(r); } catch (e) { console.warn('[ow boss] renderer failed', e); }
     return true;
   }
-  brawnyBody().then((r) => { if (!bossRenderer) setBody(r); bodyReady = true; }).catch((e) => { console.warn('[ow boss] brawny body unavailable', e); bodyReady = true; });
+  if (BCFG.pillPlaceholder) { bodyReady = true; } else { brawnyBody().then((r) => { if (!bossRenderer) setBody(r); bodyReady = true; }).catch((e) => { console.warn('[ow boss] brawny body unavailable', e); bodyReady = true; }); }
 
   // hound visuals: Astra's rigged Pulled Hound (corrick15) when it loads, box silhouette until then
   let houndAsset = null;
@@ -208,29 +285,33 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   for (const e of adds) buildAdd(e);
 
   // ---------- DOM: boss bar, nameplates, combat text ----------
-  const css = document.createElement('style');
-  css.textContent = [
-    '#owBossBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 276px);z-index:12;display:none;width:min(236px,62vw);padding:5px 9px 6px;border-radius:9px;background:linear-gradient(rgba(18,12,14,.86),rgba(8,7,9,.9));border:1px solid rgba(150,60,50,.75);box-shadow:0 3px 14px #000;pointer-events:none;color:var(--bone);text-shadow:0 1px 2px #000}',
-    '#owBossBar .hd{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;font-weight:700;letter-spacing:.06em}',
-    '#owBossBar .hd b{color:#e7a08c;font-weight:700}',
-    '#owBossBar .pc{font-size:9.5px;padding:1px 5px;border-radius:6px;border:1px solid rgba(201,154,74,.7);color:#f0c46a;margin-left:6px}',
-    '#owBossBar .hp{position:relative;height:8px;margin-top:3px;border-radius:4px;background:rgba(0,0,0,.7);overflow:hidden;border:1px solid rgba(0,0,0,.6)}',
-    '#owBossBar .hp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#7d1f1a,#d8463a)}',
-    '#owBossBar .hp span{position:absolute;inset:0;text-align:center;font-size:8px;line-height:8px;color:#fff}',
-    '#owBossBar .cs{height:12px;margin-top:2px;text-align:center;font-size:10px;letter-spacing:.08em;color:#ffb08a;text-transform:uppercase}',
-    '.owbp{position:absolute;left:0;top:0;display:none;pointer-events:none;text-align:center;white-space:nowrap;font-size:10.5px;font-weight:600;color:#f1d7d0;text-shadow:0 1px 2px #000,0 0 5px #000;z-index:6}',
-    '.owbp .hb{display:block;width:40px;height:4px;margin:2px auto 0;border-radius:2px;background:rgba(0,0,0,.65);overflow:hidden}.owbp .hb i{display:block;height:100%;background:#d8463a}',
-    '.owbf{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font-size:17px;font-weight:700;color:#fff;text-shadow:0 2px 3px #000,0 0 6px #000;z-index:7}',
-    '.owbf.crit{font-size:23px;color:#ffd35a}.owbf.taken{color:#ff7a66;font-size:16px}.owbf.miss{font-size:12px;color:#cfc8bb}.owbf.dot{font-size:13px;color:#e3b8ff}',
-    '.owbf.xp{font-size:15px;font-weight:700;color:#ffe08a;letter-spacing:.03em;text-shadow:0 1px 2px #000,0 0 6px #000,0 0 2px #000}',
-  ].join('\n');
-  document.head.appendChild(css);
+  if (!document.getElementById('owBossCss')) {
+    const css = document.createElement('style'); css.id = 'owBossCss';
+    css.textContent = [
+      '.owBossBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 276px);z-index:12;display:none;width:min(236px,62vw);padding:5px 9px 6px;border-radius:9px;background:linear-gradient(rgba(18,12,14,.86),rgba(8,7,9,.9));border:1px solid rgba(150,60,50,.75);box-shadow:0 3px 14px #000;pointer-events:none;color:var(--bone);text-shadow:0 1px 2px #000}',
+      '.owBossBar .hd{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;font-weight:700;letter-spacing:.06em}',
+      '.owBossBar .hd b{color:#e7a08c;font-weight:700}',
+      '.owBossBar .pc{font-size:9.5px;padding:1px 5px;border-radius:6px;border:1px solid rgba(201,154,74,.7);color:#f0c46a;margin-left:6px}',
+      '.owBossBar .hp{position:relative;height:8px;margin-top:3px;border-radius:4px;background:rgba(0,0,0,.7);overflow:hidden;border:1px solid rgba(0,0,0,.6)}',
+      '.owBossBar .hp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#7d1f1a,#d8463a)}',
+      '.owBossBar .hp span{position:absolute;inset:0;text-align:center;font-size:8px;line-height:8px;color:#fff}',
+      '.owBossBar .cs{height:12px;margin-top:2px;text-align:center;font-size:10px;letter-spacing:.08em;color:#ffb08a;text-transform:uppercase}',
+      '.owbp{position:absolute;left:0;top:0;display:none;pointer-events:none;text-align:center;white-space:nowrap;font-size:10.5px;font-weight:600;color:#f1d7d0;text-shadow:0 1px 2px #000,0 0 5px #000;z-index:6}',
+      '.owbp .hb{display:block;width:40px;height:4px;margin:2px auto 0;border-radius:2px;background:rgba(0,0,0,.65);overflow:hidden}.owbp .hb i{display:block;height:100%;background:#d8463a}',
+      '.owbf{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font-size:17px;font-weight:700;color:#fff;text-shadow:0 2px 3px #000,0 0 6px #000;z-index:7}',
+      '.owbf.crit{font-size:23px;color:#ffd35a}.owbf.taken{color:#ff7a66;font-size:16px}.owbf.miss{font-size:12px;color:#cfc8bb}.owbf.dot{font-size:13px;color:#e3b8ff}',
+      '.owbf.xp{font-size:15px;font-weight:700;color:#ffe08a;letter-spacing:.03em;text-shadow:0 1px 2px #000,0 0 6px #000,0 0 2px #000}',
+    ].join('\n');
+    document.head.appendChild(css);
+  }
   const wui = document.getElementById('wui') || document.body;
-  const bar = document.createElement('div'); bar.id = 'owBossBar';
+  const bar = document.createElement('div');
+  bar.id = BCFG.id === 'ow_boss_cullane_grist' ? 'owBossBar' : ('owBossBar_' + BCFG.id);
+  bar.className = 'owBossBar';
   bar.innerHTML = '<div class="hd"><span class="nm"></span><span><span class="pc"></span></span></div><div class="hp"><i></i><span></span></div><div class="cs"></div>';
-  bar.querySelector('.nm').innerHTML = 'Cullane Grist · <b>Lv 5</b>';
+  bar.querySelector('.nm').innerHTML = BCFG.name + ' · <b>Lv ' + BCFG.level + '</b>';
   document.body.appendChild(bar);
-  for (const e of adds) { const el = document.createElement('div'); el.className = 'owbp'; el.innerHTML = '<span class="n">Pulled Hound · Lv ' + e.level + '</span><span class="hb"><i></i></span>'; wui.appendChild(el); e.plate = el; }
+  for (const e of adds) { const el = document.createElement('div'); el.className = 'owbp'; el.innerHTML = '<span class="n">' + e.name + ' · Lv ' + e.level + '</span><span class="hb"><i></i></span>'; wui.appendChild(el); e.plate = el; }
   const fcts = [];
   const sc = { x: 0, y: 0, vis: false };
   function fct(x, y, z, text, cls) {
@@ -254,8 +335,8 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   }
   const byNr = (nr) => players().find((q) => q.nr === nr) || null;
   const dTo = (e, q) => Math.hypot(e.x - q.x, e.z - q.z);
-  function scaledMax(n) { return Math.round(BOSS.hpSolo * (1 + BOSS.perExtra * (Math.max(1, Math.min(BOSS.maxPlayers, n)) - 1))); }
-  let stuckT = 0, lastAct = { x: HOME.x, z: HOME.z, hp: BOSS.hpSolo }, simNow = 0;
+  function scaledMax(n) { return Math.round(BCFG.hpSolo * (1 + BCFG.perExtra * (Math.max(1, Math.min(BCFG.maxPlayers, n)) - 1))); }
+  let stuckT = 0, lastAct = { x: HOME.x, z: HOME.z, hp: BCFG.hpSolo }, simNow = 0;
   const goneT = new Map();   // participant nr -> seconds spent dead / away / disconnected mid-fight
   function refreshScale() {
     const n = Math.max(1, participants.size);
@@ -277,15 +358,15 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       if (!q.alive) continue;
       const t = threat.get(q.nr);
       const score = t ? t.recent + t.total * 0.25 : 0;
-      const near = dTo(b, q) <= BOSS.leashRadius;
+      const near = dTo(b, q) <= BCFG.leashRadius;
       if (!near) continue;
       if (score > bs + 0.01 || (Math.abs(score - bs) <= 0.01 && best && dTo(b, q) < dTo(b, best))) { bs = score; best = q; }
     }
-    if (!best) best = ps.find((q) => q.alive && dTo(b, q) <= BOSS.leashRadius + 8) || null;
+    if (!best) best = ps.find((q) => q.alive && dTo(b, q) <= BCFG.leashRadius + 8) || null;
     if (!best) { b.tgtNr = 0; return null; }
     // sticky: switch only when another player clearly out-threats the current target (lets a burst peel him off)
     const cur = b.tgtNr !== null ? ps.find((q) => q.nr === b.tgtNr && q.alive) : null;
-    if (cur && best && cur !== best && dTo(b, cur) <= BOSS.leashRadius) {
+    if (cur && best && cur !== best && dTo(b, cur) <= BCFG.leashRadius) {
       const tc = threat.get(cur.nr), tb = threat.get(best.nr);
       const sc0 = tc ? tc.recent + tc.total * 0.25 : 0, sb = tb ? tb.recent + tb.total * 0.25 : 0;
       if (sb < sc0 * 1.15 + 1) best = cur;
@@ -305,7 +386,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     if (!e.alive || (e.bossAdd && !e.active)) return false;
     const crit = !!(rpg && rpg.combat && rpg.combat.lastCrit);
     if (!isAuth()) {
-      net.send({ k: 'ow_b_hit', f: e.bossAdd ? e.slot : -1, d: r2(dmg), c: crit ? 1 : 0, b: 1 }, 'master');
+      net.send({ k: NET_PFX + 'hit', f: e.bossAdd ? e.slot : -1, d: r2(dmg), c: crit ? 1 : 0, b: 1 }, 'master');
       if (!takeover) { e.hitFlash = 0.15; return true; }
       applyDamage(e, mitigate(e, dmg), { crit, source: 'basic', by: net.myNr(), local: true }); return true;   // stalled master fallback
     }
@@ -316,7 +397,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     if (!e.alive || (e.bossAdd && !e.active)) return 0;
     const dmg = Math.max(0, Math.round(amount));
     if (!isAuth() && !o.local) {
-      net.send({ k: 'ow_b_hit', f: e.bossAdd ? e.slot : -1, d: dmg, c: o.crit ? 1 : 0, s: o.cls || '' }, 'master');
+      net.send({ k: NET_PFX + 'hit', f: e.bossAdd ? e.slot : -1, d: dmg, c: o.crit ? 1 : 0, s: o.cls || '' }, 'master');
       if (!takeover) {
       e.hitFlash = 0.15; fct(e.x, e.height + 0.55, e.z, o.text || String(dmg), o.crit ? 'crit' : (o.cls || ''));
       return dmg;
@@ -346,7 +427,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   function startFight(why) {
     fightOn = true; pullGrace = 1.0; stats.pulls++; stuckT = 0; lastAct = { x: b.x, z: b.z, hp: b.hp };
     b.state = 'chase'; b.awake = true;
-    for (const q of players()) if (q.alive && dTo(b, q) <= BOSS.scaleRange) participants.add(q.nr);
+    for (const q of players()) if (q.alive && dTo(b, q) <= BCFG.scaleRange) participants.add(q.nr);
     refreshScale();
   }
   function clearAdds() {
@@ -354,12 +435,28 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   }
   function resetBoss(reason) {
     fightOn = false; threat.clear(); participants.clear(); contrib.clear();
-    b.hp = b.maxHp = BOSS.hpSolo; b.players = 1; b.x = HOME.x; b.z = HOME.z; b.state = 'idle'; b.awake = false; b.cast = ''; b.castT = 0; b.whistleN = 0; b.tgtNr = 0;
+    b.hp = b.maxHp = BCFG.hpSolo; b.players = 1; b.x = HOME.x; b.z = HOME.z; b.state = 'idle'; b.awake = false; b.cast = ''; b.castT = 0; b.whistleN = 0; b.tgtNr = 0;
     mire.on = false; clearAdds(); leashT = 0; goneT.clear(); stuckT = 0; lastAct = { x: b.x, z: b.z, hp: b.hp };
     cd = { melee: 1.2, sweep: 4.5, mire: 7 }; castCd = 0;
     if (skills) skills.clearEffects(b.id);
     if (rend && rend.reset) rend.reset();
     pushSnap(true);
+  }
+  let timedActive = false;
+  let nextSpawnAt = 0;
+  // Restore active 10-minute IRL cooldown if the boss's quest is already done
+  {
+    const saved = loadBossTimers();
+    const tAt = saved[BCFG.id] || 0;
+    if (checkQuestDone() && tAt > Date.now()) {
+      b.alive = false; b.targetable = false; b.state = 'dead'; b.hp = 0; b.deadT = 9;
+      holder.visible = false; timedActive = true; nextSpawnAt = tAt;
+    }
+  }
+  function remainingRespawnSec() {
+    if (b.alive) return 0;
+    if (timedActive && nextSpawnAt > 0) return Math.max(0, (nextSpawnAt - Date.now()) / 1000);
+    return Math.max(0, BCFG.respawn - deadClock);
   }
   function killBoss() {
     if (!b.alive) return;
@@ -368,8 +465,17 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     if (targeting && targeting.current === b) { targeting.current = null; targeting.locked = false; }
     if (skills) skills.clearEffects(b.id);
     const by = [...contrib];
-    if (net.online()) net.send({ k: 'ow_b_dead', by, x: r2(b.x), z: r2(b.z), s: 1 });
+    if (net.online()) net.send({ k: NET_PFX + 'dead', by, x: r2(b.x), z: r2(b.z), s: 1 });
     rewardBoss(by, b.x, b.z);
+    if (checkQuestDone()) {
+      timedActive = true;
+      nextSpawnAt = Date.now() + TIMED_SEC * 1000;
+      saveBossTimer(BCFG.id, nextSpawnAt);
+    } else {
+      timedActive = false;
+      nextSpawnAt = 0;
+      saveBossTimer(BCFG.id, 0);
+    }
     fightOn = false;
     pushSnap(true);
   }
@@ -382,9 +488,14 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     if (x != null) { b.x = x; b.z = z; }
     rewardBoss(by, b.x, b.z);
   }
-  function respawnBoss() {
+  function respawnBoss(announce = false) {
+    timedActive = false; nextSpawnAt = 0; saveBossTimer(BCFG.id, 0);
     b.alive = true; b.targetable = true; b.state = 'idle'; b.deadT = 0; rewardedHere = false; resetBoss('respawn');
     holder.visible = true; holder.rotation.x = 0;
+    if (announce) {
+      showBossAnnouncement(BCFG.name, PLACE);
+      if (net.online()) net.send({ k: NET_PFX + 'spawn', name: BCFG.name, place: PLACE });
+    }
   }
 
   // ---------- rewards ----------
@@ -400,23 +511,25 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   }
   function rollLoot() {
     const r = Math.random(); let acc = 0;
-    for (const l of LOOT_ROLL) { acc += l.chance; if (r < acc) { if (rpg.owns(l.id)) return [{ id: 'bog_sinew', qty: 2 }, { id: 'wire_scrap', qty: 1 }]; return [{ id: l.id, qty: 1 }]; } }
+    for (const l of B_LOOT) { acc += l.chance; if (r < acc) { if (rpg.owns(l.id)) return [{ id: 'bog_sinew', qty: 2 }, { id: 'wire_scrap', qty: 1 }]; return [{ id: l.id, qty: 1 }]; } }
     return [{ id: 'bog_sinew', qty: 2 }, { id: 'wire_scrap', qty: 1 }];
   }
   let lastReward = null;
   function rewardBoss(by, x, z) {
     if (rewardedHere) return false;
     const me = net.myNr();
-    const credited = !by || !by.length || by.includes(me) || Math.hypot(x - player.x, z - player.z) <= BOSS.creditRange;
+    const credited = !by || !by.length || by.includes(me) || Math.hypot(x - player.x, z - player.z) <= BCFG.creditRange;
     rewardedHere = true;
     if (!credited) return false;
-    const copper = ri(BOSS.coinMin, BOSS.coinMax), items = rollLoot();
-    rpg.addXp(BOSS.xp);
-    fct(b.x, BOSS.height + 0.8, b.z, '+' + Math.max(0, Math.trunc(BOSS.xp)) + ' XP', 'xp');
+    const copper = ri(BCFG.coinMin, BCFG.coinMax), items = rollLoot();
+    rpg.addXp(BCFG.xp);
+    fct(b.x, BCFG.height + 0.8, b.z, '+' + Math.max(0, Math.trunc(BCFG.xp)) + ' XP', 'xp');
     dropPouch(copper, items);
     let quest = null;
-    if (storyVein && storyVein.completeGrist) quest = storyVein.completeGrist();
-    lastReward = { xp: BOSS.xp, copper, items, quest, t: time };
+    if (BCFG.id === 'ow_boss_cullane_grist' && storyVein && storyVein.completeGrist) quest = storyVein.completeGrist();
+    if (typeof onBossKilled === 'function') { try { quest = onBossKilled(BCFG.id) || quest; } catch (e) {} }
+    try { bus.emit('owBoss:killed', { id: BCFG.id, name: BCFG.name, place: PLACE }); } catch (e) {}
+    lastReward = { xp: BCFG.xp, copper, items, quest, t: time };
     return true;
   }
   function lootPouch(p) {
@@ -433,7 +546,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     e.alive = false; e.targetable = false; e.state = 'dead'; e.deadT = 0; e.hp = 0;
     if (targeting && targeting.current === e) { targeting.current = null; targeting.locked = false; }
     const by = [...e.contrib];
-    if (net.online()) net.send({ k: 'ow_b_dead', by, x: r2(e.x), z: r2(e.z), s: 0, f: e.slot });
+    if (net.online()) net.send({ k: NET_PFX + 'dead', by, x: r2(e.x), z: r2(e.z), s: 0, f: e.slot });
     rewardAdd(e, by);
   }
   function rewardAdd(e, by) {
@@ -471,33 +584,33 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   function hurtPlayer(q, raw, sx, sz, kind) {
     if (!q) return;
     if (q.me) hurtLocal(raw, sx, sz, kind);
-    else net.send({ k: 'ow_b_hurt', d: raw, x: r2(sx), z: r2(sz), c: kind }, q.nr);
+    else net.send({ k: NET_PFX + 'hurt', d: raw, x: r2(sx), z: r2(sz), c: kind }, q.nr);
   }
   const angDiff = (a, c) => Math.atan2(Math.sin(a - c), Math.cos(a - c));
   function inSweep(q) {
     const dx = q.x - b.x, dz = q.z - b.z, d = Math.hypot(dx, dz);
-    if (d > BOSS.sweepReach + b.radius * 0.6) return false;
+    if (d > BCFG.sweepReach + b.radius * 0.6) return false;
     return Math.abs(angDiff(Math.atan2(dx, dz), b.castYaw)) <= halfArc + 0.05;
   }
   function resolveSweep() {
     stats.sweeps++;
-    for (const q of players()) if (q.alive && inSweep(q)) hurtPlayer(q, BOSS.sweepDmg, b.x, b.z, 'sweep');
+    for (const q of players()) if (q.alive && inSweep(q)) hurtPlayer(q, BCFG.sweepDmg, b.x, b.z, 'sweep');
   }
   function resolveMire() {
     stats.mires++;
     const q = byNr(mire.nr);
     mire.on = false;
     if (!q || !q.alive) return;
-    if (Math.hypot(q.x - mire.x, q.z - mire.z) > BOSS.mireRadius) { if (q.me) fct(player.x, 2.0, player.z, 'Dodged', 'miss'); return; }
+    if (Math.hypot(q.x - mire.x, q.z - mire.z) > BCFG.mireRadius) { if (q.me) fct(player.x, 2.0, player.z, 'Dodged', 'miss'); return; }
     // dragged through the mire to Grist's feet, then the heavy hit
     const dx = b.x - q.x, dz = b.z - q.z, l = Math.hypot(dx, dz) || 1, tx = b.x - dx / l * 2.0, tz = b.z - dz / l * 2.0;
-    if (q.me) { player.x = tx; player.z = tz; hurtLocal(BOSS.mireDmg, b.x, b.z, 'mire'); }
-    else net.send({ k: 'ow_b_pull', x: r2(tx), z: r2(tz), d: BOSS.mireDmg, bx: r2(b.x), bz: r2(b.z) }, q.nr);
+    if (q.me) { player.x = tx; player.z = tz; hurtLocal(BCFG.mireDmg, b.x, b.z, 'mire'); }
+    else net.send({ k: NET_PFX + 'pull', x: r2(tx), z: r2(tz), d: BCFG.mireDmg, bx: r2(b.x), bz: r2(b.z) }, q.nr);
   }
   function resolveMelee(tgt) {
     if (!tgt || !tgt.alive) return;
-    if (dTo(b, tgt) - b.radius > BOSS.meleeRange + 0.4) return;
-    hurtPlayer(tgt, BOSS.meleeDmg, b.x, b.z, 'melee');
+    if (dTo(b, tgt) - b.radius > BCFG.meleeRange + 0.4) return;
+    hurtPlayer(tgt, BCFG.meleeDmg, b.x, b.z, 'melee');
   }
   function summon() {
     stats.whistles++;
@@ -514,17 +627,17 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
 
   function beginCast(kind, tgt) {
     b.cast = kind; b.castT = 0;
-    b.castDur = kind === 'sweep' ? BOSS.sweepTele : kind === 'mire' ? BOSS.mireTele : kind === 'whistle' ? 1.2 : BOSS.meleeTele;
+    b.castDur = kind === 'sweep' ? BCFG.sweepTele : kind === 'mire' ? BCFG.mireTele : kind === 'whistle' ? 1.2 : BCFG.meleeTele;
     if (tgt) b.castYaw = Math.atan2(tgt.x - b.x, tgt.z - b.z);
     if (kind === 'sweep') stats.sweepCasts = (stats.sweepCasts || 0) + 1;
     if (kind === 'mire') {
-      const ps = players().filter((q) => q.alive && dTo(b, q) <= BOSS.leashRadius);
+      const ps = players().filter((q) => q.alive && dTo(b, q) <= BCFG.leashRadius);
       const q = (tgt && Math.random() < 0.6) ? tgt : ps[Math.floor(Math.random() * ps.length)] || tgt;
       if (q) { mire.on = true; mire.nr = q.nr; mire.x = q.x; mire.z = q.z; if (q.me) ui.toast('Mire Drag — move out of the ring!'); }
       else { b.cast = ''; return; }
     }
     if (kind === 'whistle') summon();
-    callout = CAST_NAME[kind] || ''; calloutT = 2.2;
+    callout = B_CAST[kind] || ''; calloutT = 2.2;
   }
   function endCast(tgt) {
     const k = b.cast; b.cast = ''; b.castT = 0;
@@ -547,19 +660,23 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     if (!b.alive) {
       b.deadT += dt; deadClock += dt;
       if (b.deadT > 3.0) holder.visible = false;
-      const anyNear = players().some((q) => Math.hypot(q.x - HOME.x, q.z - HOME.z) < 24);
-      if (deadClock >= BOSS.respawn && !anyNear) respawnBoss();
+      if (timedActive && nextSpawnAt > 0) {
+        if (Date.now() >= nextSpawnAt) respawnBoss(true);
+      } else {
+        const anyNear = players().some((q) => Math.hypot(q.x - HOME.x, q.z - HOME.z) < 24);
+        if (deadClock >= BCFG.respawn && !anyNear) respawnBoss(false);
+      }
       return;
     }
     holder.visible = true;
     const ps = players();
     if (!fightOn) {
       // idle: HP reflects how many players stand at the cut (within 35 m), so the bar reads 2P / 2,240 before the pull
-      const nearN = ps.filter((q) => q.alive && Math.hypot(q.x - HOME.x, q.z - HOME.z) <= BOSS.scaleRange).length;
-      const wantN = Math.max(1, Math.min(BOSS.maxPlayers, nearN));
+      const nearN = ps.filter((q) => q.alive && Math.hypot(q.x - HOME.x, q.z - HOME.z) <= BCFG.scaleRange).length;
+      const wantN = Math.max(1, Math.min(BCFG.maxPlayers, nearN));
       if (wantN !== b.players) { b.players = wantN; b.maxHp = scaledMax(wantN); b.hp = b.maxHp; }
       b.moving = false;
-      const near = ps.filter((q) => q.alive && dTo(b, q) <= BOSS.aggroRadius);
+      const near = ps.filter((q) => q.alive && dTo(b, q) <= BCFG.aggroRadius);
       if (near.length) { startFight('proximity'); for (const q of near) participants.add(q.nr); refreshScale(); }
       return;
     }
@@ -567,20 +684,20 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     // the boss and the cut) for 6 s stops counting, so HP scales back down. HP% is preserved both ways (refreshScale).
     pullGrace = Math.max(0, pullGrace - dt);
     let changed = false;
-    for (const q of ps) if (q.alive && dTo(b, q) <= BOSS.scaleRange && !participants.has(q.nr)) { participants.add(q.nr); goneT.delete(q.nr); changed = true; }
+    for (const q of ps) if (q.alive && dTo(b, q) <= BCFG.scaleRange && !participants.has(q.nr)) { participants.add(q.nr); goneT.delete(q.nr); changed = true; }
     for (const nr of [...participants]) {
       const q = ps.find((x) => x.nr === nr);
-      const present = !!q && q.alive && (dTo(b, q) <= BOSS.scaleRange || Math.hypot(q.x - HOME.x, q.z - HOME.z) <= BOSS.scaleRange);
+      const present = !!q && q.alive && (dTo(b, q) <= BCFG.scaleRange || Math.hypot(q.x - HOME.x, q.z - HOME.z) <= BCFG.scaleRange);
       if (present) { goneT.delete(nr); continue; }
       const g = (goneT.get(nr) || 0) + dt; goneT.set(nr, g);
       if (g >= 6 && participants.size > 1) { participants.delete(nr); goneT.delete(nr); changed = true; }
     }
     if (changed) refreshScale();
     // leash / wipe: nobody alive near the cut -> reset cleanly
-    const aliveNear = ps.some((q) => q.alive && (dTo(b, q) <= BOSS.leashRadius || Math.hypot(q.x - HOME.x, q.z - HOME.z) <= BOSS.leashRadius));
+    const aliveNear = ps.some((q) => q.alive && (dTo(b, q) <= BCFG.leashRadius || Math.hypot(q.x - HOME.x, q.z - HOME.z) <= BCFG.leashRadius));
     if (!aliveNear) { leashT += dt; if (leashT > 4) { resetBoss('leash'); return; } } else leashT = 0;
     const dh = Math.hypot(b.x - HOME.x, b.z - HOME.z);
-    if (dh > BOSS.leashRadius + 8) { resetBoss('leash'); return; }
+    if (dh > BCFG.leashRadius + 8) { resetBoss('leash'); return; }
     const tgt = pickThreat();
     if (!tgt) { b.moving = false; return; }
     const dp = dTo(b, tgt);
@@ -600,13 +717,13 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     castCd -= dt;
     // phase triggers: Whistle Up the Pack at 70% and 35%
     const frac = b.hp / b.maxHp;
-    if (b.whistleN < BOSS.whistleAt.length && frac <= BOSS.whistleAt[b.whistleN]) { b.whistleN++; beginCast('whistle', tgt); return; }
+    if (b.whistleN < BCFG.whistleAt.length && frac <= BCFG.whistleAt[b.whistleN]) { b.whistleN++; beginCast('whistle', tgt); return; }
     if (castCd <= 0) {
-      if (cd.mire <= 0 && ps.some((q) => q.alive && dTo(b, q) <= BOSS.leashRadius)) { cd.mire = BOSS.mireEvery + rnd(0, 3); beginCast('mire', tgt); return; }
-      if (cd.sweep <= 0 && dp <= BOSS.sweepReach + 1.2) { cd.sweep = 6.5 + rnd(0, 2); beginCast('sweep', tgt); return; }
-      if (cd.melee <= 0 && dp - b.radius <= BOSS.meleeRange) { cd.melee = BOSS.meleeCd + rnd(0, 0.5); beginCast('melee', tgt); return; }
+      if (cd.mire <= 0 && ps.some((q) => q.alive && dTo(b, q) <= BCFG.leashRadius)) { cd.mire = BCFG.mireEvery + rnd(0, 3); beginCast('mire', tgt); return; }
+      if (cd.sweep <= 0 && dp <= BCFG.sweepReach + 1.2) { cd.sweep = 6.5 + rnd(0, 2); beginCast('sweep', tgt); return; }
+      if (cd.melee <= 0 && dp - b.radius <= BCFG.meleeRange) { cd.melee = BCFG.meleeCd + rnd(0, 0.5); beginCast('melee', tgt); return; }
     }
-    if (dp - b.radius > BOSS.meleeRange - 0.5) { b.state = 'chase'; moveBoss(tgt.x, tgt.z, BOSS.speed, dt); } else b.state = 'attack';
+    if (dp - b.radius > BCFG.meleeRange - 0.5) { b.state = 'chase'; moveBoss(tgt.x, tgt.z, BCFG.speed, dt); } else b.state = 'attack';
   }
 
   // adds AI (master)
@@ -651,20 +768,22 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     return {
       x: r2(b.x), z: r2(b.z), y: r2(b.yaw), hp: r2(b.hp), mh: b.maxHp, a: b.alive ? 1 : 0, st: b.state, p: b.players, t: b.tgtNr || 0, m: b.moving ? 1 : 0,
       c: b.cast || '', ct: r2(b.castT), cd: r2(b.castDur), cy: r2(b.castYaw), w: b.whistleN, fo: fightOn ? 1 : 0,
+      ta: timedActive ? 1 : 0, ri: (timedActive && nextSpawnAt > 0) ? Math.max(0, Math.ceil((nextSpawnAt - Date.now()) / 1000)) : 0,
       mr: mire.on ? [mire.nr, r2(mire.x), r2(mire.z)] : 0,
       adds: adds.map((e) => [e.active ? 1 : 0, e.alive ? 1 : 0, r2(e.x), r2(e.z), r2(e.yaw), r2(e.hp), r2(e.windup), e.moving ? 1 : 0, e.state]),
     };
   }
-  function pushSnap() { if (net.online() && isAuth()) { stats.snapsSent++; net.send({ k: 'ow_b_snap', b: snapshot() }); } }
+  function pushSnap() { if (net.online() && isAuth()) { stats.snapsSent++; net.send({ k: NET_PFX + 'snap', b: snapshot() }); } }
   function applySnap(s) {
     stats.snapsRecv++; lastSnapAt = simNow; takeover = false;
     const wasAlive = b.alive;
     if (!s.a && wasAlive) remoteKillBoss(null, s.x, s.z);
     if (s.a && !wasAlive) { b.alive = true; b.targetable = true; b.deadT = 0; rewardedHere = false; holder.visible = true; if (rend && rend.reset) rend.reset(); }
+    if (s.ta != null) { timedActive = !!s.ta; nextSpawnAt = (timedActive && s.ri > 0) ? (Date.now() + s.ri * 1000) : 0; }
     if (s.a && s.hp < b.hp - 0.05) b.hitFlash = 0.15;
     b.hp = s.a ? s.hp : 0; b.maxHp = s.mh; b.players = s.p || 1; b.tgtNr = s.t || 0; b.moving = !!s.m; b.state = s.a ? s.st : 'dead';
     b.awake = b.state === 'chase' || b.state === 'attack';
-    if (s.c && s.c !== b.cast) { b.cast = s.c; b.castT = s.ct; callout = CAST_NAME[s.c] || ''; calloutT = 2.2; if (s.c === 'mire' && s.mr && s.mr[0] === net.myNr()) ui.toast('Mire Drag — move out of the ring!'); }
+    if (s.c && s.c !== b.cast) { b.cast = s.c; b.castT = s.ct; callout = B_CAST[s.c] || ''; calloutT = 2.2; if (s.c === 'mire' && s.mr && s.mr[0] === net.myNr()) ui.toast('Mire Drag — move out of the ring!'); }
     else if (!s.c) b.cast = '';
     b.castDur = s.cd; b.castYaw = s.cy; b.whistleN = s.w;
     // remember the master's fight flag so a client promoted to master (old master left) resumes the fight instead of idling
@@ -687,25 +806,26 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   }
   function wasAliveSync(e) { return e.nx != null; }
   function onMsg(d, nr) {
-    if (!d || typeof d.k !== 'string' || d.k.indexOf('ow_b_') !== 0) return false;
+    if (!d || typeof d.k !== 'string' || d.k.indexOf(NET_PFX) !== 0) return false;
     switch (d.k) {
-      case 'ow_b_snap': if (!isAuth() && d.b) applySnap(d.b); break;
-      case 'ow_b_hit': {
+      case NET_PFX + 'snap': if (!isAuth() && d.b) applySnap(d.b); break;
+      case NET_PFX + 'spawn': showBossAnnouncement(d.name || BCFG.name, d.place || PLACE); break;
+      case NET_PFX + 'hit': {
         if (!isAuth()) break;
         const e = d.f >= 0 ? adds[d.f] : b; if (!e || !e.alive) break;
         const dmg = d.b ? mitigate(e, +d.d || 0) : Math.min(5000, +d.d || 0);
         applyDamage(e, dmg, { crit: !!d.c, cls: d.s || '', by: nr, source: 'remote' });
         break;
       }
-      case 'ow_b_dead': {
+      case NET_PFX + 'dead': {
         const by = Array.isArray(d.by) ? d.by : [];
         if (d.s) remoteKillBoss(by, d.x, d.z);
         else { const e = adds[d.f]; if (e) { if (e.alive) { e.alive = false; e.targetable = false; e.state = 'dead'; e.deadT = 0; } rewardAdd(e, by); } }
         break;
       }
-      case 'ow_b_hurt': hurtLocal(+d.d || 0, +d.x, +d.z, d.c); break;
-      case 'ow_b_pull': if (player.alive) { player.x = +d.x; player.z = +d.z; hurtLocal(+d.d || 0, +d.bx, +d.bz, 'mire'); } break;
-      case 'ow_b_hello': if (isAuth()) pushSnap(); break;
+      case NET_PFX + 'hurt': hurtLocal(+d.d || 0, +d.x, +d.z, d.c); break;
+      case NET_PFX + 'pull': if (player.alive) { player.x = +d.x; player.z = +d.z; hurtLocal(+d.d || 0, +d.bx, +d.bz, 'mire'); } break;
+      case NET_PFX + 'hello': if (isAuth()) pushSnap(); break;
     }
     return true;
   }
@@ -745,7 +865,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     }
     // boss bar: only within engagement range and while he stands
     const pd = Math.hypot(b.x - player.x, b.z - player.z);
-    const show = b.alive && pd <= BOSS.engageRange;
+    const show = b.alive && pd <= BCFG.engageRange;
     bar.style.display = show ? 'block' : 'none';
     if (show) {
       bar.querySelector('.hp i').style.width = (100 * b.hp / b.maxHp).toFixed(1) + '%';
@@ -780,7 +900,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       // promoted to master: continue the fight the old master was running
       if (b.alive && (replicaFight || b.state === 'chase' || b.state === 'attack' || b.hp < b.maxHp - 0.5)) {
         fightOn = true; b.awake = true; leashT = 0;
-        for (const q of players()) if (q.alive && dTo(b, q) <= BOSS.scaleRange) participants.add(q.nr);
+        for (const q of players()) if (q.alive && dTo(b, q) <= BCFG.scaleRange) participants.add(q.nr);
         refreshScale();
       }
       takeover = false;
@@ -803,7 +923,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     const online = net.online();
     if (online && !wasOnline) helloT = 0.5;
     wasOnline = online;
-    if (online && !isAuth() && helloT > 0) { helloT -= dt; if (helloT <= 0) { net.send({ k: 'ow_b_hello' }, 'master'); helloT = lastSnapAt > 0 ? 0 : 2; } }
+    if (online && !isAuth() && helloT > 0) { helloT -= dt; if (helloT <= 0) { net.send({ k: NET_PFX + 'hello' }, 'master'); helloT = lastSnapAt > 0 ? 0 : 2; } }
     snapT += dt;
     if (online && isAuth() && snapT >= 0.125) { snapT = 0; if (!mp.remotes || mp.remotes.size) pushSnap(); }
     for (let i = pouches.length - 1; i >= 0; i--) {
@@ -814,9 +934,18 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     updateVisuals(dt);
   }
 
+  function getMapMarker() {
+    return {
+      id: BCFG.id, name: BCFG.name, place: PLACE, x: HOME.x, z: HOME.z, level: BCFG.level,
+      kind: 'group', alive: b.alive, timed: timedActive || checkQuestDone(),
+      respawnInSec: b.alive ? 0 : Math.max(0, Math.ceil(remainingRespawnSec())),
+    };
+  }
+
   return {
-    update, boss: b, adds, home: HOME, registerBossRenderer, registerTelegraphStyle,
+    update, boss: b, adds, home: HOME, place: PLACE, getMapMarker, registerBossRenderer, registerTelegraphStyle,
     state: () => ({
+      id: BCFG.id, name: BCFG.name, place: PLACE, timedActive, questDone: checkQuestDone(), respawnInSec: Math.ceil(remainingRespawnSec()), lastAnnouncement: lastAnnounce,
       auth: isAuth(), alive: b.alive, hp: Math.round(b.hp), maxHp: b.maxHp, players: b.players, state: b.state, cast: b.cast, castT: r2(b.castT),
       x: r2(b.x), z: r2(b.z), tgt: b.tgtNr, me: net.myNr(), fightOn, takeover, whistleN: b.whistleN, mire: mire.on ? { nr: mire.nr, x: r2(mire.x), z: r2(mire.z) } : null,
       threat: [...threat.entries()].map(([nr, t]) => ({ nr, total: Math.round(t.total), recent: Math.round(t.recent) })),
@@ -828,7 +957,9 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     debug: {
       damage(amount, by) { const e = b; if (!isAuth()) return false; return applyDamage(e, amount, { by: by != null ? by : net.myNr(), source: 'debug' }); },
       setFrac(f) { if (isAuth()) b.hp = Math.max(1, Math.round(b.maxHp * f)); },
-      reset() { if (isAuth()) { if (!b.alive) respawnBoss(); else resetBoss('debug'); } },
+      reset() { if (isAuth()) { if (!b.alive) respawnBoss(false); else resetBoss('debug'); } },
+      kill(by) { if (!isAuth() || !b.alive) return false; return applyDamage(b, b.hp + 9999, { by: by != null ? by : net.myNr(), source: 'debug' }); },
+      setRespawnSec(sec) { if (!isAuth() || b.alive) return false; timedActive = true; nextSpawnAt = Date.now() + Math.max(0, Number(sec) || 0) * 1000; saveBossTimer(BCFG.id, nextSpawnAt); pushSnap(true); return true; },
       cast(kind) { if (isAuth() && b.alive) { const t = pickThreat(); b.cast = ''; beginCast(kind, t); } },
     },
   };

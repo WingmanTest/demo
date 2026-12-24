@@ -36,6 +36,7 @@ import { createStoryVein } from 'sh/story_vein';
 import { createSocial } from 'sh/mmo_social';
 import { createOwCombat } from 'sh/ow_combat';
 import { createOwBoss } from 'sh/ow_boss';
+import { getExtraZoneBosses } from 'sh/zone_templates';
 import { createCorrickFill } from 'sh/corrick_fill';
 
 function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui) {
@@ -203,6 +204,32 @@ async function boot() {
   let corrickFill = null;
   if (isOpenWorld && owCombat && rpg) { try { corrickFill = createCorrickFill({ world: ow, roadCast: roadStops?.cast, gfx, level, player, camera, ui, rpg, owCombat, navMap, mp }); } catch (e) { console.warn('[corrick fill] skipped:', e); } }
   window.__game.corrickFill = corrickFill;
+  // Extra Z1 group bosses (Darragh Pell at Millrun — pill placeholder + 10-min rolling timer after quest)
+  const extraBosses = [];
+  if (isOpenWorld && owCombat && rpg && skills) {
+    for (const bdef of getExtraZoneBosses('Z1')) {
+      try {
+        const qId = bdef.config && bdef.config.questId;
+        const inst = createOwBoss({
+          gfx, level, player, camera, ui, rpg, skills, foes, targeting, owCombat, storyVein, mp,
+          bossDef: bdef,
+          isQuestDone: qId ? () => !!(corrickFill && corrickFill.isQuestDone && corrickFill.isQuestDone(qId)) : null,
+          onBossKilled: (id) => (corrickFill && corrickFill.onBossKilled ? corrickFill.onBossKilled(id) : null),
+        });
+        extraBosses.push(inst);
+      } catch (e) { console.warn('[ow extra boss] skipped:', e); }
+    }
+  }
+  window.__game.owBoss2 = extraBosses[0] || null;
+  window.__game.owBosses = [owBoss, ...extraBosses].filter(Boolean);
+  if (navMap && navMap.setBossSource) {
+    navMap.setBossSource(() => {
+      const list = [];
+      for (const gb of window.__game.owBosses) if (gb && gb.getMapMarker) list.push(gb.getMapMarker());
+      if (owCombat && owCombat.getMiniBosses) list.push(...owCombat.getMiniBosses());
+      return list;
+    });
+  }
   try { footsteps = createFootsteps({ music, player, ui, isOpenWorld, qs: DBG.qs }); window.__game.footsteps = footsteps; } catch (e) { console.warn('[footsteps] skipped:', e); }
   let sfx = null;
   try { sfx = createAudioSfx({ music, footsteps, player, isOpenWorld, qs: DBG.qs }); window.__game.sfx = sfx; } catch (e) { console.warn('[sfx] skipped:', e); }
@@ -346,6 +373,7 @@ async function boot() {
     if (social) social.update();
     if (owCombat && !dlg) owCombat.update(dt);
     if (owBoss) owBoss.update(dt);
+    for (const eb of extraBosses) eb.update(dt);
     if (corrickFill) corrickFill.update(dt, time);
     for (const f of foes.list) {
       const b = bars.get(f); if (!b) continue;   // open-world enemies draw their own nameplates (ow_combat.js)
