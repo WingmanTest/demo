@@ -55,6 +55,43 @@ export function burdenPresentation({ gfx, level, player: p, skills, enemies }) {
   }
   const ground = (o, a, r, h) => at(o.x + sin(a) * r, o.z + cos(a) * r, h);
   const handles = (id) => Object.hasOwn(skills15, id);
+  // Other players' casts (multiplayer): drawn with the same code and batches, anchored to that remote player.
+  const remotes = new Map();
+  function remoteFor(r) {
+    let st = remotes.get(r);
+    if (!st) {
+      st = { pending: [], active: null, guard: null, rig: null, pose: null };
+      remotes.set(r, st);
+    }
+    return st;
+  }
+  function castRemote(r, { skillId, tx, tz, marks }) {
+    if (!handles(skillId) || !r) return;
+    const st = remoteFor(r);
+    const [kind, hit, duration, radius, color] = skills15[skillId];
+    const hasT = kind !== 'brace' && Number.isFinite(tx) && Number.isFinite(tz);
+    const victim = hasT ? at(tx, tz) : at(r.x, r.z);
+    const yaw = hasT ? Math.atan2(victim.x - r.x, victim.z - r.z) : r.yaw;
+    const fx = {
+      kind, hit, duration, radius, color, yaw, victim,
+      age: 0, tp: r.tp, who: r,
+      marks: (Array.isArray(marks) ? marks : []).filter((m) => Array.isArray(m) && Number.isFinite(m[0]) && Number.isFinite(m[1])).map((m) => at(m[0], m[1], Number.isFinite(m[2]) ? m[2] : 0.6)),
+      trail: [], center: null, rifts: [], chips: [],
+    };
+    if (kind === 'brace') st.guard = { age: 0, tp: r.tp, ratio: 1, pulse: 0 };
+    st.pending.push(fx);
+    st.active = fx;
+    if (st.pending.length > 4) st.pending.shift();
+  }
+  // a remote player's shield: shown while that player's snapshot says their Bulwark is up (same fragments, same fade rules)
+  function remoteShield(r) {
+    const st = remotes.get(r);
+    const on = r.bw > 0 && r.alive;
+    if (!on) { if (st) st.guard = null; return null; }
+    const s = st || remoteFor(r);
+    if (!s.guard || s.guard.tp !== r.tp) s.guard = { age: 0, tp: r.tp, ratio: 1, pulse: 0 };
+    return s;
+  }
   function cast({ skillId, target, targets }) {
     if (!handles(skillId)) return;
     const [kind, hit, duration, radius, color] = skills15[skillId];
@@ -70,6 +107,7 @@ export function burdenPresentation({ gfx, level, player: p, skills, enemies }) {
       victim,
       age: 0,
       tp: p.tpN,
+      who: p,
       marks: enemies.filter((e) => targets.includes(e.id)).map((e) => at(e.x, e.z, e.height * 0.52)),
       trail: [],
       center: null,
@@ -86,7 +124,7 @@ export function burdenPresentation({ gfx, level, player: p, skills, enemies }) {
     const { kind: k, radius: R, yaw } = fx;
     const ult = k === 'fall',
       swell = k === 'swell';
-    const o = (fx.center = k === 'anvil' ? fx.victim : ground(at(p.x, p.z), yaw, swell ? 1.05 : 0.88));
+    const o = (fx.center = k === 'anvil' ? fx.victim : ground(at(fx.who.x, fx.who.z), yaw, swell ? 1.05 : 0.88));
     const count = ult ? 11 : swell ? 9 : 7;
     for (let j = 0; j < count; j++) {
       const a = yaw + ((j + 0.36 * hash(j + 71)) * TAU) / count;
@@ -262,7 +300,7 @@ export function burdenPresentation({ gfx, level, player: p, skills, enemies }) {
       }
     if (k === 'fall' && t < hit) {
       const u = t / hit,
-        base = at(p.x, p.z);
+        base = at(fx.who.x, fx.who.z);
       for (let i = 0; i < 27; i++) {
         const a = 2.4 * i + u * 0.32,
           r = (1.48 + 0.83 * hash(i)) * (1 - 0.58 * u);
@@ -292,21 +330,20 @@ export function burdenPresentation({ gfx, level, player: p, skills, enemies }) {
   }
   // The ward has an open crown and gaps between the fragments. Its strength
   // tracks remaining Bulwark absorb, even on ticks with no damage to HP.
-  function ward(dt) {
-    const shield = skills.getEffects('player').find((b) => b.id === 'bulwark' && b.absorb > 0);
-    if (!shield || guard.tp !== p.tpN || !p.alive) {
-      guard = null;
+  function ward(dt, c = p, g = guard, shield = skills.getEffects('player').find((b) => b.id === 'bulwark' && b.absorb > 0), drop = () => { guard = null; }) {
+    if (!shield || g.tp !== (c.tpN !== undefined ? c.tpN : c.tp) || !c.alive) {
+      drop();
       return;
     }
     const fraction = shield.absorb / Math.max(1, shield.absorbMax);
-    if (fraction < guard.ratio) guard.pulse = 1;
-    guard.ratio = fraction;
-    guard.pulse = Math.max(0, guard.pulse - 4.6 * dt);
-    const t = (guard.age += dt),
+    if (fraction < g.ratio) g.pulse = 1;
+    g.ratio = fraction;
+    g.pulse = Math.max(0, g.pulse - 4.6 * dt);
+    const t = (g.age += dt),
       charge = smooth(t, 0, 0.18);
-    const power = Math.max(1 - smooth(t, 0.32, 0.86), guard.pulse);
+    const power = Math.max(1 - smooth(t, 0.32, 0.86), g.pulse);
     const strength = (0.21 + 0.79 * power) * charge * (0.38 + 0.62 * fraction);
-    const o = at(p.x, p.z);
+    const o = at(c.x, c.z);
     for (let i = 0; i < 8; i++) {
       const f = (i * PI) / 4 + 0.13 * sin(t * 1.74) + 0.05;
       const radius = 0.65 + 0.22 * charge + power * 0.045 * sin(15 * t);
@@ -347,8 +384,39 @@ export function burdenPresentation({ gfx, level, player: p, skills, enemies }) {
       }
     }
   }
-  function update(dt) {
-    if (!pending.length && !guard && !active) return;
+  function updateRemote(dt, r, st) {
+    if (r.rig !== st.rig) {
+      st.pose?.restore();
+      st.rig = r.rig;
+      st.pose = st.rig && motion(st.rig);
+    }
+    if (st.active) {
+      const a = st.active;
+      if (r.tp !== a.tp || !r.alive || r.dodging || r.atk.active || r.hitReact > 0)
+        st.active = null;
+      else if (st.pose && st.pose.pose(a.kind, a.age + dt, tip)) {
+        if (a.kind !== 'brace' && a.age < a.hit + 0.046) {
+          if (a.trail.length >= 18) a.trail.shift();
+          a.trail.push(tip.clone());
+        }
+      } else st.active = null;
+    }
+    for (let i = st.pending.length - 1; i >= 0; i--) {
+      const f = st.pending[i];
+      f.age += dt;
+      if (f.tp !== r.tp || f.age > f.duration) {
+        st.pending.splice(i, 1);
+        continue;
+      }
+      if (f.kind !== 'brace') strike(f);
+    }
+    const g = remoteShield(r);
+    if (g && g.guard) { const f = Math.max(0, Math.min(1, r.bwf || 0)); ward(dt, r, g.guard, { absorb: f, absorbMax: 1 }, () => { g.guard = null; }); }
+  }
+  function update(dt, others) {
+    if (others) for (const r of remotes.keys()) if (!others.includes(r)) { remotes.get(r).pose?.restore(); remotes.delete(r); }
+    const anyRemote = [...remotes.values()].some((st) => st.pending.length || st.guard || st.active) || (others ? others.some((r) => r && r.have && r.bw > 0) : false);
+    if (!pending.length && !guard && !active && !anyRemote) return;
     index = 0;
     right.setFromMatrixColumn(gfx.camera.matrixWorld, 0);
     up.setFromMatrixColumn(gfx.camera.matrixWorld, 1);
@@ -377,8 +445,10 @@ export function burdenPresentation({ gfx, level, player: p, skills, enemies }) {
       if (f.kind !== 'brace') strike(f);
     }
     if (guard) ward(dt);
+    if (others) for (const [r, st] of remotes) updateRemote(dt, r, st);
+    if (others) for (const r of others) if (r && r.have && r.bw > 0 && !remotes.has(r)) updateRemote(dt, r, remoteFor(r));
     ink.finish();
     fire.finish();
   }
-  return { handles, cast, update, restore: () => pose?.restore() };
+  return { handles, cast, castRemote, update, restore: () => pose?.restore() };
 }

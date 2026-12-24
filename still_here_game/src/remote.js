@@ -43,7 +43,7 @@ export class RemotePlayer {
     this.stream.sample(m.ts, now);
     const last = this.buf[this.buf.length - 1];
     if (last && last.tp !== m.tp) this.buf.length = 0;   // teleport / respawn: don't slide across the map
-    this.buf.push({ t: m.ts, x: m.x, z: m.z, yaw: m.y, s: m.s, hp: m.h, mh: m.m, an: m.a, ai: m.i, dn: m.d, hn: m.n, sn: m.k, sid: m.q, tp: m.tp });
+    this.buf.push({ t: m.ts, x: m.x, z: m.z, yaw: m.y, s: m.s, hp: m.h, mh: m.m, an: m.a, ai: m.i, dn: m.d, hn: m.n, sn: m.k, sid: m.q, tp: m.tp, sk: m.sk, tx: m.tx, tz: m.tz, mk: m.mk, bw: m.bw, bf: m.bf });
     if (this.buf.length > 40) this.buf.shift();
   }
 
@@ -57,14 +57,20 @@ export class RemotePlayer {
   applyDiscrete(a, ctx) {
     const first = !this.applied; this.applied = a;
     this.state = PSTATE[a.s] || 'normal'; this.hp = a.hp; this.maxHp = a.mh || this.maxHp;
-    if (first) { this.atkN = a.an; this.dn = a.dn; this.hn = a.hn; this.sn = a.sn; this.tp = a.tp; this.animN.dodge = a.dn; this.animN.hit = a.hn; return; }
+    if (first) { this.atkN = a.an; this.dn = a.dn; this.hn = a.hn; this.sn = a.sn; this.tp = a.tp; this.animN.dodge = a.dn; this.animN.hit = a.hn; this.bw = a.bw ? 1 : 0; this.bwf = a.bf || 0; return; }
     if (a.an !== this.atkN) {
       this.atkN = a.an; const s = this.cfg.attack.combo[a.ai];
       if (s) { this.atk.n++; this.atk.idx = a.ai; this.atk.stats = s; this.atk.t = 0; this.atk.active = true; this.atk.hitDone = false; }
     }
     if (a.dn !== this.dn) { this.dn = a.dn; this.animN.dodge++; this.dodgeEl = 0; this.atk.active = false; }
     if (a.hn !== this.hn) { this.hn = a.hn; this.animN.hit++; this.hitReact = 0.36; this.flash = 0.18; this.atk.active = false; }
-    if (a.sn !== this.sn) { this.sn = a.sn; const d = CFG.skills[a.sid]; if (d) this.g.tele.flashArc(this.x, this.z, this.yaw, d.reach, 90); }
+    this.bw = a.bw ? 1 : 0; this.bwf = a.bf || 0;
+    if (a.sn !== this.sn) {
+      this.sn = a.sn;
+      // open-world skill art (burden15) is drawn for this remote player by ow_combat; older clients only sent the slot, which keeps the generic arc
+      if (a.sk) this.skillCast = { n: (this.skillCast ? this.skillCast.n : 0) + 1, id: a.sk, sid: a.sid, tx: a.tx, tz: a.tz, mk: a.mk };
+      else { const d = CFG.skills[a.sid]; if (d) this.g.tele.flashArc(this.x, this.z, this.yaw, d.reach, 90); }
+    }
     this.tp = a.tp;
     if (this.state !== 'normal') this.atk.active = false;
   }

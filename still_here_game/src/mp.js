@@ -30,6 +30,14 @@ export class Multiplayer {
     this.sk = { n: 0, id: 'c1' }; this.lastSent = null; this.lastSendT = 0; this.lastFoeT = 0; this.sc = { x: 0, y: 0, vis: false };
     this.statT = 0; this.chip = $('netstat'); this.joinedOnce = false; this.stats = { sentP: 0, sentF: 0, recvP: 0, recvF: 0, hitsSent: 0, hitsApplied: 0 };
     bus.on('skillUsed', (d) => { this.sk.n = (this.sk.n + 1) & 255; this.sk.id = d.id; });
+    // open-world casts: remember the real skill id, its target and the enemies it hit, so other clients can draw the same effect
+    bus.on('owCombat:skillCast', (d) => {
+      if (!d) return;
+      this.sk.real = d.skillId || '';
+      this.sk.tx = d.target && Number.isFinite(d.target.x) ? r2(d.target.x) : null;
+      this.sk.tz = d.target && Number.isFinite(d.target.z) ? r2(d.target.z) : null;
+      this.sk.mk = Array.isArray(d.targets) ? d.targets.map((id) => this.foes.list.find((f) => f.id === id)).filter(Boolean).slice(0, 8).map((f) => [r2(f.x), r2(f.z), r2((f.height || 1.2) * 0.52)]) : [];
+    });
     const net = this.net;
     net.onJoined = () => this.onJoined();
     net.onActorJoin = (a) => this.onActorJoin(a);
@@ -168,7 +176,7 @@ export class Multiplayer {
   // ---------------------------------------------------------------- send
   sendPlayer(now, force) {
     const p = this.player;
-    const m = { ts: now, x: r2(p.x), z: r2(p.z), y: r2(p.yaw), s: Math.max(0, PSTATE.indexOf(p.state)), h: Math.round(p.hp), m: p.maxHp, a: p.atk.n & 255, i: p.atk.idx, d: p.animN.dodge & 255, n: p.animN.hit & 255, k: this.sk.n, q: this.sk.id, tp: (p.tpN || 0) & 255 };
+    const m = { ts: now, x: r2(p.x), z: r2(p.z), y: r2(p.yaw), s: Math.max(0, PSTATE.indexOf(p.state)), h: Math.round(p.hp), m: p.maxHp, a: p.atk.n & 255, i: p.atk.idx, d: p.animN.dodge & 255, n: p.animN.hit & 255, k: this.sk.n, q: this.sk.id, tp: (p.tpN || 0) & 255, sk: this.sk.real || '', tx: this.sk.tx, tz: this.sk.tz, mk: this.sk.mk || [], bw: p.bwNet ? 1 : 0, bf: p.bwNet ? r2(p.bwFrac || 0) : 0 };
     this.lastSent = m; this.lastSendT = now; this.stats.sentP++;
     this.net.send(EV.PLAYER, m);
   }

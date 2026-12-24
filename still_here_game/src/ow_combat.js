@@ -1,4 +1,4 @@
-import { burdenPresentation } from './burden15.js?v=1';
+import { burdenPresentation } from './burden15.js?v=2remote';
 import { dressRoad } from './encounter15.js?v=1';
 // Still Here open-world combat, skills & loot loop (open world only, ?world=1). Self-contained in this module so Astra's
 // Phase 15 (enemy models, animations, combat VFX) and Phase 20 (HUD, inventory, equipment, menus) can replace the placeholder
@@ -10,6 +10,7 @@ import { dressRoad } from './encounter15.js?v=1';
 // brush", "a stray's teeth"). Currency: copper / silver / gold through rpg.js (100c = 1s, 100s = 1g).
 import * as THREE from 'three';
 import { bus } from 'sh/events';
+import { CFG } from 'sh/config';
 import { formatCoin } from 'sh/rpg';
 import { getMergedEnemyKinds, getAllCamps, getAllSafeSpots } from 'sh/zone_templates';
 
@@ -467,7 +468,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     // Keep the existing lunge and skill events. Only replace the generic arc for supported casts.
     try { if (ctxRef && player.useSkill) { const keep = player.skillCd[slot]; player.skillCd[slot] = 0; player.useSkill(slot, ctxRef, !art.handles(s.id)); player.skillCd[slot] = keep || 0; } } catch (e) { /* visual only */ }
     if (player.onSkillTap) player.onSkillTap();   // auto-attack weaves around the skill even if the visual skill hook bailed (e.g. mid-dodge)
-    emit('skillCast', { slot, skillId: s.id, name: s.name, skill: s, target, targets: ids, result: res });
+    emit('skillCast', { slot, skillId: s.id, name: s.name, skill: s, target, targets: ids, result: res });   // mp.js relays the skill id to other players
     return res;
   }
   const flashUntil = {};
@@ -834,7 +835,21 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     updatePlates();
     updateFcts(dt);
     updateButtons();
-    art.update(dt);
+    // other players' skill effects: same art as our own casts, anchored to their character
+    let others = null;
+    if (net.h && net.h.remotes) {
+      others = net.h.remotes();
+      for (const r of others) {
+        const c = r.skillCast;
+        if (c && c.n !== r.skillSeen) { r.skillSeen = c.n; if (r.have) {
+            if (art.handles(c.id)) art.castRemote(r, { skillId: c.id, tx: c.tx, tz: c.tz, marks: c.mk });
+            else { const d = CFG.skills[c.sid]; if (d && r.g && r.g.tele) r.g.tele.flashArc(r.x, r.z, r.yaw, d.reach, 90); }   // skills without open-world art (e.g. Carry On) keep the generic arc other players saw before
+          } }
+      }
+      const sh = skills ? skills.getEffects('player').find((b) => b.id === 'bulwark' && b.absorb > 0) : null;
+      player.bwNet = sh ? 1 : 0; player.bwFrac = sh ? sh.absorb / Math.max(1, sh.absorbMax) : 0;
+    }
+    art.update(dt, others);
   }
 
   const api = {

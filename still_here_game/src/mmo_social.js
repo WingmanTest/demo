@@ -171,7 +171,8 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   let myName = loadPlayerName();
   let partyId = lsGet(PARTY_KEY) || ''; let hadParty = false;
   const saveParty = () => lsSet(PARTY_KEY, partyId || null);
-  const myLevel = () => { try { return rpg && rpg.getState ? (rpg.getState().level | 0) || 1 : 1; } catch (e) { return 1; } };
+  // the RPG engine exposes getLevel()/getSnapshot(), not getState(): reading getState always fell back to 1, so every other player saw "Lv 1"
+  const myLevel = () => { try { if (!rpg) return 1; if (rpg.getLevel) return (rpg.getLevel() | 0) || 1; if (rpg.getSnapshot) return (rpg.getSnapshot().level | 0) || 1; return rpg.getState ? (rpg.getState().level | 0) || 1 : 1; } catch (e) { return 1; } };
   const myClass = () => { try { return skills && skills.getClass ? skills.getClass() : ''; } catch (e) { return ''; } };
   const meta = new Map();           // actorNr -> { name, level, classId, hp, maxHp, partyId, t }
   const gone = new Map();           // actorNr -> time it vanished (party grace across room re-joins)
