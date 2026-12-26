@@ -384,7 +384,30 @@ export function burdenPresentation({ gfx, level, player: p, skills, enemies }) {
       }
     }
   }
-  function updateRemote(dt, r, st) {
+  // Preserve the caster animation and impact time. In a crowd, draw just the
+  // weapon edge and a small contact burst above the ground. No second floor
+  // warning, debris field or full screen flash over a real enemy attack.
+  function echo(f) {
+    const t=f.age-f.hit, path=f.trail;
+    if(t<.14)for(let i=Math.max(1,path.length-5);i<path.length;i++){
+      const a=path[i-1],b=path[i];
+      if(a.distanceToSquared(b)<4)fire.edge(a,b,.017,.041,f.color,.46*(1-smooth(t,0,.14)));
+    }
+    if(t<0||t>.32)return;
+    const u=t/.32, strength=.64*(1-u);
+    if(!f.center) f.center=f.kind==='fall'||f.kind==='swell'
+      ? ground(at(f.who.x,f.who.z),f.yaw,.91) : f.victim;
+    const n=f.kind==='cross'?3:7;
+    for(let j=0;j<n;j++){
+      const a=f.yaw+TAU*j/n,r=.22+.73*u;
+      fire.edge(offset(f.center,a,r,.41+.36*u),offset(f.center,a,r+.29,.69+.47*u),.045,.002,f.color,strength);
+    }
+  }
+  function updateRemote(dt, r, st, crowded) {
+    const d2=(p.x-r.x)**2+(p.z-r.z)**2;
+    if(!r.have||!r.alive||d2>34*34){
+      st.pose?.restore();st.active=st.guard=null;st.pending.length=0;return;
+    }
     if (r.rig !== st.rig) {
       st.pose?.restore();
       st.rig = r.rig;
@@ -408,15 +431,31 @@ export function burdenPresentation({ gfx, level, player: p, skills, enemies }) {
         st.pending.splice(i, 1);
         continue;
       }
-      if (f.kind !== 'brace') strike(f);
+      if(f.kind==='brace')continue;
+      if(f.compact===undefined)f.compact=crowded||d2>14*14||d2<5*5||!!pending.length;
+      if(f.compact)echo(f);
+      else strike(f);
     }
     const g = remoteShield(r);
+    if(g&&g.guard&&(crowded||d2>14*14||d2<25)){
+      g.guard.age+=dt;
+      const o=at(r.x,r.z);
+      for(let j=0;j<6;j++){
+        const a=TAU*j/6+.14*sin(g.guard.age);
+        fire.edge(offset(o,a-.17,.74,.88),offset(o,a,.81,.48),.027,.013,0x93d0df,.47);
+        fire.edge(offset(o,a,.81,.48),offset(o,a+.17,.74,.88),.013,.027,0x93d0df,.47);
+      }
+      return;
+    }
     if (g && g.guard) { const f = Math.max(0, Math.min(1, r.bwf || 0)); ward(dt, r, g.guard, { absorb: f, absorbMax: 1 }, () => { g.guard = null; }); }
   }
   function update(dt, others) {
-    if (others) for (const r of remotes.keys()) if (!others.includes(r)) { remotes.get(r).pose?.restore(); remotes.delete(r); }
+    const peers=others||[];
+    let close=0;
+    for(const r of peers)if(r.have&&r.alive&&(p.x-r.x)**2+(p.z-r.z)**2<18*18)close++;
+    for (const r of remotes.keys()) if (!peers.includes(r)) { remotes.get(r).pose?.restore(); remotes.delete(r); }
     const anyRemote = [...remotes.values()].some((st) => st.pending.length || st.guard || st.active) || (others ? others.some((r) => r && r.have && r.bw > 0) : false);
-    if (!pending.length && !guard && !active && !anyRemote) return;
+    if (!pending.length && !guard && !active && !anyRemote) { ink.finish(); fire.finish(); return; }
     index = 0;
     right.setFromMatrixColumn(gfx.camera.matrixWorld, 0);
     up.setFromMatrixColumn(gfx.camera.matrixWorld, 1);
@@ -445,8 +484,8 @@ export function burdenPresentation({ gfx, level, player: p, skills, enemies }) {
       if (f.kind !== 'brace') strike(f);
     }
     if (guard) ward(dt);
-    if (others) for (const [r, st] of remotes) updateRemote(dt, r, st);
-    if (others) for (const r of others) if (r && r.have && r.bw > 0 && !remotes.has(r)) updateRemote(dt, r, remoteFor(r));
+    if (others) for (const [r, st] of remotes) updateRemote(dt, r, st,close>=2);
+    if (others) for (const r of others) if (r && r.have && r.bw > 0 && !remotes.has(r)) updateRemote(dt, r, remoteFor(r),close>=2);
     ink.finish();
     fire.finish();
   }

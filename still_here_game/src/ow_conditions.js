@@ -251,6 +251,15 @@ export function createHazardManager({ gfx, level, player, conditions, hurtPlayer
     return true;
   }
 
+  // Visual callbacks are optional and never decide hazard lifetime or damage.
+  function spawn(h) {
+    hazards.push(h);
+    const decorate=customRenderers.get(h.kind);
+    if(!decorate)return;
+    try { h.draw=decorate(h); }
+    catch(err){console.warn('[hazard art]',h.kind,err);}
+  }
+
   function removeHazard(h) {
     const idx = hazards.indexOf(h);
     if (idx >= 0) hazards.splice(idx, 1);
@@ -298,7 +307,7 @@ export function createHazardManager({ gfx, level, player, conditions, hurtPlayer
         return this.t < this.duration;
       },
     };
-    hazards.push(h);
+    spawn(h);
     return h;
   }
 
@@ -333,12 +342,12 @@ export function createHazardManager({ gfx, level, player, conditions, hurtPlayer
         return this.t < this.duration;
       },
     };
-    hazards.push(h);
+    spawn(h);
     return h;
   }
 
   // 3. Rolling log/boulder OR uprooted thrown tree/timber
-  function spawnLaneProp({ kind = 'roller', x, z, dirX, dirZ, speed = 11.5, length = 16, radius = 1.15, teleDur = 0.65, dmg = 34, color = 0x7b5638, sourceId = '', cond = null }) {
+  function spawnLaneProp({ kind = 'roller', appearance = '', x, z, dirX, dirZ, speed = 11.5, length = 16, radius = 1.15, teleDur = 0.65, dmg = 34, color = 0x7b5638, sourceId = '', cond = null }) {
     if (kind === 'timber') stats.timbers++; else stats.rollers++;
     const len = Math.hypot(dirX, dirZ) || 1;
     const ux = dirX / len, uz = dirZ / len;
@@ -377,7 +386,7 @@ export function createHazardManager({ gfx, level, player, conditions, hurtPlayer
     root.add(g);
 
     const h = {
-      kind, sourceId, group: g, lane, laneMat, prop, x, z, ux, uz, speed, length, radius, teleDur, dmg, cond,
+      kind, appearance, sourceId, group: g, lane, laneMat, prop, x, z, ux, uz, speed, length, radius, teleDur, dmg, cond,
       t: 0, dist: 0, hitDone: false,
       update(dt) {
         this.t += dt;
@@ -402,7 +411,7 @@ export function createHazardManager({ gfx, level, player, conditions, hurtPlayer
         return this.dist < this.length;
       },
     };
-    hazards.push(h);
+    spawn(h);
     return h;
   }
 
@@ -456,7 +465,7 @@ export function createHazardManager({ gfx, level, player, conditions, hurtPlayer
         return this.t < this.delay + 0.55;
       },
     };
-    hazards.push(h);
+    spawn(h);
     return h;
   }
 
@@ -486,7 +495,7 @@ export function createHazardManager({ gfx, level, player, conditions, hurtPlayer
         return this.dist < this.maxDist;
       },
     };
-    hazards.push(h);
+    spawn(h);
     return h;
   }
 
@@ -536,7 +545,7 @@ export function createHazardManager({ gfx, level, player, conditions, hurtPlayer
         return true;
       },
     };
-    hazards.push(h);
+    spawn(h);
     return h;
   }
 
@@ -546,6 +555,10 @@ export function createHazardManager({ gfx, level, player, conditions, hurtPlayer
       let keep = false;
       try { keep = h.update(dt); } catch (e) { keep = false; }
       if (!keep) removeHazard(h);
+      else if(typeof h.draw==='function'){
+        try { h.draw(dt); }
+        catch(err){ h.draw=null; console.warn('[hazard art]',h.kind,err); }
+      }
     }
   }
 

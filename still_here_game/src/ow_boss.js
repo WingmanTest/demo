@@ -1,3 +1,4 @@
+import {bossArt} from './hazards15.js?v=2ward';
 // Still Here Z1 group encounter: Cullane Grist, Lv 5 crowned peat-cut overseer at Pine-Hush Hollow (open world only; moved here from
 // Peat-Rack Cut after the Dec 21 playtest so he stands at the first objective after Nesta Quill's lead).
 // Self-contained in this module. Gameplay / sync / rewards live here; the body is a visual stand-in built from the existing
@@ -11,6 +12,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import {getWorldKTX2Loader,hasWorldKTX2} from 'sh/world_tex';
 import { makeAnimator } from 'sh/burden_loader';
 import { bus } from 'sh/events';
 import { formatCoin } from 'sh/rpg';
@@ -190,11 +192,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   cairn.netPush = () => {};
   if (isGrist) {
     const cg = new THREE.Group();
-    const stoneMat = gfx.lambert(0x4b4652);
     const runeMat = gfx.basic(0xc68aff, { transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-    const s1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.68, 0), stoneMat); s1.position.y = 0.55; cg.add(s1);
-    const s2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.48, 0), stoneMat); s2.position.y = 1.25; cg.add(s2);
-    const s3 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), stoneMat); s3.position.y = 1.75; cg.add(s3);
     const cr = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.12, 24).rotateX(-Math.PI / 2), runeMat); cr.position.y = 0.1; cg.add(cr);
     cg.visible = false; root.add(cg); cairn.group = cg;
     if (foes && Array.isArray(foes.list)) foes.list.push(cairn);
@@ -234,8 +232,15 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     return { object: g, placeholder: true };
   }
   async function brawnyBody() {
-    const gltf = await new GLTFLoader().loadAsync('./assets/burden/burden_anim_v8_jpg.glb');
-    const body = cloneSkinned(gltf.scene);
+    const loader=new GLTFLoader();
+    let gltf;
+    if(hasWorldKTX2()&&!new URLSearchParams(location.search).has('jpg')){
+      loader.setKTX2Loader(getWorldKTX2Loader(gfx.renderer));
+      try{gltf=await loader.loadAsync('./assets/burden/burden_anim_v8_ktx2.glb');}
+      catch(err){console.warn('[Grist] loading original model',err);}
+    }
+    gltf??=await loader.loadAsync('./assets/burden/burden_anim_v8_jpg.glb');
+    const body=gltf.scene,anim=makeAnimator(body,gltf.animations);
     // brawny build: heavy body + broad shoulders morphs on the rig
     body.traverse((n) => {
       if (!n.isMesh) return;
@@ -243,12 +248,12 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       const dict = n.morphTargetDictionary, inf = n.morphTargetInfluences;
       if (dict && inf) { if (dict.build_heavy !== undefined) inf[dict.build_heavy] = 1; if (dict.shoulders_broad !== undefined) inf[dict.shoulders_broad] = 0.8; }
       const src = n.material;
-      const m = new THREE.MeshLambertMaterial({ map: src.map || null, normalMap: src.normalMap || null, alphaTest: src.alphaTest, vertexColors: src.vertexColors, side: src.side });
+      const m = gfx.lambert(0xffffff,{ flatShading:false, emissive:0x211a23, map: src.map || null, normalMap: src.normalMap || null, alphaTest: src.alphaTest, vertexColors: src.vertexColors, side: src.side });
       // peat-dark, corpse-pale overseer: desaturated and darkened so he never reads as another player
-      m.color.setRGB(0.46, 0.43, 0.40);
+      m.color.setRGB(.76,.69,.67);
       n.material = m;
     });
-    const anim = makeAnimator(body, gltf.animations);
+
     anim.play('Idle_ShoulderHammer', { fade: 0 }); anim.update(0);
     body.updateMatrixWorld(true);
     const box = new THREE.Box3(), tmp = new THREE.Box3();
@@ -264,22 +269,41 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     const glow = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), M.crownGlow); crown.add(glow);
     crown.position.set(0, 0.33, 0.0);   // floats just above the crown of the head (head bone sits at the skull base)
     if (head) head.add(crown); else { crown.position.y = 1.75 * BCFG.bodyScale + 0.1; g.add(crown); }
-    let dead = false;
+    let dead = false, castAction, lastCast='', alert=false, lift=0;
     return {
       object: g, crown,
+      interrupt(){lastCast='';lift=0;anim.play('Hit_React',{fade:.055,restart:true});},
       update(dt, t, en) {
+        if(en.awake&&!alert) lift=.95;
+        alert=en.awake;
+        if(!alert)lift=0;
+        lift=Math.max(0,lift-dt);
+        const flare=Math.sin(Math.PI*lift/.95);
+        const ambush=en.cast==='ambush'?Math.sin(Math.PI*Math.min(1,en.castT/.65)):0;
+        crown.scale.setScalar((1+.62*flare+.72*ambush)*(en.alive?1:Math.max(0,1-en.deadT*1.7)));
+        g.rotation.x=en.alive?-.13*flare+.21*ambush:0;
         crown.rotation.y = t * 0.6; M.crown.opacity = 0.7 + Math.sin(t * 2.2) * 0.15;
         if (!en.alive) { if (!dead) { dead = true; anim.play('Death', { fade: 0.1 }); } anim.update(dt); return; }
         dead = false;
         if (en.hitFlash > 0.1 && anim.current !== 'Hit_React' && !(en.cast)) anim.play('Hit_React', { fade: 0.05, restart: true });
-        if (en.cast === 'sweep' || en.cast === 'melee') anim.play(en.cast === 'sweep' ? 'Attack_2' : 'Attack_1', { fade: 0.08 });
-        else if (en.cast === 'whistle' || en.cast === 'mire') anim.play('Attack_3', { fade: 0.1 });
+        // play() restarts one-shots. Seek the swing once per cast clock instead.
+        if(en.cast){
+          const clip=en.cast==='melee'?'Attack_1':en.cast==='sweep'||en.cast==='rollers'?'Attack_2':'Attack_3';
+          if(lastCast!==en.cast||anim.current!==clip)castAction=anim.play(clip,{fade:.085,restart:true,speed:0});
+          lastCast=en.cast;
+          if(castAction){
+            const k=Math.min(1,en.castT/Math.max(.01,en.castDur));
+            castAction.time=castAction.getClip().duration*(.05+.67*k*k);
+          }
+        }else if(lastCast){
+          lastCast='';castAction?.setEffectiveTimeScale(1);anim.play(en.moving?'Walk':'Idle_ShoulderHammer',{fade:.14});
+        }
         else if (anim.current === 'Hit_React' && !anim.finished()) { /* let flinch finish */ }
         else if (en.moving) anim.play('Walk', { fade: 0.12, speed: 1.25 });
         else anim.play('Idle_ShoulderHammer', { fade: 0.18 });
         anim.update(dt);
       },
-      reset() { dead = false; anim.play('Idle_ShoulderHammer', { fade: 0 }); },
+      reset() { dead = alert = false; lift=0; lastCast=''; anim.play('Idle_ShoulderHammer', { fade: 0 }); },
     };
   }
   function setBody(r) {
@@ -307,12 +331,24 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       const body = cloneSkinned(houndAsset.scene); body.scale.setScalar(1.66 * 1.06); body.position.y = -0.259 * 1.66;
       body.traverse((n) => { if (n.isSkinnedMesh) n.frustumCulled = false; });
       const mixer = new THREE.AnimationMixer(body), acts = {};
-      for (const c of houndAsset.animations) acts[c.name] = mixer.clipAction(c);
+      for (const c of houndAsset.animations) {
+        const a=acts[c.name]=mixer.clipAction(c);
+        if(c.name==='Death'||c.name==='Idle_HitReact1'){a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true;}
+      }
       let active = '';
       const play = (k) => { if (active === k || !acts[k]) return; if (acts[active]) acts[active].fadeOut(0.12); acts[k].reset().fadeIn(0.12).play(); active = k; };
       play('Idle_2_HeadLow');
       g.add(body); e.rig = true;
-      e.rend = { update(dt) { if (!e.alive) play('Death'); else if (e.windup > 0) play('Attack'); else play(e.moving ? 'Gallop' : 'Idle_2_HeadLow'); mixer.update(dt); } };
+      let hurt=0;
+      e.rend = { update(dt) {
+        hurt=Math.max(0,hurt-dt);
+        if(!e.alive){hurt=0;play('Death');}
+        else if(e.windup>0){hurt=0;play('Attack');}
+        else if(e.hitFlash>.11&&!hurt){hurt=.31;play('Idle_HitReact1');}
+        else if(!hurt)play(e.moving?'Gallop':'Idle_2_HeadLow');
+        e.hitFlash=Math.max(0,e.hitFlash-dt);
+        mixer.update(dt);
+      } };
     } else {
       const s = hdef.scale;
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.42 * s, 0.4 * s, 1.05 * s), M.ph); m.position.y = 0.62 * s; g.add(m);
@@ -467,12 +503,17 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     const mit = Math.min(0.75, def / (def + 100));
     return Math.max(1, Math.round(raw * (1 - mit) * Math.max(0, 1 + (mods.damageTakenPct || 0)) * (1 - Math.min(0.9, Math.max(0, mods.damageTakenFlatPct || 0)))));
   }
+  function contact(e,amount,source,isCrit,skillId) {
+    if(amount>0&&(source==='basic'||source==='skill')){
+      bus.emit('owCombat:localContact',{enemy:e,amount,source,isCrit,skillId});
+    }
+  }
   function basicHit(e, dmg, fx, fz) {
     if (!e.alive || (e.bossAdd && !e.active)) return false;
     const crit = !!(rpg && rpg.combat && rpg.combat.lastCrit);
     if (!isAuth()) {
       net.send({ k: NET_PFX + 'hit', f: e.bossAdd ? e.slot : -1, d: r2(dmg), c: crit ? 1 : 0, b: 1 }, 'master');
-      if (!takeover) { e.hitFlash = 0.15; return true; }
+      if (!takeover) { if(e!==b||!shieldRing.visible){e.hitFlash = 0.15;contact(e,dmg,'basic',crit);}return true; }
       applyDamage(e, mitigate(e, dmg), { crit, source: 'basic', by: net.myNr(), local: true }); return true;   // stalled master fallback
     }
     applyDamage(e, mitigate(e, dmg), { crit, source: 'basic', by: net.myNr() });
@@ -494,6 +535,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     if (!isAuth() && !o.local) {
       net.send({ k: NET_PFX + 'hit', f: e.bossAdd ? e.slot : -1, d: dmg, c: o.crit ? 1 : 0, s: o.cls || '' }, 'master');
       if (!takeover) {
+      if(e!==b||!shieldRing.visible)contact(e,dmg,o.source,o.crit,o.skillId);
       e.hitFlash = 0.15; fct(e.x, e.height + 0.55, e.z, o.text || String(perkMod.dmg), o.crit ? 'crit' : (o.cls || ''));
       return dmg;
       }
@@ -501,6 +543,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     const by = o.by != null ? o.by : net.myNr();
     e.hp = Math.max(0, e.hp - dmg); e.hitFlash = 0.15;
     fct(e.x, e.height + 0.55, e.z, o.text || String(perkMod.dmg), o.crit ? 'crit' : (o.cls || ''));
+    contact(e,dmg,o.source,o.crit,o.skillId);
     if (gearPerks) gearPerks.onHit(e, dmg, { source: o.source || 'basic', isCrit: !!o.crit, skillId: o.skillId || null, conditions, fct });
     if (e === b) { addThreat(by, dmg); if (!fightOn && b.alive) startFight('hit'); }
     else if (e.bossAdd) e.contrib.add(by);
@@ -752,7 +795,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       const e = free[i], a = b.yaw + (i - (count - 1) / 2) * 1.15 + Math.PI;
       e.active = true; e.alive = true; e.targetable = true; e.hp = e.maxHp; e.state = 'chase'; e.awake = true; e.deadT = 0; e.rewarded = false; e.contrib.clear();
       e.x = b.x + Math.sin(a) * 3.0; e.z = b.z + Math.cos(a) * 3.0; e.home = { x: e.x, z: e.z }; e.atkCd = rnd(0.8, 1.5); e.windup = 0;
-      if (e.group) { e.group.visible = true; e.group.rotation.set(0, 0, 0); }
+      if (e.group) { e.group.visible = true; e.group.rotation.set(0, 0, 0); e.hitFlash=0; }
       buildAddIfRigPending(e);
       spawned++;
     }
@@ -1053,6 +1096,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       if (active && !e.active) { e.rewarded = false; e.contrib.clear(); e.rig = e.rig || false; buildAddIfRigPending(e); }
       if (e.active && e.alive && active && !alive) { e.deadT = 0; if (targeting && targeting.current === e) { targeting.current = null; targeting.locked = false; } rewardAdd(e, null); }
       if (active && alive && e.hp > a[5] + 0.05) e.hitFlash = 0.15;
+      if(active && alive && !e.alive){e.x=a[2];e.z=a[3];e.deadT=0;e.hitFlash=0;e.group.rotation.z=0;}
       e.active = active; e.alive = active && alive; e.targetable = e.alive;
       e.hp = a[5]; e.windup = a[6]; e.moving = !!a[7]; e.state = e.alive ? a[8] : 'dead';
       e.nx = a[2]; e.nz = a[3]; e.nyaw = a[4];
@@ -1089,12 +1133,18 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
 
   // ---------- visuals per frame ----------
   function placeGround(m, x, z) { m.position.set(x, gy(x, z) + 0.07, z); }
+  const paintBoss=(isPell||isGrist)?bossArt(gfx,b,root,holder,cairn.group,shieldGroup,adds,gy):null;
   function updateVisuals(dt) {
     holder.position.set(b.x, gy(b.x, b.z), b.z); holder.rotation.y = b.yaw;
     if (rend && rend.update) { try { rend.update(dt, time, b); } catch (e) { /* visual only */ } }
     if (b.hitFlash > 0) b.hitFlash -= dt;
     // telegraphs
     const castK = b.castDur > 0 ? Math.min(1, b.castT / b.castDur) : 0;
+    // The existing snapshots include the living hounds but no invulnerability flag.
+    // Derive only the local art on guests, without changing damage or replication.
+    const wardUp=b.alive&&(isAuth()||takeover?!!b.invulnerable:
+      !!BCFG.invulnWaves&&adds.some(a=>a.active&&a.alive));
+    paintBoss?.(dt,time,castK,wardUp);
     sweepMesh.visible = b.alive && b.cast === 'sweep';
     if (sweepMesh.visible) { placeGround(sweepMesh, b.x, b.z); sweepMesh.rotation.z = -b.castYaw; M.tele.opacity = 0.24 + castK * 0.3; }
     meleeRing.visible = b.alive && b.cast === 'melee';
@@ -1102,7 +1152,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     mireMesh.visible = mireFill.visible = b.alive && mire.on && b.cast === 'mire';
     if (mireMesh.visible) { placeGround(mireMesh, mire.x, mire.z); placeGround(mireFill, mire.x, mire.z); mireFill.scale.setScalar(0.25 + castK * 0.75); }
     if (teleStyle) { try { teleStyle({ sweep: sweepMesh, mire: mireMesh, boss: b }); } catch (e) { /* visual only */ } }
-    shieldRing.visible = shieldDome.visible = b.alive && !!b.invulnerable;
+    shieldRing.visible = shieldDome.visible = wardUp;
     if (shieldRing.visible) {
       shieldGroup.position.set(b.x, gy(b.x, b.z), b.z);
       shieldRing.rotation.z = time * 1.8;

@@ -1,3 +1,6 @@
+import {SHRINE_DEFS} from 'sh/ow_shrines';
+import {CACHE_SPOTS} from 'sh/ow_roamers_caches';
+import {arenaClearing} from './woods11.js?v=2';
 import {traces} from './traces.js?v=2moor';
 import {Parish} from './parish11.js?v=16';
 import {ambientCycle, poseWildlife, groundAnimal} from './wildlife16.js?v=1';
@@ -16,6 +19,8 @@ import { WORLD_BOUNDS, ZONES, SEALED_PASSES, zoneAt, zoneById, insideWorld, seal
 
 import { triangleGround, seat, walkingSurface, addCore, outcropSurface } from './grounding.js?v=26';
 
+// Reserve the same small footprint on every client, even while a stash is inactive.
+const fieldSites=[...SHRINE_DEFS,...CACHE_SPOTS];
 const CHUNK_SIZE = 80;
 const CHUNK_SEGS = 40; // 80m / 40 = 2m terrain triangles (was 5m), matching the prologue ground step so the bent horizon stays round
 const VIEW_RADIUS = 2; // 5x5 chunks (~400m x 400m streamed around the player)
@@ -334,7 +339,9 @@ export class OpenWorldBuilder {
     if (!tpl || !group.parent) return null;
     if (opts.scatter) {
       const px = scatterX(tpl, name, x, z, scale, CHUNK_SIZE);
-      if (px === null) return null;
+      if (px === null || (name.startsWith('tree_') && arenaClearing(px,z))) return null;
+      if (/^(rock_boulder_|ph_mossy_boulder_cluster|tree_)/.test(name) &&
+          fieldSites.some(s=>(s.x-px)**2+(s.z-z)**2<36)) return null;
       y += groundY(px, z) - groundY(x, z);
       x = px;
     }

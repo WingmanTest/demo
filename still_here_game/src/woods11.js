@@ -8,13 +8,20 @@ import { trail, halfWidth } from './land10.js?v=6';
 import { reserved, verge } from './lanes11.js?v=1';
 import { paint } from './homestead.js?v=23';
 import { CAMPS } from 'sh/ow_combat';
+import {getStoryTemplate,getExtraZoneBosses} from 'sh/zone_templates';
 // Only the authored homes, never the live enemy positions. The clearings
 // cannot shift when a creature pursues a player or leaves a loaded chunk.
 const clearance = 4.25;
 const homes = CAMPS.flatMap(({ x, z, members }) =>
   members.map(([, , dx, dz]) => [x + dx, z + dz]),
 );
+const pairs=CAMPS.filter(c=>c.duoGroup);
+const arenas=[getStoryTemplate().spots.grist,...getExtraZoneBosses('Z1').map(b=>b.spot||b.config)];
+export function arenaClearing(x,z){
+  return arenas.some(c=>(x-c.x)**2+(z-c.z)**2<64)||pairs.some(c=>Math.abs(x-c.x)<10&&Math.abs(z-c.z)<6);
+}
 function clearing(x, z) {
+  if(arenaClearing(x,z))return true;
   for (const [u, v] of homes) {
     if (Math.abs(x - u) < clearance && (x - u) ** 2 + (z - v) ** 2 < clearance ** 2) return true;
   }

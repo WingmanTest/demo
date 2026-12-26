@@ -77,8 +77,10 @@ export function combatFeedback({ gfx, level, player: p, skills, music, foes, isO
   }
   function impact(e, crit, skill, swingSide, finisher) {
     if (distance(e) > 12) return;
-    const boss = e.kind === 'boss',
+    const boss = e.kind === 'boss'||e.boss||e.miniBoss,
       animal = e.owEnemy;
+    const armored=e.boss||e.kind==='mini_skarn'||e.rareId==='barrowhand'||e.rareId==='giltback'||e.bossCairn;
+    const beast=animal&&!armored&&e.kind!=='mini_veyl';
     const power = (crit ? 1.29 : finisher ? 1.17 : 1) * (skill ? 0.83 : 1);
     const yaw = Math.atan2(e.x - p.x, e.z - p.z),
       r = e.radius * (animal ? 1.13 : 0.82);
@@ -88,13 +90,13 @@ export function combatFeedback({ gfx, level, player: p, skills, music, foes, isO
       e.height * (animal ? 0.65 : 0.59),
       yaw,
       power,
-      false,
+      !!armored,
       swingSide,
     );
     // Existing bone animation stays in control of windup, stagger and death.
     // Add a short, directional twist on the visual group only.
     const node = animal ? e.rend?.object : e.costume?.group;
-    if (node && e.alive && !e.rend?.placeholder) {
+    if (node && e.alive && !e.rend?.placeholder && !e.rend?.articulated) {
       const f = flinches.get(node) || { x: node.rotation.x, y: node.rotation.y, z: node.rotation.z };
       f.start = time;
       f.side = swingSide;
@@ -109,7 +111,7 @@ export function combatFeedback({ gfx, level, player: p, skills, music, foes, isO
     later(0.041, () => {
       if (!e.alive) return;
       sound(
-        animal ? 'snarl' : 'pain',
+        beast ? 'snarl' : 'pain',
         animal ? 0.26 : 0.19,
         boss ? 0.64 : e.kind === 'brush_prowler' ? 0.81 : 1.04,
         e,
@@ -142,7 +144,7 @@ export function combatFeedback({ gfx, level, player: p, skills, music, foes, isO
   on('owCombat:localContact', hit);
   function death(e, delay) {
     later(delay, () =>
-      sound(e.owEnemy ? 'beastFall' : 'fall', 0.32, e.kind === 'boss' ? 0.73 : 0.93, e, 'death', 0.22),
+      sound(e.owEnemy&&!e.boss&&!e.bossCairn&&!['mini_skarn','mini_veyl','rare_barrowhand'].includes(e.kind) ? 'beastFall' : 'fall', 0.32, e.kind === 'boss' ? 0.73 : 0.93, e, 'death', 0.22),
     );
   }
   on('foeDied', ({ foe }) => death(foe, 0.053));

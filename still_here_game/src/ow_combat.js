@@ -1,4 +1,5 @@
-import { burdenPresentation } from './burden15.js?v=2remote';
+import {bondGeometry} from './hazards15.js?v=2ward';
+import { burdenPresentation } from './burden15.js?v=3focus';
 import { dressRoad } from './encounter15.js?v=1';
 // Still Here open-world combat, skills & loot loop (open world only, ?world=1). Self-contained in this module so Astra's
 // Phase 15 (enemy models, animations, combat VFX) and Phase 20 (HUD, inventory, equipment, menus) can replace the placeholder
@@ -131,6 +132,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (e.group) {
       root.remove(e.group);
       e.tele.geometry.dispose();
+      e.rend.dispose?.();
       if (e.rend.placeholder) e.rend.object.traverse(o=>o.geometry?.dispose());
     }
     const holder = new THREE.Group(); root.add(holder);
@@ -228,6 +230,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (e.group) {
       root.remove(e.group);
       try { e.tele?.geometry?.dispose(); } catch (err) {}
+      e.rend?.dispose?.();
       if (e.rend?.placeholder) e.rend.object.traverse((o) => o.geometry?.dispose());
     }
     if (e.plate) e.plate.remove();
@@ -287,7 +290,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   function ensureDuoTether(groupId) {
     if (duoTethers.has(groupId)) return duoTethers.get(groupId);
     const mat = gfx.basic(0xd9a6ff, { transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending });
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 1), mat);
+    const mesh = new THREE.Mesh(bondGeometry(), mat);
     mesh.visible = false;
     root.add(mesh);
     const rec = { mesh, mat };
@@ -489,9 +492,12 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   function resetAll() { for (const e of enemies) { if (e.owExternal) continue; if (e.alive && (e.state === 'chase' || e.state === 'attack')) resetEnemy(e); } }
 
   // skills.js events -> enemy HP / floating text
+  // Group bosses, their summons and cairns share the targeting list, but
+  // ow_boss already resolves these two skill events. Forwarding them through
+  // extDamage here would duplicate both the damage and its impact effects.
   bus.on('skills:hit', (d) => {
     if (!d || d.casterId !== 'player') return;
-    const e = enemies.find((x) => x.id === d.targetId); if (!e || !e.alive) return;
+    const e = enemies.find((x) => x.id === d.targetId); if (!e || !e.alive || e.owExternal) return;
     applyDamage(e, d.final, { crit: d.isCrit, source: 'skill', skillId: d.skillId });
   });
   // debuffs / DoTs a replica's skill puts on an enemy are mirrored onto the master, which owns enemy modifiers and DoT ticks
@@ -504,7 +510,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   bus.on('skills:tick', (d) => {
     if (!d) return;
     if (d.kind === 'dot') {
-      const e = enemies.find((x) => x.id === d.targetId); if (!e || !e.alive) return;
+      const e = enemies.find((x) => x.id === d.targetId); if (!e || !e.alive || e.owExternal) return;
       if (!isAuth()) return;   // the master ticks synced DoTs and broadcasts the HP
       applyDamage(e, d.amount, { cls: 'dot', source: 'dot', dy: 0.25 });
       emit('dotTick', { enemy: e, effectId: d.effectId, name: d.name, amount: d.amount, stacks: d.stacks });
@@ -701,6 +707,11 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     emit('remoteHit', { enemy: e, target: tgt.nr, amount: dmg });
   }
 
+  function decayFlash(e,dt) {
+    e.hitFlash=Math.max(0,e.hitFlash-dt);
+    // Animated rigs take impacts through their joints. Only scale a fallback.
+    if(e.rend.placeholder)e.rend.object.scale.setScalar(1+e.hitFlash*.5);
+  }
   function updateReplica(e, dt, t) {
     if (!e.alive) {
       e.deadT += dt;
@@ -724,7 +735,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     }
     syncMesh(e);
     if (e.rend && e.rend.update) { try { e.rend.update(dt, t, e); } catch (err) { /* renderer error */ } }
-    if (e.hitFlash > 0) { e.hitFlash -= dt; e.rend.object.scale.setScalar(1 + e.hitFlash * 0.5); } else if (e.rend.object.scale.x !== 1) e.rend.object.scale.setScalar(1);
+    decayFlash(e, dt);
   }
 
 
@@ -827,7 +838,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
         hazards.spawnSlowPool({ x: tg.x, z: tg.z, radius: 3.3, duration: 6.5, tickDmg: Math.round(dmgBase * 0.35), color: 0x7bc244, sourceId: e.id });
         e.kitCd = 5.5;
       } else if (step === 1) {
-        hazards.spawnLaneProp({ kind: 'roller', x: e.x, z: e.z, dirX: dx, dirZ: dz, speed: 11.5, length: 15, radius: 1.1, teleDur: 0.7, dmg: dmgBase * 1.35, color: 0x755234, sourceId: e.id });
+        hazards.spawnLaneProp({ kind: 'roller', appearance: 'boulder', x: e.x, z: e.z, dirX: dx, dirZ: dz, speed: 11.5, length: 15, radius: 1.1, teleDur: 0.7, dmg: dmgBase * 1.35, color: 0x755234, sourceId: e.id });
         e.kitCd = 6.0;
       } else {
         e.chan = { kind: 'gorse_stomp', name: 'Ground-Stomp', t: 0, dur: 2.8, interruptable: true };
@@ -1070,7 +1081,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     separate(e);
     syncMesh(e);
     if (e.rend && e.rend.update) { try { e.rend.update(dt, t, e); } catch (err) { /* renderer error */ } }
-    if (e.hitFlash > 0) { e.hitFlash -= dt; e.rend.object.scale.setScalar(1 + e.hitFlash * 0.5); } else if (e.rend.object.scale.x !== 1) e.rend.object.scale.setScalar(1);
+    decayFlash(e, dt);
   }
   function markCombatSoft() { if (combatT > 1.5) combatT = 1.5; }
 

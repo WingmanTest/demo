@@ -1,9 +1,12 @@
+import { combatCues } from './combatCues15.js?v=1';
+import {hazardArt} from './hazards15.js?v=2ward';
+import {dressField} from './waystones15.js?v=1';
 import * as THREE from 'three';
-import { millrun } from './millrun15.js?v=1';
+import { millrun } from './millrun15.js?v=3fall';
 import { CFG } from 'sh/config';
 import { DBG, fatal } from 'sh/debug';
 import { bus } from 'sh/events';
-import { combatFeedback } from './combatFeedback.js?v=3folk';
+import { combatFeedback } from './combatFeedback.js?v=4finish';
 import { clamp } from 'sh/util';
 import { loadLevel } from 'sh/level';
 import { createGfx } from 'sh/gfx';
@@ -230,6 +233,7 @@ async function boot() {
       } catch (e) { console.warn('[ow extra boss] skipped:', e); }
     }
   }
+  const cues = owCombat && combatCues(gfx,level,player,owCombat,[owBoss,...extraBosses].filter(Boolean));
   const fitMillrun = ow && owCombat ? millrun(ow, owCombat, extraBosses, gfx, level, player) : null;
   window.__game.owBoss2 = extraBosses[0] || null;
   window.__game.gearPerks = owCombat ? owCombat.gearPerks : null;
@@ -240,6 +244,7 @@ async function boot() {
   window.__game.owBosses = [owBoss, ...extraBosses].filter(Boolean);
   // Zone 1 wild shrines, field campfires & timed world buffs (ow_shrines.js): gameplay only, placeholder props with a renderer hook for Astra.
   let shrines = null;
+  if (isOpenWorld && owCombat) { dressField(gfx); hazardArt(owCombat.hazards,gfx,level); }
   if (isOpenWorld && rpg && owCombat) {
     try {
       shrines = createShrines({ gfx, level, player, rpg, ui, camera, conditions: owCombat.conditions, owCombat, owBosses: () => window.__game.owBosses || [], foes, music, navMap });
@@ -412,7 +417,8 @@ async function boot() {
     if (owCombat && !dlg) owCombat.update(dt);
     if (owBoss) owBoss.update(dt);
     for (const eb of extraBosses) eb.update(dt);
-    fitMillrun?.();
+    fitMillrun?.(roamersCaches);
+    cues?.(dt);
     if (bossFocus) bossFocus.update(dt);
     if (shrines) shrines.update(dt);
     if (roamersCaches) roamersCaches.update(dt);
