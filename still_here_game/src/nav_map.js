@@ -167,9 +167,12 @@ export function createNavMap({ player, camera, ui }) {
   // Corrick side-quest hook (corrick_fill.js): () => [{ name, x, z, side, sidePhase, ready }] for active / ready side quests.
   let sideSource = null;
   let bossSource = null;
+  // Wild shrine / field campfire hook (ow_shrines.js): () => [{ id, kind, name, x, z, buff }].
+  let shrineSource = null;
   const sideQuests = () => { try { return sideSource ? (sideSource() || []) : []; } catch (e) { return []; } };
   const mapPlayers = () => { try { return playerSource ? (playerSource() || []) : []; } catch (e) { return []; } };
   const mapBosses = () => { try { return bossSource ? (bossSource() || []) : []; } catch (e) { return []; } };
+  const mapShrines = () => { try { return shrineSource ? (shrineSource() || []) : []; } catch (e) { return []; } };
   const fmtTimer = (sec) => { const s = Math.max(0, Math.ceil(sec || 0)); const m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; };
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && isFinite(s.x) && isFinite(s.z)) { track = { name: String(s.name || 'Destination'), x: +s.x, z: +s.z }; if (s.partyNr != null) track.partyNr = s.partyNr; if (s.story) track.story = true; if (s.side) { track.side = String(s.side); track.sidePhase = s.sidePhase === 'return' ? 'return' : 'go'; } } else if (s && s.hold) { track = { hold: true }; if (s.side) track.side = String(s.side); } } catch (e) {}
   // Zone 1 place renames (Dec 23 2026): a destination saved under an old Zone 1 name shows the new name.
@@ -380,6 +383,27 @@ export function createNavMap({ player, camera, ui }) {
           g.fillStyle = up ? '#f5cf88' : '#a9a49a';
           g.fillText(bs.name, sx, sy + r + 10);
         }
+      }
+      g.restore();
+    }
+    // wild shrines + field campfires (subtle markers so players can spot and explore them)
+    for (const sh of mapShrines()) {
+      const [sx, sy] = toScreen(sh.x, sh.z, w, h, mpp);
+      if (sx < -20 || sy < -20 || sx > w + 20 || sy > h + 20) continue;
+      g.save();
+      if (sh.kind === 'campfire') {
+        g.fillStyle = 'rgba(255,150,70,.22)'; g.beginPath(); g.arc(sx, sy, 7, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#ff9a45'; g.beginPath(); g.moveTo(sx, sy - 4.5); g.quadraticCurveTo(sx + 4, sy, sx, sy + 4); g.quadraticCurveTo(sx - 4, sy, sx, sy - 4.5); g.fill();
+        g.strokeStyle = 'rgba(40,18,6,.8)'; g.lineWidth = 1; g.stroke();
+      } else {
+        g.fillStyle = 'rgba(150,235,170,.2)'; g.beginPath(); g.arc(sx, sy, 7.5, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#8fe0a4'; g.strokeStyle = '#f0d58a'; g.lineWidth = 1.3;
+        g.beginPath(); g.moveTo(sx, sy - 5); g.lineTo(sx + 4, sy); g.lineTo(sx, sy + 5); g.lineTo(sx - 4, sy); g.closePath(); g.fill(); g.stroke();
+      }
+      if (zoom <= 2) {
+        g.textAlign = 'center'; g.font = '600 9px -apple-system, sans-serif';
+        g.lineWidth = 2.6; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(sh.name, sx, sy - 8);
+        g.fillStyle = sh.kind === 'campfire' ? '#ffc08a' : '#c8f2d0'; g.fillText(sh.name, sx, sy - 8);
       }
       g.restore();
     }
@@ -702,7 +726,7 @@ export function createNavMap({ player, camera, ui }) {
 
   update();
   return {
-    update, getState, setTrack, setPlayerSource: (fn) => { playerSource = typeof fn === 'function' ? fn : null; }, setSideQuestSource: (fn) => { sideSource = typeof fn === 'function' ? fn : null; }, setBossSource: (fn) => { bossSource = typeof fn === 'function' ? fn : null; }, setPartyTravel: (h) => { partyTravel = h || null; }, clearTrack: () => clearTrack(true), openMap, closeMap, setZoom,
+    update, getState, setTrack, setPlayerSource: (fn) => { playerSource = typeof fn === 'function' ? fn : null; }, setSideQuestSource: (fn) => { sideSource = typeof fn === 'function' ? fn : null; }, setBossSource: (fn) => { bossSource = typeof fn === 'function' ? fn : null; }, setShrineSource: (fn) => { shrineSource = typeof fn === 'function' ? fn : null; }, setPartyTravel: (h) => { partyTravel = h || null; }, clearTrack: () => clearTrack(true), openMap, closeMap, setZoom,
     getNearestTown: (x = player.x, z = player.z, radius = NEAR_TOWN_RADIUS) => { const n = pickNearbyTown(x, z, radius); return n.town ? { ...n.town, dist: Math.round(n.town.dist), candidates: n.candidates.map((c) => c.name) } : null; },
     safeSpot, towns: TOWNS, areas: AREAS, NEAR_TOWN_RADIUS, ARRIVE_RADIUS,
   };

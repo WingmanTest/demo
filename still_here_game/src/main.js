@@ -40,6 +40,7 @@ import { createOwBoss } from 'sh/ow_boss';
 import { getExtraZoneBosses } from 'sh/zone_templates';
 import { createCorrickFill } from 'sh/corrick_fill';
 import { createBossFocus } from 'sh/boss_focus';
+import { createShrines } from 'sh/ow_shrines';
 
 function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui) {
   const btn = document.getElementById('owbtn');
@@ -230,6 +231,14 @@ async function boot() {
   if (isOpenWorld && owCombat) { try { bossFocus = createBossFocus({ player, owCombat, death, getGroupBosses: () => window.__game.owBosses || [owBoss].filter(Boolean) }); } catch (e) { console.warn('[boss focus] skipped:', e); } }
   window.__game.bossFocus = bossFocus;
   window.__game.owBosses = [owBoss, ...extraBosses].filter(Boolean);
+  // Zone 1 wild shrines, field campfires & timed world buffs (ow_shrines.js): gameplay only, placeholder props with a renderer hook for Astra.
+  let shrines = null;
+  if (isOpenWorld && rpg && owCombat) {
+    try {
+      shrines = createShrines({ gfx, level, player, rpg, ui, camera, conditions: owCombat.conditions, owCombat, owBosses: () => window.__game.owBosses || [], foes, music, navMap });
+    } catch (e) { console.warn('[shrines] skipped:', e); }
+  }
+  window.__game.shrines = shrines;
   if (navMap && navMap.setBossSource) {
     navMap.setBossSource(() => {
       const list = [];
@@ -384,6 +393,7 @@ async function boot() {
     for (const eb of extraBosses) eb.update(dt);
     fitMillrun?.();
     if (bossFocus) bossFocus.update(dt);
+    if (shrines) shrines.update(dt);
     if (corrickFill) corrickFill.update(dt, time);
     for (const f of foes.list) {
       const b = bars.get(f); if (!b) continue;   // open-world enemies draw their own nameplates (ow_combat.js)

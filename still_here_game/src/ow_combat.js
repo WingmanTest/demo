@@ -334,11 +334,11 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   function lootPouch(p) {
     const i = pouches.indexOf(p); if (i < 0) return;
     pouches.splice(i, 1); root.remove(p.g);
-    rpg.addCoin(p.copper);
+    const credited = rpg.addLootCoin ? rpg.addLootCoin(p.copper) : (rpg.addCoin(p.copper), p.copper);
     const got = [];
     for (const it of p.items) { const n = rpg.addItem(it.id, it.qty); if (n > 0) { const d = rpg.getItem(it.id); got.push((n > 1 ? n + 'x ' : '') + d.name); } }
-    ui.toast('Looted: ' + formatCoin(p.copper) + (got.length ? ' · ' + got.join(', ') : ''));
-    emit('loot', { pouch: p, copper: p.copper, items: p.items.slice() });
+    ui.toast('Looted: ' + formatCoin(credited) + (got.length ? ' · ' + got.join(', ') : ''));
+    emit('loot', { pouch: p, copper: credited, items: p.items.slice() });
   }
 
   // ---------- damage resolution ----------
@@ -373,7 +373,8 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (cm.invulnerable) { fct(e.x, e.height + 0.65, e.z, 'INVULNERABLE', 'block'); return 0; }
     const baseDmg = Math.max(0, Math.round(amount * cm.dmgInMul));
     const perkMod = gearPerks.modifyOutgoingDamage(e, baseDmg, { source: o.source || 'basic', isCrit: !!o.crit, skillId: o.skillId || null, conditions, fct });
-    const dmg = perkMod.dmg + perkMod.bonusDmg;
+    let dmg = perkMod.dmg + perkMod.bonusDmg;
+    if (player && player.worldBuffDmgMul && player.worldBuffDmgMul !== 1 && dmg > 0 && o.source !== 'remote') dmg = Math.max(1, Math.round(dmg * player.worldBuffDmgMul));   // Ironbloom Fury (ow_shrines.js)
     if (o.source === 'skill' && isInterruptSkill(o.skillId) && e.chan && e.chan.interruptable) interruptEnemy(e);
     if (!isAuth()) {   // replica: the master applies it; show the number right away
       net.hitsSent++; net.h.send({ k: 'ow_hit', f: e.idx, d: dmg, c: o.crit ? 1 : 0, s: o.cls || '', y: o.dy || 0, p: o.pre ? 1 : 0 }, 'master');
@@ -447,7 +448,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (e.rewarded) return false;
     e.rewarded = true;
     rpg.addXp(e.xpReward);
-    fct(e.x, e.height + 0.7, e.z, '+' + Math.max(0, Math.trunc(e.xpReward)) + ' XP', 'xp');
+    fct(e.x, e.height + 0.7, e.z, '+' + Math.max(0, Math.trunc(e.xpReward * ((rpg.getRewardMultipliers && rpg.getRewardMultipliers().xp) || 1))) + ' XP', 'xp');
     if (e.signatureDrop) {
       const duoCleared = !e.duoGroup || !enemies.some((p) => p !== e && p.duoGroup === e.duoGroup && p.alive);
       if (duoCleared && !rpg.owns(e.signatureDrop)) {

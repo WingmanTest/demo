@@ -132,9 +132,13 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
     for (const x of st.buffs) if (!x.expires || x.expires > now) for (const k of Object.keys(b)) b[k] += (x.stats && x.stats[k]) || 0;
     return b;
   }
+  // Session-only world buffs (wild shrines / campfires, ow_shrines.js): flat Max HP and crit chance on top of gear + buffs.
+  const worldBuff = { maxHp: 0, critChance: 0 };
+  const rewardMul = { xp: 1, lootCopper: 1 };
   function computeStats() {
     const base = baseStats(st.level), gear = gearStats(), buff = buffStats(), total = {};
     for (const k of Object.keys(base)) total[k] = base[k] + gear[k] + buff[k];
+    total.maxHp += worldBuff.maxHp || 0; total.critChance += worldBuff.critChance || 0;
     total.maxHp = Math.max(1, Math.round(total.maxHp)); total.critChance = Math.max(0, Math.min(1, total.critChance));
     return { base, gear, buff, total };
   }
@@ -170,6 +174,7 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
   // ---------- XP & levels ----------
   function addXp(amount) {
     amount = Math.max(0, int(amount));
+    if (rewardMul.xp !== 1 && amount > 0) amount = Math.round(amount * rewardMul.xp);   // Wayfarer Fortune
     const from = st.level;
     if (st.level < MAX_LEVEL) st.xp += amount;
     while (st.level < MAX_LEVEL && st.xp >= xpToNext(st.level)) { st.xp -= xpToNext(st.level); st.level++; }
@@ -187,6 +192,24 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
 
   // ---------- wallet ----------
   const addCoin = (copper) => { st.copper = Math.max(0, st.copper + int(copper)); changed('coin'); return st.copper; };
+  // Looted copper (enemy / boss pouches, add drops). Returns the amount actually credited so toasts match the wallet.
+  function addLootCoin(copper) {
+    let n = Math.max(0, int(copper));
+    if (rewardMul.lootCopper !== 1 && n > 0) n = Math.round(n * rewardMul.lootCopper);   // Wayfarer Fortune
+    addCoin(n);
+    return n;
+  }
+  function setWorldBuffStats(s) {
+    const m = Math.max(0, (s && s.maxHp) || 0), c = Math.max(0, (s && s.critChance) || 0);
+    if (m === worldBuff.maxHp && c === worldBuff.critChance) return false;
+    worldBuff.maxHp = m; worldBuff.critChance = c;
+    stats = computeStats(); syncPlayer('gain'); changed('worldbuff');
+    return true;
+  }
+  function setRewardMultipliers(m) {
+    rewardMul.xp = m && m.xp > 0 ? m.xp : 1;
+    rewardMul.lootCopper = m && m.lootCopper > 0 ? m.lootCopper : 1;
+  }
   const canAfford = (copper) => st.copper >= Math.max(0, int(copper));
   function spendCoin(copper) { copper = Math.max(0, int(copper)); if (st.copper < copper) return false; st.copper -= copper; changed('coin'); return true; }
 
@@ -299,7 +322,7 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
 
   save();
   return {
-    addXp, splitCoin, formatCoin, formatCoinHtml, addCoin, spendCoin, canAfford,
+    addXp, splitCoin, formatCoin, formatCoinHtml, addCoin, addLootCoin, spendCoin, canAfford, setWorldBuffStats, setRewardMultipliers, getRewardMultipliers: () => Object.assign({}, rewardMul),
     addItem, removeItem, getCount, owns, useItem, getInventory, giveGear,
     equip, unequip, getEquipment, addBuff, removeBuff,
     getSnapshot, getStats: () => clone(stats.total), getLevel: () => st.level, getCopper: () => st.copper,

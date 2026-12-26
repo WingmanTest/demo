@@ -488,7 +488,8 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     const cm = conditions && e === b ? conditions.modsFor(b.id) : { dmgInMul: 1 };
     const baseDmg = Math.max(0, Math.round(amount * cm.dmgInMul));
     const perkMod = gearPerks ? gearPerks.modifyOutgoingDamage(e, baseDmg, { source: o.source || 'basic', isCrit: !!o.crit, skillId: o.skillId || null, conditions, fct }) : { dmg: baseDmg, bonusDmg: 0 };
-    const dmg = perkMod.dmg + perkMod.bonusDmg;
+    let dmg = perkMod.dmg + perkMod.bonusDmg;
+    if (player && player.worldBuffDmgMul && player.worldBuffDmgMul !== 1 && dmg > 0 && o.source !== 'remote') dmg = Math.max(1, Math.round(dmg * player.worldBuffDmgMul));   // Ironbloom Fury (ow_shrines.js)
     if (e === b && o.source === 'skill' && isInterruptSkill(o.skillId) && isChannelInterruptable(b.cast)) interruptBoss('skill');
     if (!isAuth() && !o.local) {
       net.send({ k: NET_PFX + 'hit', f: e.bossAdd ? e.slot : -1, d: dmg, c: o.crit ? 1 : 0, s: o.cls || '' }, 'master');
@@ -651,11 +652,11 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   function lootPouch(p) {
     const i = pouches.indexOf(p); if (i < 0) return;
     pouches.splice(i, 1); root.remove(p.g);
-    rpg.addCoin(p.copper);
+    const credited = rpg.addLootCoin ? rpg.addLootCoin(p.copper) : (rpg.addCoin(p.copper), p.copper);
     const got = [];
     for (const it of p.items) { const n = rpg.addItem(it.id, it.qty); if (n > 0) { const d = rpg.getItem(it.id); got.push((n > 1 ? n + '× ' : '') + d.name); } }
-    ui.toast('Boss pouch: ' + formatCoin(p.copper) + (got.length ? ' · ' + got.join(', ') : ''));
-    if (lastReward) lastReward.looted = { copper: p.copper, items: p.items.slice() };
+    ui.toast('Boss pouch: ' + formatCoin(credited) + (got.length ? ' · ' + got.join(', ') : ''));
+    if (lastReward) lastReward.looted = { copper: credited, items: p.items.slice() };
   }
   // adds: normal co-op credit (damage or within 40 m), normal Lv 5 hound pouch through ow_combat's pouch list is not shared, so grant directly
   function killAdd(e) {
@@ -675,12 +676,12 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     e.rewarded = true;
     rpg.addXp(e.xpReward);
     const copper = ri(e.copperRange[0], e.copperRange[1]);
-    rpg.addCoin(copper);
+    const creditedCopper = rpg.addLootCoin ? rpg.addLootCoin(copper) : (rpg.addCoin(copper), copper);
     const got = [];
     for (const l of e.lootTable) if (Math.random() < l.chance) { const it = rpg.getItem(l.id); if (!it) continue; if (it.kind === 'equipment' && rpg.owns(l.id)) continue; if (rpg.addItem(l.id, 1) > 0) got.push(it.name); }
-    fct(e.x, e.height + 0.7, e.z, '+' + Math.max(0, Math.trunc(e.xpReward)) + ' XP', 'xp');
+    fct(e.x, e.height + 0.7, e.z, '+' + Math.max(0, Math.trunc(e.xpReward * ((rpg.getRewardMultipliers && rpg.getRewardMultipliers().xp) || 1))) + ' XP', 'xp');
     // Hound loot is granted directly (no pouch), so its loot line stays as a toast, without the old "defeated · +XP" part.
-    ui.toast('Looted: ' + formatCoin(copper) + (got.length ? ' · ' + got.join(', ') : ''));
+    ui.toast('Looted: ' + formatCoin(creditedCopper) + (got.length ? ' · ' + got.join(', ') : ''));
   }
 
   // ---------- boss attacks on players ----------

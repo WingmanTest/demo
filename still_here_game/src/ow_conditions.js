@@ -43,7 +43,7 @@ export function createConditionSystem({ player, rpg, skills, fct, gearPerks: ini
       const s = document.createElement('style');
       s.id = 'owCondCss';
       s.textContent = [
-        '#shPlayerConds{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;pointer-events:none;min-height:14px}',
+        '#shPlayerConds{position:absolute;left:104px;top:calc(100% + 16px);width:276px;display:flex;flex-wrap:wrap;gap:4px;pointer-events:none;min-height:14px}',
         '.shCondBadge{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:5px;font-size:9px;font-weight:700;letter-spacing:.06em;border:1px solid rgba(255,255,255,.28);text-shadow:0 1px 2px #000;box-shadow:0 1px 4px rgba(0,0,0,.5)}',
         '.owCondRow{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:3px;margin-top:2px}',
         '.owCondTag{display:inline-block;padding:1px 5px;border-radius:4px;font-size:8.5px;font-weight:700;letter-spacing:.06em;border:1px solid rgba(255,255,255,.24);text-shadow:0 1px 2px #000}',
@@ -187,11 +187,19 @@ export function createConditionSystem({ player, rpg, skills, fct, gearPerks: ini
     uiT += dt;
     if (playerBar && uiT >= 0.12) {
       uiT = 0;
+      // Condition badges live in their own host so shrine / campfire buff pills (ow_shrines.js) in #shPlayerConds are kept.
+      let condHost = playerBar.querySelector('#shPlayerCondList');
+      if (!condHost) {
+        condHost = document.createElement('span');
+        condHost.id = 'shPlayerCondList';
+        condHost.style.display = 'contents';
+        playerBar.insertBefore(condHost, playerBar.firstChild);
+      }
       const arr = list('player');
       if (!arr.length) {
-        if (playerBar.innerHTML) playerBar.innerHTML = '';
+        if (condHost.innerHTML) condHost.innerHTML = '';
       } else {
-        playerBar.innerHTML = arr.map((c) => {
+        condHost.innerHTML = arr.map((c) => {
           const meta = CONDITION_META[c.id];
           return '<span class="shCondBadge" style="color:' + meta.color + ';background:' + meta.bg + '">' + meta.label + ' ' + Math.ceil(c.rem) + 's</span>';
         }).join('');

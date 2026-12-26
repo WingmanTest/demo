@@ -25,6 +25,7 @@ export class Player {
     this.sinceHurt = 99; this.skillCd = {}; this.speedFrac = 0; this.stride = 0; this.lie = 0; this.time = 0; this.hitStop = 0;
     this.moveDirX = 0; this.moveDirZ = -1; this.slowMul = 1;
     this.reachBonus = 0; this.moveSpeedMul = 1; this.swingSpeedMul = 1; this.dodgeCdMul = 1; this.regenMul = 1;
+    this.worldBuffMoveMul = 1; this.worldBuffDodgeMul = 1; this.worldBuffRegenMul = 1;   // shrine / campfire timed buffs (ow_shrines.js)
     // auto-attack (basic swings fire on their own while a hostile is in melee reach; see tickAutoAttack)
     this.auto = { on: false, target: null, cd: 0, hold: 0, swings: 0, skills: 0, weaves: 0, away: false };
     // Burden animation state (rig is null until the model loads; the capsule is the fallback)
@@ -59,7 +60,7 @@ export class Player {
     const D = this.cfg.dodge;
     let l = Math.hypot(dx, dz);
     if (l < 0.01) { dx = this.moveDirX; dz = this.moveDirZ; l = Math.hypot(dx, dz); if (l < 0.01) { dx = Math.sin(this.yaw); dz = Math.cos(this.yaw); l = 1; } }
-    this.ddx = dx / l; this.ddz = dz / l; this.dodgeEl = 0; this.dodgeCd = D.cooldown * (this.dodgeCdMul || 1); this.atk.active = false; this.atk.buffer = 0; this.animN.dodge++;
+    this.ddx = dx / l; this.ddz = dz / l; this.dodgeEl = 0; this.dodgeCd = D.cooldown * (this.dodgeCdMul || 1) * (this.worldBuffDodgeMul || 1); this.atk.active = false; this.atk.buffer = 0; this.animN.dodge++;
     this.yaw = yawOf(this.ddx, this.ddz); bus.emit('dodge', { x: this.x, z: this.z });
     return true;
   }
@@ -174,6 +175,7 @@ export class Player {
       else speed = lerp(P.walkSpeed, P.runSpeed, smooth((m - P.walkStick) / (P.runStick - P.walkStick)));
       if (this.slowMul > 0 && this.slowMul < 1) speed *= this.slowMul;
       if (this.moveSpeedMul && this.moveSpeedMul !== 1) speed *= this.moveSpeedMul;
+      if (this.worldBuffMoveMul && this.worldBuffMoveMul !== 1) speed *= this.worldBuffMoveMul;
     }
 
     // ---- attack timeline ----
@@ -209,7 +211,7 @@ export class Player {
       if (t && t.targetable && !this.dodging && !this.auto.away && this.state === 'normal' && m <= 0.01 && !(Math.hypot(vx, vz) > 0.3)) this.yaw = dampAngle(this.yaw, Math.atan2(t.x - this.x, t.z - this.z), 14, dt); }
 
     // out-of-combat regen (alive only)
-    if (this.state === 'normal' && this.sinceHurt > P.regen.delay && this.hp < this.maxHp && !(ctx && ctx.foes && ctx.foes.engaged(this.x, this.z, 11))) this.hp = Math.min(this.maxHp, this.hp + P.regen.perSec * (this.regenMul || 1) * dt);
+    if (this.state === 'normal' && this.sinceHurt > P.regen.delay && this.hp < this.maxHp && !(ctx && ctx.foes && ctx.foes.engaged(this.x, this.z, 11))) this.hp = Math.min(this.maxHp, this.hp + P.regen.perSec * (this.regenMul || 1) * (this.worldBuffRegenMul || 1) * dt);
 
     this.animate(dt, speed);
   }
