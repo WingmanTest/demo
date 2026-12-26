@@ -7,9 +7,9 @@ const outfits={
   farm_elder:['elder',.995], field_hand:['field',.95], farm_peddler:['herbalist',1.01],
   overlook_scout:['scout',.95], roadside_guard:['soldier',.982], estate_scout:['scout',1.016],
   wagon_guard:['soldier',.96], town_mill_hand:['mill',.98], town_watchman:['soldier',1.032],
-  market_factor:['trader',1.014], mabry:['herbalist',.946], rusk:['scout',1.02]
+  mill_watch:['scout',1.035], market_factor:['trader',1.014], mabry:['herbalist',.946], rusk:['scout',1.02]
 };
-const dyes={estate_scout:0x713542,wagon_guard:0x6f342f,roadside_guard:0x466257,
+const dyes={mill_watch:0x974523,estate_scout:0x713542,wagon_guard:0x6f342f,roadside_guard:0x466257,
   farm_peddler:0x315663,rusk:0x38354e};
 const {sin,cos,atan2,hypot}=Math;
 const pulse=(t,center,r)=>.5+.5*cos(Math.min(Math.PI,Math.abs(t-center)*Math.PI/r));

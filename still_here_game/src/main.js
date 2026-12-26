@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { millrun } from './millrun15.js?v=1';
 import { CFG } from 'sh/config';
 import { DBG, fatal } from 'sh/debug';
 import { bus } from 'sh/events';
@@ -205,7 +206,7 @@ async function boot() {
   let corrickFill = null;
   if (isOpenWorld && owCombat && rpg) { try { corrickFill = createCorrickFill({ world: ow, roadCast: roadStops?.cast, gfx, level, player, camera, ui, rpg, owCombat, navMap, mp }); } catch (e) { console.warn('[corrick fill] skipped:', e); } }
   window.__game.corrickFill = corrickFill;
-  // Extra Z1 group bosses (Darragh Pell at Millrun — pill placeholder + 10-min rolling timer after quest)
+  // Extra Z1 group bosses (Darragh Pell at Millrun — 10-min rolling timer after quest)
   const extraBosses = [];
   if (isOpenWorld && owCombat && rpg && skills) {
     for (const bdef of getExtraZoneBosses('Z1')) {
@@ -221,6 +222,7 @@ async function boot() {
       } catch (e) { console.warn('[ow extra boss] skipped:', e); }
     }
   }
+  const fitMillrun = ow && owCombat ? millrun(ow, owCombat, extraBosses, gfx, level, player) : null;
   window.__game.owBoss2 = extraBosses[0] || null;
   // Boss-fight focus fade: HUD fades away except health, skills, joystick and the boss bar while fighting a boss (local only).
   let bossFocus = null;
@@ -379,6 +381,7 @@ async function boot() {
     if (owCombat && !dlg) owCombat.update(dt);
     if (owBoss) owBoss.update(dt);
     for (const eb of extraBosses) eb.update(dt);
+    fitMillrun?.();
     if (bossFocus) bossFocus.update(dt);
     if (corrickFill) corrickFill.update(dt, time);
     for (const f of foes.list) {

@@ -120,10 +120,10 @@ export const NPCS = {
     id: 'town_watchman', name: 'Town Watchman', role: 'Town Resident · Quest', x: -648.0, z: 1134.0, yaw: -0.63, color: 0x7b8058,
     questId: 'town_north_patrol', greeting: 'The north moor road has been quiet since dusk—too quiet. Walk up to the Watchtower and thin out whatever is prowling the verge.',
   },
-  // Millrun Watch (pill placeholder NPC for the second Z1 group boss quest)
+  // Millrun Watch (second Z1 group boss quest)
   mill_watch: {
     id: 'mill_watch', name: 'Besset Hurn', role: 'Millrun Watch · Quest', x: -398, z: 1302, yaw: 0.72, color: 0x7d6552,
-    pillOnly: true, questId: 'mill_boss',
+    questId: 'mill_boss',
     greeting: 'Something crowned moved into the abandoned mill southeast of here. Nobody goes past the fence line anymore.',
   },
 };
