@@ -27,7 +27,8 @@ export function isInterruptSkill(skillOrId) {
   return (skillOrId.powerMult || 0) >= 1.7;
 }
 
-export function createConditionSystem({ player, rpg, skills, fct }) {
+export function createConditionSystem({ player, rpg, skills, fct, gearPerks: initialGearPerks = null }) {
+  let gearPerksRef = initialGearPerks;
   const map = new Map(); // entityId -> Map<condId, { id, rem, dur, power, tickT, source }>
   const getBag = (id) => {
     let b = map.get(id);
@@ -69,10 +70,12 @@ export function createConditionSystem({ player, rpg, skills, fct }) {
     if (!entityId || !CONDITION_META[condId]) return null;
     const bag = getBag(entityId);
     const cur = bag.get(condId);
+    const durMul = gearPerksRef && typeof gearPerksRef.conditionDurationMul === 'function' ? gearPerksRef.conditionDurationMul(entityId, condId) : 1;
+    const scaledDur = Math.max(0.1, (duration || 3) * durMul);
     const entry = {
       id: condId,
-      dur: Math.max(0.1, duration || 3),
-      rem: Math.max(0.1, duration || 3),
+      dur: scaledDur,
+      rem: scaledDur,
       power: opts.power != null ? opts.power : (cur ? cur.power : 0),
       tickT: cur ? cur.tickT : (opts.tickInterval || 1.5),
       tickInterval: opts.tickInterval || 1.5,
@@ -198,6 +201,7 @@ export function createConditionSystem({ player, rpg, skills, fct }) {
 
   return {
     apply, remove, clear, has, get, list, modsFor, badgeHtml, update,
+    setGearPerks(gp) { gearPerksRef = gp || null; },
     state: () => {
       const out = {};
       for (const [eid, bag] of map.entries()) {

@@ -15,6 +15,7 @@
 // - Attributes STR, CON, Precision, Accuracy, INT, WIS are planned but not built in rpg.js yet; crit uses rpg's critChance.
 // - All skill names, numbers and effects are PROPOSALS: the full weapon and class skill sheet is reviewed with the user later.
 import { bus } from 'sh/events';
+import { aggregateEquippedPerks } from 'sh/gear_perks';
 
 export const SAVE_KEY = 'sh_skills_v1';
 export const GCD_SEC = 0.6;
@@ -597,7 +598,9 @@ export function createSkills({ rpg = null, player = null, storage = null, busOve
         emit('skills:heal', { skillId: s.id, casterId, targetId: h.targetId, amount: h.amount, isCrit: !!h.isCrit, lifesteal: !!h.lifesteal });
       }
       for (const h of hits) emit('skills:hit', { skillId: s.id, casterId, targetId: h.targetId, final: h.final, isCrit: h.isCrit, blocked: h.blocked, result: h });
-      if (s.cooldownSec > 0) cooldowns.set(s.id, s.cooldownSec);
+      const cdMul = rpg ? (aggregateEquippedPerks(rpg.getEquipment()).mods.cooldownMul || 1) : 1;
+      const effCd = s.cooldownSec > 0 ? Math.max(0.5, Math.round(s.cooldownSec * cdMul * 10) / 10) : 0;
+      if (effCd > 0) cooldowns.set(s.id, effCd);
       if (gcd > 0 && s.slot !== 'last_stand') gcdLeft = gcd;
       emit('skills:cooldown', { skillId: s.id, remaining: s.cooldownSec, gcd: gcdLeft });
     }

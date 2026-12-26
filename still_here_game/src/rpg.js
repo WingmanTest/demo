@@ -7,6 +7,7 @@
 // Base Lv 1 max HP = CFG.player.hp (120). Roadside gear keeps its approved max-HP bonuses (shoulder wrap +6, wrist-wraps +4,
 // jerkin +12, foot-wraps +4). Currency: integer copper, 100c = 1s, 100s = 1g.
 import { bus } from 'sh/events';
+import { getItemPerk, aggregateEquippedPerks } from 'sh/gear_perks';
 
 export const SAVE_KEY = 'sh_rpg_v1';
 export const LEGACY_ROAD_KEY = 'sh_road_stops_v1';
@@ -62,8 +63,17 @@ export const ITEMS = {
   corded_girdle: { id: 'corded_girdle', name: 'Corded Hide Girdle', kind: 'equipment', slot: 'chest', stats: { defense: 2, maxHp: 6 }, price: 700, sell: 180, stackable: false, tip: 'Layered hide cinched with cord. +2 Defense, +6 Max HP.' },
   lantern_charm: { id: 'lantern_charm', name: 'Roadside Lantern Charm', kind: 'equipment', slot: 'trinket', stats: { defense: 1, maxHp: 8 }, price: 900, sell: 200, stackable: false, tip: 'A tiny brass lantern on a cord, carried for luck on the night road. +1 Defense, +8 Max HP.' },
   grist_iron_knife: { id: 'grist_iron_knife', name: 'Grist-Iron Long Knife', kind: 'equipment', slot: 'weapon', stats: { attack: 5 }, price: 1100, sell: 480, stackable: false, tip: 'A peat-overseer\'s long knife, iron gone grey from the cut. +5 Attack.' },
+  // Zone 1 signature boss & mini-boss drops (gear_perks.js)
+  cairnbreaker_maul: { id: 'cairnbreaker_maul', name: 'Cairnbreaker Maul', kind: 'equipment', slot: 'weapon', bossDrop: 'Cullane Grist', stats: { attack: 7, maxHp: 10 }, sell: 650, stackable: false, tip: 'Heavy cairn-stone lashed to ironwood. Dropped by Cullane Grist. +7 Attack, +10 Max HP.' },
+  houndbane_pike: { id: 'houndbane_pike', name: 'Houndbane Pike', kind: 'equipment', slot: 'weapon', weaponStyle: 'spear', bossDrop: 'Darragh Pell', stats: { attack: 6, critChance: 0.04 }, sell: 580, stackable: false, tip: 'Long ash-shafted Millrun spear notched from wolf-hunts. Dropped by Darragh Pell. +6 Attack, +4% Crit.' },
+  sporehide_jerkin: { id: 'sporehide_jerkin', name: 'Sporehide Jerkin', kind: 'equipment', slot: 'chest', bossDrop: 'Gorseback', stats: { defense: 3, maxHp: 16 }, sell: 420, stackable: false, tip: 'Gorse-plated hide seeded with live amber spores. Dropped by Gorseback. +3 Defense, +16 Max HP.' },
+  mirefang_spear: { id: 'mirefang_spear', name: 'Mirefang Spear', kind: 'equipment', slot: 'weapon', weaponStyle: 'spear', bossDrop: 'Siltjaw', stats: { attack: 5, critChance: 0.03 }, sell: 480, stackable: false, tip: 'Barbed river-spear tipped with Siltjaw fang. Dropped by Siltjaw. +5 Attack, +3% Crit.' },
+  rimeglass_boots: { id: 'rimeglass_boots', name: 'Rimeglass Boots', kind: 'equipment', slot: 'feet', bossDrop: 'Cragstalker', stats: { defense: 2, maxHp: 12 }, sell: 540, stackable: false, tip: 'Frost-veined crag-shale soles that bite ice on every pivot. Dropped by Cragstalker. +2 Defense, +12 Max HP.' },
+  twinbound_grips: { id: 'twinbound_grips', name: 'Twinbound Grips', kind: 'equipment', slot: 'wrists', bossDrop: 'Skarn & Veyl', stats: { attack: 2, defense: 1, maxHp: 10 }, sell: 520, stackable: false, tip: 'Braided leather cuffs linked with iron wire from Bracken Rise. Dropped by Skarn & Veyl. +2 Attack, +1 Defense, +10 Max HP.' },
   wire_spool: { id: 'wire_spool', name: 'Binding Wire Spool', kind: 'quest', stackable: true, maxStack: 20, tip: 'Tarnished brass coil of good binding wire.' },
 };
+for (const k of Object.keys(ITEMS)) { const pk = getItemPerk(k); if (pk) ITEMS[k].perk = { id: pk.id, title: pk.title, desc: pk.desc }; }
+export { getItemPerk };
 export const getItem = (id) => ITEMS[id] || null;
 
 const fresh = () => ({ v: 1, level: 1, xp: 0, copper: 0, inv: {}, equipment: { weapon: 'otis_sword' }, buffs: [], migrated: false });
@@ -113,6 +123,8 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
   function gearStats() {
     const g = { maxHp: 0, attack: 0, defense: 0, critChance: 0 };
     for (const slot of SLOTS) { const it = ITEMS[st.equipment[slot]]; if (it && it.stats) for (const k of Object.keys(g)) g[k] += it.stats[k] || 0; }
+    const pm = aggregateEquippedPerks(st.equipment).mods;
+    if (pm.critChance) g.critChance += pm.critChance;
     return g;
   }
   function buffStats() {

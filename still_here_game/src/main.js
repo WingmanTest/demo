@@ -224,6 +224,7 @@ async function boot() {
   }
   const fitMillrun = ow && owCombat ? millrun(ow, owCombat, extraBosses, gfx, level, player) : null;
   window.__game.owBoss2 = extraBosses[0] || null;
+  window.__game.gearPerks = owCombat ? owCombat.gearPerks : null;
   // Boss-fight focus fade: HUD fades away except health, skills, joystick and the boss bar while fighting a boss (local only).
   let bossFocus = null;
   if (isOpenWorld && owCombat) { try { bossFocus = createBossFocus({ player, owCombat, death, getGroupBosses: () => window.__game.owBosses || [owBoss].filter(Boolean) }); } catch (e) { console.warn('[boss focus] skipped:', e); } }

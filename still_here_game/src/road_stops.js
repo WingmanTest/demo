@@ -557,7 +557,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     if (loadingGear) return;
     loadingGear=true;
     drawer.replaceChildren(btn('Close', closeDrawer, 'sec'),document.createTextNode('  Loading gear…'));
-    import('./gear20/panel.js?v=2coin').then(({createGearPanel})=>{
+    import('./gear20/panel.js?v=3perks').then(({createGearPanel})=>{
       loadingGear=false;
       if(!drawerOpen || drawerTab!=='gear')return;
       fittingRoom=createGearPanel({rpg,skills,player,close:closeDrawer,openTab:switchTab});
@@ -599,7 +599,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
       const sl = mk('div', null, r); sl.className = 'sl'; sl.textContent = SLOT_LABEL[slot];
       const n = mk('div', null, r); n.className = 'n';
       const id = eq[slot];
-      if (id) { const it = ITEMS[id]; n.innerHTML = '<b></b><span></span>'; n.querySelector('b').textContent = it.name; n.querySelector('span').textContent = statText(it.stats) || 'No stat bonus'; r.append(btn('Unequip', () => rpg.unequip(slot), 'sec')); }
+      if (id) { const it = ITEMS[id]; n.innerHTML = '<b></b><span></span>'; n.querySelector('b').textContent = it.name; const pk = it.perk; n.querySelector('span').textContent = (statText(it.stats) || 'No stat bonus') + (pk ? ' · Perk: ' + pk.title + ' — ' + pk.desc : ''); r.append(btn('Unequip', () => rpg.unequip(slot), 'sec')); }
       else { n.innerHTML = '<span class="empty">— empty —</span>'; }
     }
     const h5b = mk('h5', null, drawer); h5b.textContent = 'Bag';
@@ -609,7 +609,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
       const it = b.item, r = mk('div', null, drawer); r.className = 'rw';
       const n = mk('div', null, r); n.className = 'n'; n.innerHTML = '<b></b><span></span>';
       n.querySelector('b').textContent = it.name + (b.qty > 1 ? ' ×' + b.qty : '');
-      n.querySelector('span').textContent = it.kind === 'equipment' ? (SLOT_LABEL[it.slot] + (statText(it.stats) ? ' · ' + statText(it.stats) : '')) : (it.tip || it.kind);
+      n.querySelector('span').textContent = it.kind === 'equipment' ? (SLOT_LABEL[it.slot] + (statText(it.stats) ? ' · ' + statText(it.stats) : '') + (it.perk ? ' · Perk: ' + it.perk.title + ' — ' + it.perk.desc : '')) : (it.tip || it.kind);
       if (it.kind === 'equipment') r.append(btn(eq[it.slot] ? 'Swap' : 'Equip', () => rpg.equip(b.id)));
       else if (it.kind === 'consumable') r.append(btn('Use', () => rpg.useItem(b.id), '', it.heal ? player.hp >= player.maxHp : false));
     }

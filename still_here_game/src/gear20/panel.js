@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {gearIdle} from './upright.js';
-import {ITEMS,SLOT_NAMES,formatCoin} from 'sh/rpg';
+import {ITEMS,SLOT_NAMES,formatCoin,getItemPerk} from 'sh/rpg';
 import {createStances} from './rest.js';
 import masks from './groups.js';
 import {layout} from './layout.js?v=2coin';
@@ -166,13 +166,24 @@ function drawList(){
    el(panel,'h2',name||'Character');
    const rows={'Level':snapshot.level,'Experience':snapshot.xpToNext?snapshot.xp+' / '+snapshot.xpToNext:'Max level','Health':Math.ceil(player.hp)+' / '+player.maxHp,'Attack':stats.attack,'Defense':stats.defense,'Critical chance':+(stats.critChance*100).toFixed(2)+'%','Gear slots':Object.values(snapshot.equipment).filter(Boolean).length+' / 6','Coin':formatCoin(snapshot.copper)};
    for(const [k,value] of Object.entries(rows))el(el(panel,'div',k,'stat'),'b',value);
+   const activePerks=Object.values(snapshot.equipment).map(id=>getItemPerk(id)).filter(Boolean);
+   if(activePerks.length){
+     el(panel,'h2','Active Perks');
+     for(const pk of activePerks){
+       const row=el(panel,'div',null,'line');
+       const detail=el(row,'div',pk.title);
+       el(detail,'small',pk.desc);
+     }
+   }
  }else{
    el(panel,'h2','Bag');   // coin is shown once, in the header
    if(!snapshot.inventory.length)el(panel,'p','Your bag is empty.');
    for(const {id,item,qty} of snapshot.inventory){
      const row=el(panel,'div',null,'line');
      const detail=el(row,'div',itemLabel(id)+(qty>1?' ×'+qty:''));
-     el(detail,'small',visual(id)==='hammer'?'Starter weapon':item.tip||item.kind);
+     const pk=getItemPerk(id);
+     const sub=pk?('Perk · '+pk.title+': '+pk.desc):(visual(id)==='hammer'?'Starter weapon':item.tip||item.kind);
+     el(detail,'small',sub);
      if(item.kind==='equipment')el(row,'button','Inspect').dataset.item=id;
      if(item.kind==='consumable'){
        const use=el(row,'button','Use');use.dataset.use=id;
@@ -199,7 +210,9 @@ function refresh(){
    const change=(current?0:it?.stats?.[k]||0)-(ITEMS[gear]?.stats?.[k]||0);
    if(change)delta.push(title+' '+stats[k]+' → <'+(change>0?'b':'span')+'>'+(stats[k]+change)+'</'+(change>0?'b':'span')+'>');
  }
- $('#bonus').innerHTML=!it?'No matching items in your bag.':delta.join(' &nbsp; · &nbsp; ')||(visual(pick)==='hammer'?'Starter weapon · No stat change':'No stat change');
+ const pk=pick?getItemPerk(pick):null;
+ const baseBonus=!it?'No matching items in your bag.':delta.join(' &nbsp; · &nbsp; ')||(visual(pick)==='hammer'?'Starter weapon · No stat change':'No stat change');
+ $('#bonus').innerHTML=pk?(baseBonus+'<br><b>Perk · '+pk.title+':</b> '+pk.desc):baseBonus;
  $('#action span').textContent=!it?'View bag':current?'Unequip':'Equip';
  $('#other').hidden=tab==='Gear';
  for(const id of ['#spinbar','#slots','footer','#stage'])$(id).hidden=tab!=='Gear';

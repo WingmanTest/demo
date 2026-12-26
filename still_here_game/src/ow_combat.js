@@ -14,6 +14,7 @@ import { CFG } from 'sh/config';
 import { formatCoin } from 'sh/rpg';
 import { getMergedEnemyKinds, getAllCamps, getAllSafeSpots } from 'sh/zone_templates';
 import { createConditionSystem, createHazardManager, isInterruptSkill } from 'sh/ow_conditions';
+import { createGearPerks, getItemPerk } from 'sh/gear_perks';
 
 export const ROAD_X = -650;
 // Safe roadside & zone respawn spots (data-driven from sh/zone_templates: Z1 Corrick + Z2 Vessmoor Bog-Beds).
@@ -153,7 +154,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       radius: def.radius * def.scale, height: def.height * def.scale,
       state: 'idle', targetable: true, awake: false, alive: true, deadT: 0, respawnIn: (def.respawnDelay || 25) + rnd(0, 4), atkCd: rnd(0.2, 1), windup: 0,
       wanderT: rnd(1, 4), wanderTo: null, moving: false, kx: 0, kz: 0, engagedT: 0, hitFlash: 0, respawnDelay: def.respawnDelay || 25,
-      miniBoss: !!def.miniBoss, place: camp.place || camp.name || '',
+      miniBoss: !!def.miniBoss, signatureDrop: def.signatureDrop || null, place: camp.place || camp.name || '',
       contrib: new Set(), tgtNr: 0, nx: null, nz: 0, nyaw: 0, tags: '',
       duoGroup: def.duoGroup || null, duoRole: def.duoRole || null, kitCd: rnd(2.2, 4.2), kitStep: 0, chan: null, ambushDone: false, lungeT: 0, lungeVx: 0, lungeVz: 0, flankDir: Math.random() < 0.5 ? 1 : -1, flankT: rnd(1.5, 3.0),
     };
@@ -261,14 +262,25 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (skills) { const a = skills.absorbDamage('player', dmg); if (a.blocked > 0) fct(player.x + 0.4, 2.3, player.z, 'Shield ' + Math.round(a.blocked), 'block'); dmg = a.remaining; }
     markCombat();
     if (dmg <= 0) return 0;
+    if (typeof gearPerks !== 'undefined' && gearPerks) dmg = gearPerks.modifyIncomingDamage(dmg, { fct });
     const flat = rpg ? (rpg.getStats().defense || 0) : 0;
     const before = player.hp;
     player.takeHit(flat > 0 && !player.god ? dmg + flat : dmg, sx, sz, knock);
     const dealt = Math.round(before - player.hp);
-    if (dealt > 0) fct(player.x, 2.0, player.z, '-' + dealt, 'taken');
+    if (dealt > 0) {
+      fct(player.x, 2.0, player.z, '-' + dealt, 'taken');
+      if (typeof gearPerks !== 'undefined' && gearPerks) gearPerks.onTakeDamage(null, dealt, { conditions, fct });
+    }
     return dealt;
   }
   const conditions = createConditionSystem({ player, rpg, skills, fct });
+  const gearPerks = createGearPerks({
+    rpg, player, conditions,
+    getEnemies: () => enemies,
+    getBosses: () => (typeof window !== 'undefined' && window.__game && window.__game.owBosses) ? window.__game.owBosses : [],
+    fct,
+  });
+  conditions.setGearPerks(gearPerks);
   const hazards = createHazardManager({ gfx, level, player, conditions, hurtPlayerFn: hurtPlayerRaw, fct });
   const DUO_BOND_DIST = 12.0;
   const duoTethers = new Map();
@@ -290,6 +302,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (e.rend && e.rend.interrupt) e.rend.interrupt();
     conditions.apply(e.id, 'staggered', 3.0);
     fct(e.x, e.height + 1.0, e.z, 'INTERRUPTED!', 'crit');
+    gearPerks.onInterrupt(e, { reason: 'interrupt', conditions, fct, baseStaggerDur: 3.0, damageTarget: (h, d) => applyDamage(h, d, { source: 'perk', cls: 'crit' }) });
     ui.toast('Interrupted ' + e.name + ' — Staggered (+35% damage)!');
     emit('interrupted', { enemy: e });
     return true;
@@ -358,19 +371,22 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (!e.alive || amount <= 0 && !o.allowZero) return 0;
     const cm = conditions.modsFor(e.id);
     if (cm.invulnerable) { fct(e.x, e.height + 0.65, e.z, 'INVULNERABLE', 'block'); return 0; }
-    const dmg = Math.max(0, Math.round(amount * cm.dmgInMul));
+    const baseDmg = Math.max(0, Math.round(amount * cm.dmgInMul));
+    const perkMod = gearPerks.modifyOutgoingDamage(e, baseDmg, { source: o.source || 'basic', isCrit: !!o.crit, skillId: o.skillId || null, conditions, fct });
+    const dmg = perkMod.dmg + perkMod.bonusDmg;
     if (o.source === 'skill' && isInterruptSkill(o.skillId) && e.chan && e.chan.interruptable) interruptEnemy(e);
     if (!isAuth()) {   // replica: the master applies it; show the number right away
       net.hitsSent++; net.h.send({ k: 'ow_hit', f: e.idx, d: dmg, c: o.crit ? 1 : 0, s: o.cls || '', y: o.dy || 0, p: o.pre ? 1 : 0 }, 'master');
       e.hitFlash = 0.15; markCombat();
-      fct(e.x, e.height + 0.55 + (o.dy || 0), e.z, o.text || String(dmg), o.crit ? 'crit' : (o.cls || ''), e);
+      fct(e.x, e.height + 0.55 + (o.dy || 0), e.z, o.text || String(perkMod.dmg), o.crit ? 'crit' : (o.cls || ''), e);
       if (e.state !== 'chase' && e.state !== 'attack') e.engagedT = 6;
       if (o.source === 'skill') emit('localContact', { enemy: e, amount: dmg, isCrit: !!o.crit, source: 'skill', skillId: o.skillId });
       return dmg;
     }
     e.contrib.add(o.by || (net.h ? net.h.myNr() : 0));
     e.hp = Math.max(0, e.hp - dmg); e.hitFlash = 0.15; markCombat();
-    fct(e.x, e.height + 0.55 + (o.dy || 0), e.z, o.text || String(dmg), o.crit ? 'crit' : (o.cls || ''), e);
+    fct(e.x, e.height + 0.55 + (o.dy || 0), e.z, o.text || String(perkMod.dmg), o.crit ? 'crit' : (o.cls || ''), e);
+    gearPerks.onHit(e, dmg, { source: o.source || 'basic', isCrit: !!o.crit, skillId: o.skillId || null, conditions, fct });
     emit('hit', { enemy: e, amount: dmg, isCrit: !!o.crit, source: o.source || 'basic', skillId: o.skillId || null });
     if (e.hp <= 0) kill(e, o.source || 'basic'); else aggro(e, 'hit');
     return dmg;
@@ -414,6 +430,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       }
     }
     if (targeting && targeting.current === e) { targeting.current = null; targeting.locked = false; }
+    gearPerks.onKill(e, { fct });
     emit('death', { enemy: e, source });
     if (net.h && net.h.online()) {
       const by = [...e.contrib];
@@ -431,6 +448,17 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     e.rewarded = true;
     rpg.addXp(e.xpReward);
     fct(e.x, e.height + 0.7, e.z, '+' + Math.max(0, Math.trunc(e.xpReward)) + ' XP', 'xp');
+    if (e.signatureDrop) {
+      const duoCleared = !e.duoGroup || !enemies.some((p) => p !== e && p.duoGroup === e.duoGroup && p.alive);
+      if (duoCleared && !rpg.owns(e.signatureDrop)) {
+        const added = rpg.addItem(e.signatureDrop, 1);
+        if (added > 0) {
+          const it = rpg.getItem(e.signatureDrop);
+          const pk = getItemPerk(e.signatureDrop);
+          ui.toast('Boss Drop: ' + (it ? it.name : e.signatureDrop) + (pk ? ' — ' + pk.title : ''));
+        }
+      }
+    }
     dropPouch(e);
     return true;
   }
@@ -562,6 +590,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     // Keep the existing lunge and skill events. Only replace the generic arc for supported casts.
     try { if (ctxRef && player.useSkill) { const keep = player.skillCd[slot]; player.skillCd[slot] = 0; player.useSkill(slot, ctxRef, !art.handles(s.id)); player.skillCd[slot] = keep || 0; } } catch (e) { /* visual only */ }
     if (player.onSkillTap) player.onSkillTap();   // auto-attack weaves around the skill even if the visual skill hook bailed (e.g. mid-dodge)
+    gearPerks.onSkillCast({ slot, skillId: s.id, skill: s }, { fct });
     emit('skillCast', { slot, skillId: s.id, name: s.name, skill: s, target, targets: ids, result: res });   // mp.js relays the skill id to other players
     return res;
   }
@@ -647,12 +676,16 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (blocked > 0) emit('shieldHit', { enemy: e, blocked, remaining: dmg });
     if (blocked > 0) fct(player.x + 0.4, 2.3, player.z, 'Shield ' + Math.round(blocked), 'block');
     if (dmg <= 0) return;
+    dmg = gearPerks.modifyIncomingDamage(dmg, { fct });
     // rpg.js wraps takeHit with its flat "-1 per Defense"; skills.js uses the scaling curve above, so hand rpg the raw value back.
     const flat = rpg ? (rpg.getStats().defense || 0) : 0;
     const before = player.hp;
     player.takeHit(flat > 0 && !player.god ? dmg + flat : dmg, e.x, e.z, 0.6);
     const dealt = Math.round(before - player.hp);
-    if (dealt > 0) fct(player.x, 2.0, player.z, '-' + dealt, 'taken');
+    if (dealt > 0) {
+      fct(player.x, 2.0, player.z, '-' + dealt, 'taken');
+      gearPerks.onTakeDamage(e, dealt, { conditions, fct });
+    }
     emit('playerHit', { enemy: e, amount: dealt, blocked });
   }
   // a remote player takes the hit: compute it with the enemy's modifiers and let that player apply it (their own i-frames / Defense)
@@ -1170,6 +1203,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       if (on && net.auth && net.h.peers() > 0 && time - net.lastSnap >= 0.12) { net.lastSnap = time; net.snapN++; net.h.send({ k: 'ow_snap', e: snapshot() }); }
     }
     conditions.update(dt);
+    gearPerks.update(dt);
     hazards.update(dt);
     updateDuoBonds();
     for (const e of enemies) if (!e.owExternal) updateEnemy(e, dt, time);
@@ -1197,7 +1231,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
 
   const api = {
     update, on, registerEnemyRenderer, spawnDynamicEnemy, removeDynamicEnemy, engaged, onAttack, onSkill, slotSkill,
-    enemies, camps: CAMPS, kinds: KINDS, pouches, lootPouch, safeSpots: SAFE_SPOTS,
+    enemies, camps: CAMPS, kinds: KINDS, pouches, lootPouch, safeSpots: SAFE_SPOTS, gearPerks,
     getMiniBosses: () => enemies.filter((e) => e.miniBoss && !e.noRespawn).map((e) => ({
       id: e.id, name: e.name, place: e.place || '', x: e.home.x, z: e.home.z, level: e.level,
       kind: 'mini', alive: e.alive, timed: false, respawnInSec: e.alive ? 0 : Math.max(0, Math.ceil(e.respawnIn)),

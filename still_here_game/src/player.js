@@ -24,6 +24,7 @@ export class Player {
     this.atk = { n: 0, active: false, t: 0, idx: -1, hitDone: true, buffer: 0, comboT: 0, stats: null };
     this.sinceHurt = 99; this.skillCd = {}; this.speedFrac = 0; this.stride = 0; this.lie = 0; this.time = 0; this.hitStop = 0;
     this.moveDirX = 0; this.moveDirZ = -1; this.slowMul = 1;
+    this.reachBonus = 0; this.moveSpeedMul = 1; this.swingSpeedMul = 1; this.dodgeCdMul = 1; this.regenMul = 1;
     // auto-attack (basic swings fire on their own while a hostile is in melee reach; see tickAutoAttack)
     this.auto = { on: false, target: null, cd: 0, hold: 0, swings: 0, skills: 0, weaves: 0, away: false };
     // Burden animation state (rig is null until the model loads; the capsule is the fallback)
@@ -58,7 +59,7 @@ export class Player {
     const D = this.cfg.dodge;
     let l = Math.hypot(dx, dz);
     if (l < 0.01) { dx = this.moveDirX; dz = this.moveDirZ; l = Math.hypot(dx, dz); if (l < 0.01) { dx = Math.sin(this.yaw); dz = Math.cos(this.yaw); l = 1; } }
-    this.ddx = dx / l; this.ddz = dz / l; this.dodgeEl = 0; this.dodgeCd = D.cooldown; this.atk.active = false; this.atk.buffer = 0; this.animN.dodge++;
+    this.ddx = dx / l; this.ddz = dz / l; this.dodgeEl = 0; this.dodgeCd = D.cooldown * (this.dodgeCdMul || 1); this.atk.active = false; this.atk.buffer = 0; this.animN.dodge++;
     this.yaw = yawOf(this.ddx, this.ddz); bus.emit('dodge', { x: this.x, z: this.z });
     return true;
   }
@@ -68,7 +69,7 @@ export class Player {
     a.idx = a.comboT > 0 ? (a.idx + 1) % A.combo.length : 0;
     const s = A.combo[a.idx]; a.stats = s; a.t = 0; a.hitDone = false; a.active = true; a.buffer = 0; a.n++; a.auto = false;
     // AUTO-TARGET: snap to the best enemy (instant turn + gap-close lunge); no enemy -> face the stick / keep facing
-    const snap = ctx && ctx.targeting ? ctx.targeting.snapForAction(this, s.range, T.gapClose, ctx.input) : { target: null };
+    const snap = ctx && ctx.targeting ? ctx.targeting.snapForAction(this, s.range + (this.reachBonus || 0), T.gapClose, ctx.input) : { target: null };
     a.snapTarget = snap.target;
     if (!snap.target) { if (this.speedFrac > 0.1) this.yaw = Math.atan2(this.moveDirX, this.moveDirZ); this.impulse(s.lunge, Math.sin(this.yaw), Math.cos(this.yaw)); }
     else if (!snap.closed && !snap.inReach) this.impulse(s.lunge, Math.sin(this.yaw), Math.cos(this.yaw));
@@ -107,7 +108,7 @@ export class Player {
     const blocked = !this.alive || this.locked || window.__introActive || (ctx && ctx.ui && ctx.ui.dialogueOpen);
     const list = ctx && ctx.foes && ctx.foes.list;
     if (blocked || !list) { A.target = null; if (blocked) A.on = false; return; }
-    const reach = this.cfg.attack.combo[0].range + 0.35;
+    const reach = this.cfg.attack.combo[0].range + 0.35 + (this.reachBonus || 0);
     let best = null, bd = Infinity;
     const lock = ctx.targeting && ctx.targeting.locked ? ctx.targeting.current : null;
     for (const f of list) {
@@ -172,11 +173,12 @@ export class Player {
       if (m <= P.walkStick) speed = P.walkSpeed * Math.max(0.4, m / P.walkStick);
       else speed = lerp(P.walkSpeed, P.runSpeed, smooth((m - P.walkStick) / (P.runStick - P.walkStick)));
       if (this.slowMul > 0 && this.slowMul < 1) speed *= this.slowMul;
+      if (this.moveSpeedMul && this.moveSpeedMul !== 1) speed *= this.moveSpeedMul;
     }
 
     // ---- attack timeline ----
     if (a.active) {
-      a.t += dt;
+      a.t += dt * (this.swingSpeedMul || 1);
       if (!a.hitDone && a.t >= a.stats.hitAt) { a.hitDone = true; this.resolveSwing(ctx); }
       if (a.t >= a.stats.time) { a.active = false; a.comboT = A.comboReset; if (a.buffer > 0 && this.alive && !this.locked) this.startAttack(ctx); }
     } else if (a.buffer > 0 && this.alive && !this.dodging && !this.locked) this.startAttack(ctx);
@@ -207,17 +209,18 @@ export class Player {
       if (t && t.targetable && !this.dodging && !this.auto.away && this.state === 'normal' && m <= 0.01 && !(Math.hypot(vx, vz) > 0.3)) this.yaw = dampAngle(this.yaw, Math.atan2(t.x - this.x, t.z - this.z), 14, dt); }
 
     // out-of-combat regen (alive only)
-    if (this.state === 'normal' && this.sinceHurt > P.regen.delay && this.hp < this.maxHp && !(ctx && ctx.foes && ctx.foes.engaged(this.x, this.z, 11))) this.hp = Math.min(this.maxHp, this.hp + P.regen.perSec * dt);
+    if (this.state === 'normal' && this.sinceHurt > P.regen.delay && this.hp < this.maxHp && !(ctx && ctx.foes && ctx.foes.engaged(this.x, this.z, 11))) this.hp = Math.min(this.maxHp, this.hp + P.regen.perSec * (this.regenMul || 1) * dt);
 
     this.animate(dt, speed);
   }
 
   resolveSwing(ctx) {
     const s = this.atk.stats; let hits = 0;
-    this.tele.flashArc(this.x, this.z, this.yaw, s.range, s.arcDeg);
+    const range = s.range + (this.reachBonus || 0);
+    this.tele.flashArc(this.x, this.z, this.yaw, range, s.arcDeg);
     if (ctx && ctx.foes) for (const f of ctx.foes.list) {
       if (!f.targetable) continue;
-      if (inSector(this.x, this.z, this.yaw, s.range + (this.atk.snapTarget === f ? CFG.targeting.hitLeniency : 0), s.arcDeg, f.x, f.z, f.radius)) { f.takeHit(s.dmg, this.x, this.z, s.knock); hits++; }
+      if (inSector(this.x, this.z, this.yaw, range + (this.atk.snapTarget === f ? CFG.targeting.hitLeniency : 0), s.arcDeg, f.x, f.z, f.radius)) { f.takeHit(s.dmg, this.x, this.z, s.knock); hits++; }
     }
     // no hit-stop freeze while steering through an auto-attack swing (movement keeps priority); otherwise unchanged
     if (hits) { if (!(this.atk.auto && this.steerMag > 0.01)) this.hitStop = P_HITSTOP(); bus.emit('playerLanded', { hits }); }

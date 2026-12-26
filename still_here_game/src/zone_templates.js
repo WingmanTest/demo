@@ -74,7 +74,7 @@ registerZoneTemplate({
     },
     // Z1 mini bosses (pill-shape placeholders, bigger & stronger than nearby packs, normal enemy respawn)
     mini_gorseback: {
-      kind: 'mini_gorseback', name: 'Gorseback', shape: 'pill', miniBoss: true, pillColor: 0x7c4f38,
+      kind: 'mini_gorseback', name: 'Gorseback', signatureDrop: 'sporehide_jerkin', shape: 'pill', miniBoss: true, pillColor: 0x7c4f38,
       hp: 230, hpPerLv: 20, attack: 13, atkPerLv: 2.2, defense: 6, defPerLv: 1.5,
       xp: 90, xpPerLv: 9, speed: 3.3, radius: 0.72, height: 2.05, scale: 1.55, respawnDelay: 45,
       loot: [
@@ -83,7 +83,7 @@ registerZoneTemplate({
       ],
     },
     mini_siltjaw: {
-      kind: 'mini_siltjaw', name: 'Siltjaw', shape: 'pill', miniBoss: true, pillColor: 0x5c475e,
+      kind: 'mini_siltjaw', name: 'Siltjaw', signatureDrop: 'mirefang_spear', shape: 'pill', miniBoss: true, pillColor: 0x5c475e,
       hp: 260, hpPerLv: 24, attack: 15, atkPerLv: 2.4, defense: 7, defPerLv: 1.8,
       xp: 105, xpPerLv: 10, speed: 3.2, radius: 0.76, height: 2.15, scale: 1.62, respawnDelay: 45,
       loot: [
@@ -92,7 +92,7 @@ registerZoneTemplate({
       ],
     },
     mini_cragstalker: {
-      kind: 'mini_cragstalker', name: 'Cragstalker', shape: 'pill', miniBoss: true, pillColor: 0x3f4e5c,
+      kind: 'mini_cragstalker', name: 'Cragstalker', signatureDrop: 'rimeglass_boots', shape: 'pill', miniBoss: true, pillColor: 0x3f4e5c,
       hp: 380, hpPerLv: 30, attack: 20, atkPerLv: 2.8, defense: 10, defPerLv: 2.2,
       xp: 150, xpPerLv: 12, speed: 3.35, radius: 0.82, height: 2.35, scale: 1.75, respawnDelay: 55,
       loot: [
@@ -101,7 +101,7 @@ registerZoneTemplate({
       ],
     },
     mini_skarn: {
-      kind: 'mini_skarn', name: 'Skarn', shape: 'pill', miniBoss: true, duoGroup: 'bracken_duo', duoRole: 'bruiser', pillColor: 0x8c5338,
+      kind: 'mini_skarn', name: 'Skarn', signatureDrop: 'twinbound_grips', shape: 'pill', miniBoss: true, duoGroup: 'bracken_duo', duoRole: 'bruiser', pillColor: 0x8c5338,
       hp: 255, hpPerLv: 22, attack: 14, atkPerLv: 2.3, defense: 7, defPerLv: 1.7,
       xp: 95, xpPerLv: 9, speed: 3.15, radius: 0.76, height: 2.15, scale: 1.6, respawnDelay: 50,
       loot: [
@@ -110,7 +110,7 @@ registerZoneTemplate({
       ],
     },
     mini_veyl: {
-      kind: 'mini_veyl', name: 'Veyl', shape: 'pill', miniBoss: true, duoGroup: 'bracken_duo', duoRole: 'harrier', pillColor: 0x435675,
+      kind: 'mini_veyl', name: 'Veyl', signatureDrop: 'twinbound_grips', shape: 'pill', miniBoss: true, duoGroup: 'bracken_duo', duoRole: 'harrier', pillColor: 0x435675,
       hp: 235, hpPerLv: 20, attack: 15, atkPerLv: 2.4, defense: 5, defPerLv: 1.5,
       xp: 95, xpPerLv: 9, speed: 3.65, radius: 0.70, height: 2.02, scale: 1.52, respawnDelay: 50,
       loot: [
@@ -188,7 +188,7 @@ registerZoneTemplate({
   ],
   boss: {
     config: {
-      id: 'ow_boss_cullane_grist', name: 'Cullane Grist', level: 8, hpSolo: 650, perExtra: 0.6, maxPlayers: 4,
+      id: 'ow_boss_cullane_grist', name: 'Cullane Grist', signatureDrop: 'cairnbreaker_maul', level: 8, hpSolo: 650, perExtra: 0.6, maxPlayers: 4,
       scaleRange: 35, engageRange: 28, aggroRadius: 13, leashRadius: 46, creditRange: 40,
       defense: 14, radius: 0.95, height: 2.45, speed: 3.1, bodyScale: 1.3,
       sweepArcDeg: 110, sweepReach: 4.8, sweepTele: 0.8, sweepDmg: 40,
@@ -208,7 +208,7 @@ registerZoneTemplate({
   extraBosses: [
     {
       config: {
-        id: 'ow_boss_darragh_pell', name: 'Darragh Pell', place: 'Millrun', x: -230, z: 1418,
+        id: 'ow_boss_darragh_pell', name: 'Darragh Pell', signatureDrop: 'houndbane_pike', place: 'Millrun', x: -230, z: 1418,
         level: 6, hpSolo: 520, perExtra: 0.6, maxPlayers: 4,
         scaleRange: 35, engageRange: 28, aggroRadius: 13, leashRadius: 46, creditRange: 40,
         defense: 11, radius: 0.95, height: 2.55, speed: 3.1, bodyScale: 1.35,

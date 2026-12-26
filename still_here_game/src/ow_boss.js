@@ -17,6 +17,7 @@ import { formatCoin } from 'sh/rpg';
 import { KINDS, copperRangeFor } from 'sh/ow_combat';
 import { getZoneBoss } from 'sh/zone_templates';
 import { isInterruptSkill } from 'sh/ow_conditions';
+import { getItemPerk } from 'sh/gear_perks';
 
 const Z1_BOSS = getZoneBoss('Z1');
 export const BOSS = Z1_BOSS.config;
@@ -81,6 +82,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   const spot = DEF.spot || (BCFG.x != null ? { x: BCFG.x, z: BCFG.z } : ((sp0 && (sp0.grist || sp0.pine)) || { x: -971, z: 967 }));
   const HOME = { x: spot.x, z: spot.z };
   const conditions = owCombat && owCombat.conditions ? owCombat.conditions : null;
+  const gearPerks = owCombat && owCombat.gearPerks ? owCombat.gearPerks : null;
   const hazards = owCombat && owCombat.hazards ? owCombat.hazards : null;
   const isPell = BCFG.id === 'ow_boss_darragh_pell';
   const isGrist = BCFG.id === 'ow_boss_cullane_grist';
@@ -452,6 +454,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     stats.interrupts++;
     const label = why === 'cairn_broken' ? 'CAIRN SHATTERED — STAGGERED!' : 'INTERRUPTED — STAGGERED!';
     fct(b.x, BCFG.height + 1.1, b.z, label, 'crit');
+    if (gearPerks) gearPerks.onInterrupt(b, { reason: why, conditions, fct, baseStaggerDur: prev === 'cairn' ? 3.2 : 3.0, damageTarget: (h, d) => { if (h === b || h.bossAdd) applyDamage(h, d, { source: 'perk', cls: 'crit' }); else if (h.takeHit) h.takeHit(d, b.x, b.z, 0.8); } });
     callout = label; calloutT = 2.6;
     ui.toast(b.name + ': ' + label + ' (+35% damage)');
     return true;
@@ -483,24 +486,27 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       return 0;
     }
     const cm = conditions && e === b ? conditions.modsFor(b.id) : { dmgInMul: 1 };
-    const dmg = Math.max(0, Math.round(amount * cm.dmgInMul));
+    const baseDmg = Math.max(0, Math.round(amount * cm.dmgInMul));
+    const perkMod = gearPerks ? gearPerks.modifyOutgoingDamage(e, baseDmg, { source: o.source || 'basic', isCrit: !!o.crit, skillId: o.skillId || null, conditions, fct }) : { dmg: baseDmg, bonusDmg: 0 };
+    const dmg = perkMod.dmg + perkMod.bonusDmg;
     if (e === b && o.source === 'skill' && isInterruptSkill(o.skillId) && isChannelInterruptable(b.cast)) interruptBoss('skill');
     if (!isAuth() && !o.local) {
       net.send({ k: NET_PFX + 'hit', f: e.bossAdd ? e.slot : -1, d: dmg, c: o.crit ? 1 : 0, s: o.cls || '' }, 'master');
       if (!takeover) {
-      e.hitFlash = 0.15; fct(e.x, e.height + 0.55, e.z, o.text || String(dmg), o.crit ? 'crit' : (o.cls || ''));
+      e.hitFlash = 0.15; fct(e.x, e.height + 0.55, e.z, o.text || String(perkMod.dmg), o.crit ? 'crit' : (o.cls || ''));
       return dmg;
       }
     }
     const by = o.by != null ? o.by : net.myNr();
     e.hp = Math.max(0, e.hp - dmg); e.hitFlash = 0.15;
-    fct(e.x, e.height + 0.55, e.z, o.text || String(dmg), o.crit ? 'crit' : (o.cls || ''));
+    fct(e.x, e.height + 0.55, e.z, o.text || String(perkMod.dmg), o.crit ? 'crit' : (o.cls || ''));
+    if (gearPerks) gearPerks.onHit(e, dmg, { source: o.source || 'basic', isCrit: !!o.crit, skillId: o.skillId || null, conditions, fct });
     if (e === b) { addThreat(by, dmg); if (!fightOn && b.alive) startFight('hit'); }
     else if (e.bossAdd) e.contrib.add(by);
     if (e.hp <= 0) {
-      if (e === b) killBoss();
+      if (e === b) { if (gearPerks) gearPerks.onKill(b, { fct }); killBoss(); }
       else if (e.bossCairn) { clearCairn(); interruptBoss('cairn_broken'); }
-      else killAdd(e);
+      else { if (gearPerks) gearPerks.onKill(e, { fct }); killAdd(e); }
     }
     else if (e.bossAdd && e.state === 'idle') e.state = 'chase';
     return dmg;
@@ -625,12 +631,21 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     const copper = ri(BCFG.coinMin, BCFG.coinMax), items = rollLoot();
     rpg.addXp(BCFG.xp);
     fct(b.x, BCFG.height + 0.8, b.z, '+' + Math.max(0, Math.trunc(BCFG.xp)) + ' XP', 'xp');
+    let sigAwarded = null;
+    if (BCFG.signatureDrop && !rpg.owns(BCFG.signatureDrop)) {
+      if (rpg.addItem(BCFG.signatureDrop, 1) > 0) {
+        sigAwarded = BCFG.signatureDrop;
+        const it = rpg.getItem(BCFG.signatureDrop);
+        const pk = getItemPerk(BCFG.signatureDrop);
+        ui.toast('Boss Drop: ' + (it ? it.name : BCFG.signatureDrop) + (pk ? ' — ' + pk.title : ''));
+      }
+    }
     dropPouch(copper, items);
     let quest = null;
     if (BCFG.id === 'ow_boss_cullane_grist' && storyVein && storyVein.completeGrist) quest = storyVein.completeGrist();
     if (typeof onBossKilled === 'function') { try { quest = onBossKilled(BCFG.id) || quest; } catch (e) {} }
     try { bus.emit('owBoss:killed', { id: BCFG.id, name: BCFG.name, place: PLACE }); } catch (e) {}
-    lastReward = { xp: BCFG.xp, copper, items, quest, t: time };
+    lastReward = { xp: BCFG.xp, copper, items, signatureDrop: sigAwarded, quest, t: time };
     return true;
   }
   function lootPouch(p) {
@@ -678,11 +693,15 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     dmg = Math.max(1, Math.round(dmg));
     if (skills) dmg = skills.absorbDamage('player', dmg).remaining;
     if (dmg <= 0) return 0;
+    if (gearPerks) dmg = gearPerks.modifyIncomingDamage(dmg, { fct });
     const flat = rpg ? (rpg.getStats().defense || 0) : 0;
     const before = player.hp;
     player.takeHit(flat > 0 && !player.god ? dmg + flat : dmg, sx, sz, 0.6);
     const dealt = Math.round(before - player.hp);
-    if (dealt > 0) fct(player.x, 2.0, player.z, '-' + dealt, 'taken');
+    if (dealt > 0) {
+      fct(player.x, 2.0, player.z, '-' + dealt, 'taken');
+      if (gearPerks) gearPerks.onTakeDamage(b, dealt, { conditions, fct });
+    }
     return dealt;
   }
   function hurtPlayer(q, raw, sx, sz, kind) {
