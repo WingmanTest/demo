@@ -140,6 +140,7 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
   // Session-only world buffs (wild shrines / campfires, ow_shrines.js): flat Max HP and crit chance on top of gear + buffs.
   const worldBuff = { maxHp: 0, critChance: 0 };
   const rewardMul = { xp: 1, lootCopper: 1 };
+  let partyXpMul = 1;   // co-op party XP bonus (ow_coop.js): combat kills only, stacks multiplicatively with Wayfarer Fortune
   function computeStats() {
     const base = baseStats(st.level), gear = gearStats(), buff = buffStats(), total = {};
     for (const k of Object.keys(base)) total[k] = base[k] + gear[k] + buff[k];
@@ -177,8 +178,9 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
   }
 
   // ---------- XP & levels ----------
-  function addXp(amount) {
+  function addXp(amount, opts) {
     amount = Math.max(0, int(amount));
+    if (opts && opts.combat && partyXpMul !== 1 && amount > 0) amount = Math.round(amount * partyXpMul);   // party XP bonus
     if (rewardMul.xp !== 1 && amount > 0) amount = Math.round(amount * rewardMul.xp);   // Wayfarer Fortune
     const from = st.level;
     if (st.level < MAX_LEVEL) st.xp += amount;
@@ -328,6 +330,7 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
   save();
   return {
     addXp, splitCoin, formatCoin, formatCoinHtml, addCoin, addLootCoin, spendCoin, canAfford, setWorldBuffStats, setRewardMultipliers, getRewardMultipliers: () => Object.assign({}, rewardMul),
+    setPartyXpMul: (m) => { partyXpMul = m > 0 ? m : 1; return partyXpMul; }, getPartyXpMul: () => partyXpMul,
     addItem, removeItem, getCount, owns, useItem, getInventory, giveGear,
     equip, unequip, getEquipment, addBuff, removeBuff,
     getSnapshot, getStats: () => clone(stats.total), getLevel: () => st.level, getCopper: () => st.copper,

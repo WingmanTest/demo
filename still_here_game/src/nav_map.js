@@ -169,6 +169,9 @@ export function createNavMap({ player, camera, ui }) {
   let bossSource = null;
   // Wild shrine / field campfire hook (ow_shrines.js): () => [{ id, kind, name, x, z, buff }].
   let shrineSource = null;
+  // co-op rally ping hook (ow_coop.js): () => [{ id, name, place, x, z, rem }]
+  let rallySource = null;
+  const mapRallies = () => { try { return rallySource ? (rallySource() || []) : []; } catch (e) { return []; } };
   const sideQuests = () => { try { return sideSource ? (sideSource() || []) : []; } catch (e) { return []; } };
   const mapPlayers = () => { try { return playerSource ? (playerSource() || []) : []; } catch (e) { return []; } };
   const mapBosses = () => { try { return bossSource ? (bossSource() || []) : []; } catch (e) { return []; } };
@@ -430,6 +433,21 @@ export function createNavMap({ player, camera, ui }) {
       g.strokeStyle = '#e6f9ff'; g.lineWidth = 1.6; g.stroke();
       g.font = '700 11px -apple-system, sans-serif'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)';
       g.strokeText(q.name, sx, sy + 18); g.fillStyle = '#bfeeff'; g.fillText(q.name, sx, sy + 18);
+    }
+    // co-op rally pings (pulsing Rally marker, ow_coop.js)
+    for (const rp of mapRallies()) {
+      const [rx, ry] = toScreen(rp.x, rp.z, w, h, mpp);
+      if (rx < -30 || ry < -30 || rx > w + 30 || ry > h + 30) continue;
+      const ph = (performance.now() / 1000) % 1.2 / 1.2;
+      g.save();
+      g.strokeStyle = 'rgba(127,227,255,' + (0.9 * (1 - ph)).toFixed(3) + ')'; g.lineWidth = 2;
+      g.beginPath(); g.arc(rx, ry, 6 + ph * 12, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = 'rgba(127,227,255,.28)'; g.beginPath(); g.arc(rx, ry, 8, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#7fe3ff'; g.strokeStyle = 'rgba(10,30,40,.9)'; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(rx, ry - 6); g.lineTo(rx + 6, ry); g.lineTo(rx, ry + 6); g.lineTo(rx - 6, ry); g.closePath(); g.fill(); g.stroke();
+      g.font = '700 10px -apple-system, sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)';
+      g.strokeText('Rally', rx, ry + 19); g.fillStyle = '#bff4ff'; g.fillText('Rally', rx, ry + 19);
+      g.restore();
     }
     // player marker (centre unless panned), pointing where the player faces
     const [px, py] = toScreen(player.x, player.z, w, h, mpp);
@@ -726,7 +744,7 @@ export function createNavMap({ player, camera, ui }) {
 
   update();
   return {
-    update, getState, setTrack, setPlayerSource: (fn) => { playerSource = typeof fn === 'function' ? fn : null; }, setSideQuestSource: (fn) => { sideSource = typeof fn === 'function' ? fn : null; }, setBossSource: (fn) => { bossSource = typeof fn === 'function' ? fn : null; }, setShrineSource: (fn) => { shrineSource = typeof fn === 'function' ? fn : null; }, setPartyTravel: (h) => { partyTravel = h || null; }, clearTrack: () => clearTrack(true), openMap, closeMap, setZoom,
+    update, getState, setTrack, setPlayerSource: (fn) => { playerSource = typeof fn === 'function' ? fn : null; }, setSideQuestSource: (fn) => { sideSource = typeof fn === 'function' ? fn : null; }, setBossSource: (fn) => { bossSource = typeof fn === 'function' ? fn : null; }, setShrineSource: (fn) => { shrineSource = typeof fn === 'function' ? fn : null; }, setRallySource: (fn) => { rallySource = typeof fn === 'function' ? fn : null; }, setPartyTravel: (h) => { partyTravel = h || null; }, clearTrack: () => clearTrack(true), openMap, closeMap, setZoom,
     getNearestTown: (x = player.x, z = player.z, radius = NEAR_TOWN_RADIUS) => { const n = pickNearbyTown(x, z, radius); return n.town ? { ...n.town, dist: Math.round(n.town.dist), candidates: n.candidates.map((c) => c.name) } : null; },
     safeSpot, towns: TOWNS, areas: AREAS, NEAR_TOWN_RADIUS, ARRIVE_RADIUS,
   };

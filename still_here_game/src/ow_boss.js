@@ -630,8 +630,8 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     rewardedHere = true;
     if (!credited) return false;
     const copper = ri(BCFG.coinMin, BCFG.coinMax), items = rollLoot();
-    rpg.addXp(BCFG.xp);
-    fct(b.x, BCFG.height + 0.8, b.z, '+' + Math.max(0, Math.trunc(BCFG.xp)) + ' XP', 'xp');
+    rpg.addXp(BCFG.xp, { combat: true });
+    fct(b.x, BCFG.height + 0.8, b.z, '+' + Math.max(0, Math.trunc(BCFG.xp * ((rpg.getPartyXpMul && rpg.getPartyXpMul()) || 1) * ((rpg.getRewardMultipliers && rpg.getRewardMultipliers().xp) || 1))) + ' XP', 'xp');
     let sigAwarded = null;
     if (BCFG.signatureDrop && !rpg.owns(BCFG.signatureDrop)) {
       if (rpg.addItem(BCFG.signatureDrop, 1) > 0) {
@@ -674,12 +674,12 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     const me = net.myNr();
     if (by && by.length && !by.includes(me) && Math.hypot(e.x - player.x, e.z - player.z) > 40) { e.rewarded = true; return; }
     e.rewarded = true;
-    rpg.addXp(e.xpReward);
+    rpg.addXp(e.xpReward, { combat: true });
     const copper = ri(e.copperRange[0], e.copperRange[1]);
     const creditedCopper = rpg.addLootCoin ? rpg.addLootCoin(copper) : (rpg.addCoin(copper), copper);
     const got = [];
     for (const l of e.lootTable) if (Math.random() < l.chance) { const it = rpg.getItem(l.id); if (!it) continue; if (it.kind === 'equipment' && rpg.owns(l.id)) continue; if (rpg.addItem(l.id, 1) > 0) got.push(it.name); }
-    fct(e.x, e.height + 0.7, e.z, '+' + Math.max(0, Math.trunc(e.xpReward * ((rpg.getRewardMultipliers && rpg.getRewardMultipliers().xp) || 1))) + ' XP', 'xp');
+    fct(e.x, e.height + 0.7, e.z, '+' + Math.max(0, Math.trunc(e.xpReward * ((rpg.getPartyXpMul && rpg.getPartyXpMul()) || 1) * ((rpg.getRewardMultipliers && rpg.getRewardMultipliers().xp) || 1))) + ' XP', 'xp');
     // Hound loot is granted directly (no pouch), so its loot line stays as a toast, without the old "defeated · +XP" part.
     ui.toast('Looted: ' + formatCoin(creditedCopper) + (got.length ? ' · ' + got.join(', ') : ''));
   }

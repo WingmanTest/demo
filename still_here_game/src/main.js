@@ -42,6 +42,7 @@ import { createCorrickFill } from 'sh/corrick_fill';
 import { createBossFocus } from 'sh/boss_focus';
 import { createShrines } from 'sh/ow_shrines';
 import { createRoamersCaches } from 'sh/ow_roamers_caches';
+import { createCoop } from 'sh/ow_coop';
 
 function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui) {
   const btn = document.getElementById('owbtn');
@@ -248,6 +249,12 @@ async function boot() {
     } catch (e) { console.warn('[roamers/caches] skipped:', e); }
   }
   window.__game.roamersCaches = roamersCaches;
+  // Co-op perks (ow_coop.js): shared quest kill credit, party XP bonus, rally ping. Gameplay only; placeholder rally beacon with registerRallyRenderer hook.
+  let coop = null;
+  if (isOpenWorld && rpg && owCombat) {
+    try { coop = createCoop({ gfx, level, player, camera, ui, rpg, social, mp, owCombat, navMap }); } catch (e) { console.warn('[coop] skipped:', e); }
+  }
+  window.__game.coop = coop;
   if (navMap && navMap.setBossSource) {
     navMap.setBossSource(() => {
       const list = [];
@@ -404,6 +411,7 @@ async function boot() {
     if (bossFocus) bossFocus.update(dt);
     if (shrines) shrines.update(dt);
     if (roamersCaches) roamersCaches.update(dt);
+    if (coop) coop.update(dt);
     if (corrickFill) corrickFill.update(dt, time);
     for (const f of foes.list) {
       const b = bars.get(f); if (!b) continue;   // open-world enemies draw their own nameplates (ow_combat.js)

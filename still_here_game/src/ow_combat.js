@@ -447,8 +447,8 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (by && by.length && !by.includes(me) && Math.hypot(e.x - player.x, e.z - player.z) > 40) return false;
     if (e.rewarded) return false;
     e.rewarded = true;
-    rpg.addXp(e.xpReward);
-    fct(e.x, e.height + 0.7, e.z, '+' + Math.max(0, Math.trunc(e.xpReward * ((rpg.getRewardMultipliers && rpg.getRewardMultipliers().xp) || 1))) + ' XP', 'xp');
+    rpg.addXp(e.xpReward, { combat: true });
+    fct(e.x, e.height + 0.7, e.z, '+' + Math.max(0, Math.trunc(e.xpReward * ((rpg.getPartyXpMul && rpg.getPartyXpMul()) || 1) * ((rpg.getRewardMultipliers && rpg.getRewardMultipliers().xp) || 1))) + ' XP', 'xp');
     if (e.signatureDrop) {
       const duoCleared = !e.duoGroup || !enemies.some((p) => p !== e && p.duoGroup === e.duoGroup && p.alive);
       if (duoCleared && !rpg.owns(e.signatureDrop)) {
