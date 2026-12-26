@@ -13,6 +13,7 @@ import { bus } from 'sh/events';
 import { CFG } from 'sh/config';
 import { formatCoin } from 'sh/rpg';
 import { getMergedEnemyKinds, getAllCamps, getAllSafeSpots } from 'sh/zone_templates';
+import { createConditionSystem, createHazardManager, isInterruptSkill } from 'sh/ow_conditions';
 
 export const ROAD_X = -650;
 // Safe roadside & zone respawn spots (data-driven from sh/zone_templates: Z1 Corrick + Z2 Vessmoor Bog-Beds).
@@ -154,6 +155,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       wanderT: rnd(1, 4), wanderTo: null, moving: false, kx: 0, kz: 0, engagedT: 0, hitFlash: 0, respawnDelay: def.respawnDelay || 25,
       miniBoss: !!def.miniBoss, place: camp.place || camp.name || '',
       contrib: new Set(), tgtNr: 0, nx: null, nz: 0, nyaw: 0, tags: '',
+      duoGroup: def.duoGroup || null, duoRole: def.duoRole || null, kitCd: rnd(2.2, 4.2), kitStep: 0, chan: null, ambushDone: false, lungeT: 0, lungeVx: 0, lungeVz: 0, flankDir: Math.random() < 0.5 ? 1 : -1, flankT: rnd(1.5, 3.0),
     };
     e.hp = e.maxHp;
     e.takeHit = (dmg, fx, fz, knock) => basicHit(e, dmg, fx, fz, knock);
@@ -197,7 +199,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   const wui = document.getElementById('wui') || document.body;
   function makePlate(e) {
     const el = document.createElement('div'); el.className = 'owfp' + (e.def && e.def.miniBoss ? ' mini' : '');
-    el.innerHTML = '<span class="n"></span><span class="hb"><i></i></span><span class="db"></span>';
+    el.innerHTML = '<span class="n"></span><span class="hb"><i></i></span><span class="castbar"><i></i></span><span class="castlbl"></span><span class="db"></span>';
     const prefix = e.def && e.def.miniBoss ? '★ ' : '';
     el.querySelector('.n').innerHTML = ''; const nm = document.createElement('span'); nm.textContent = prefix + e.name + ' · '; const lv = document.createElement('b'); lv.textContent = 'Lv ' + e.level; el.querySelector('.n').append(nm, lv);
     wui.appendChild(el); e.plate = el;
@@ -247,6 +249,52 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     fcts.push({ el, x: x + dx, y: gy(x, z) + y, z, t: 0, life: cls === 'crit' ? 1.25 : cls === 'xp' ? 1.6 : 1.0, follow: follow || null, oy: 0, xp: cls === 'xp' });
     if (fcts.length > 40) { const f = fcts.shift(); f.el.remove(); }
   }
+
+  // ---------- Zone 1 combat overhaul: conditions, arena hazards & paired duo tether ----------
+  function hurtPlayerRaw(raw, sx, sz, label, knock = 0.65) {
+    if (!player.alive) return 0;
+    if (player.iframes || player.invuln > 0) { fct(player.x, 2.0, player.z, 'Dodged', 'miss'); return 0; }
+    const pl = skills ? skills.getStatModifiers('player') : { defensePct: 0, defenseFlat: 0, damageTakenFlatPct: 0 };
+    const pdef = Math.max(0, ((rpg ? rpg.getStats().defense : 0) + (pl.defenseFlat || 0)) * (1 + (pl.defensePct || 0)));
+    let dmg = raw * rnd(0.92, 1.08) * (1 - Math.min(0.75, pdef / (pdef + 100))) * (1 - Math.min(0.9, Math.max(0, pl.damageTakenFlatPct || 0)));
+    dmg = Math.max(1, Math.round(dmg));
+    if (skills) { const a = skills.absorbDamage('player', dmg); if (a.blocked > 0) fct(player.x + 0.4, 2.3, player.z, 'Shield ' + Math.round(a.blocked), 'block'); dmg = a.remaining; }
+    markCombat();
+    if (dmg <= 0) return 0;
+    const flat = rpg ? (rpg.getStats().defense || 0) : 0;
+    const before = player.hp;
+    player.takeHit(flat > 0 && !player.god ? dmg + flat : dmg, sx, sz, knock);
+    const dealt = Math.round(before - player.hp);
+    if (dealt > 0) fct(player.x, 2.0, player.z, '-' + dealt, 'taken');
+    return dealt;
+  }
+  const conditions = createConditionSystem({ player, rpg, skills, fct });
+  const hazards = createHazardManager({ gfx, level, player, conditions, hurtPlayerFn: hurtPlayerRaw, fct });
+  const DUO_BOND_DIST = 12.0;
+  const duoTethers = new Map();
+  function ensureDuoTether(groupId) {
+    if (duoTethers.has(groupId)) return duoTethers.get(groupId);
+    const mat = gfx.basic(0xd9a6ff, { transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 1), mat);
+    mesh.visible = false;
+    root.add(mesh);
+    const rec = { mesh, mat };
+    duoTethers.set(groupId, rec);
+    return rec;
+  }
+  function interruptEnemy(e) {
+    if (!e || !e.alive || !e.chan || !e.chan.interruptable) return false;
+    e.chan = null;
+    e.windup = 0;
+    if (e.tele) e.tele.visible = false;
+    if (e.rend && e.rend.interrupt) e.rend.interrupt();
+    conditions.apply(e.id, 'staggered', 3.0);
+    fct(e.x, e.height + 1.0, e.z, 'INTERRUPTED!', 'crit');
+    ui.toast('Interrupted ' + e.name + ' — Staggered (+35% damage)!');
+    emit('interrupted', { enemy: e });
+    return true;
+  }
+
   const sc = { x: 0, y: 0, vis: false };
   function project(x, y, z) { camera.worldToScreen(x, y, z, sc); return sc; }
 
@@ -308,7 +356,10 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   function applyDamage(e, amount, o = {}) {
     if (e.owExternal && e.extDamage) return e.extDamage(amount, o);   // Cullane Grist + his summoned hounds resolve their own damage (ow_boss.js)
     if (!e.alive || amount <= 0 && !o.allowZero) return 0;
-    const dmg = Math.max(0, Math.round(amount));
+    const cm = conditions.modsFor(e.id);
+    if (cm.invulnerable) { fct(e.x, e.height + 0.65, e.z, 'INVULNERABLE', 'block'); return 0; }
+    const dmg = Math.max(0, Math.round(amount * cm.dmgInMul));
+    if (o.source === 'skill' && isInterruptSkill(o.skillId) && e.chan && e.chan.interruptable) interruptEnemy(e);
     if (!isAuth()) {   // replica: the master applies it; show the number right away
       net.hitsSent++; net.h.send({ k: 'ow_hit', f: e.idx, d: dmg, c: o.crit ? 1 : 0, s: o.cls || '', y: o.dy || 0, p: o.pre ? 1 : 0 }, 'master');
       e.hitFlash = 0.15; markCombat();
@@ -347,6 +398,21 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     e.alive = false; e.targetable = false; e.state = 'dead'; e.awake = false; e.deadT = 0; e.hp = 0;
     if (e.tele) e.tele.visible = false;
     if (skills) skills.clearEffects(e.id);
+    conditions.clear(e.id);
+    e.chan = null;
+    hazards.clearBySource(e.id);
+    if (e.duoGroup) {
+      for (const p of enemies) {
+        if (p !== e && p.alive && p.duoGroup === e.duoGroup) {
+          conditions.remove(p.id, 'bonded');
+          conditions.apply(p.id, 'enraged', 90, { sticky: true });
+          p.kitCd = Math.min(p.kitCd || 2, 0.8);
+          fct(p.x, p.height + 1.0, p.z, 'ENRAGED!', 'crit');
+          ui.toast(p.name + ' is ENRAGED by ' + e.name + "'s fall!");
+          emit('duoEnrage', { survivor: p, fallen: e });
+        }
+      }
+    }
     if (targeting && targeting.current === e) { targeting.current = null; targeting.locked = false; }
     emit('death', { enemy: e, source });
     if (net.h && net.h.online()) {
@@ -381,7 +447,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     e.contrib.clear();
   }
   function respawn(e) {
-    e.alive = true; e.targetable = true; e.state = 'idle'; e.hp = e.maxHp; e.x = e.home.x; e.rewarded = false; e.contrib.clear(); e.tgtNr = 0; e.z = e.home.z; e.awake = false; e.windup = 0; e.kx = e.kz = 0;
+    e.alive = true; e.targetable = true; e.state = 'idle'; e.hp = e.maxHp; e.x = e.home.x; e.rewarded = false; e.contrib.clear(); e.tgtNr = 0; e.z = e.home.z; e.awake = false; e.windup = 0; e.kx = e.kz = 0; e.chan = null; e.ambushDone = false; e.kitCd = rnd(2.2, 4.2); e.kitStep = 0; e.lungeT = 0; conditions.clear(e.id);
     if (e.group) { e.group.visible = true; e.group.rotation.x = 0; e.group.scale.setScalar(1); }
     syncMesh(e);
     emit('respawn', { enemy: e, object: e.group, respawn: true });
@@ -389,7 +455,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   }
   function resetEnemy(e) {
     if (!e.alive) return;
-    e.state = 'return'; e.windup = 0; if (e.tele) e.tele.visible = false;
+    e.state = 'return'; e.windup = 0; e.chan = null; e.ambushDone = false; e.lungeT = 0; conditions.clear(e.id); hazards.clearBySource(e.id); if (e.tele) e.tele.visible = false;
   }
   function resetAll() { for (const e of enemies) { if (e.owExternal) continue; if (e.alive && (e.state === 'chase' || e.state === 'attack')) resetEnemy(e); } }
 
@@ -421,7 +487,10 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   bus.on('skills:effect', (d) => {
     if (!d || !d.effect || d.action === 'expired' || d.action === 'removed') return;
     const e = enemies.find((x) => x.id === d.targetId);
-    if (e && e.alive) fct(e.x, e.height + 1.0, e.z, d.effect.name + (d.effect.stacks > 1 ? ' x' + d.effect.stacks : ''), 'debuff');
+    if (e && e.alive) {
+      if (d.effect.id === 'stagger' && e.chan && e.chan.interruptable) interruptEnemy(e);
+      fct(e.x, e.height + 1.0, e.z, d.effect.name + (d.effect.stacks > 1 ? ' x' + d.effect.stacks : ''), 'debuff');
+    }
     else if (d.targetId === 'player') fct(player.x, 2.35, player.z, d.effect.name, 'buff');
   });
 
@@ -567,7 +636,8 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (player.iframes || player.invuln > 0) { fct(player.x, 2.0, player.z, 'Dodged', 'miss'); return; }
     const pm = skills ? skills.getStatModifiers(e.id) : { attackPct: 0 };
     const pl = skills ? skills.getStatModifiers('player') : { defensePct: 0, defenseFlat: 0, damageTakenFlatPct: 0 };
-    let dmg = e.attack * (1 + (pm.attackPct || 0)) * rnd(0.9, 1.1);
+    const cm = conditions.modsFor(e.id);
+    let dmg = e.attack * (1 + (pm.attackPct || 0)) * cm.dmgOutMul * rnd(0.9, 1.1);
     const pdef = Math.max(0, ((rpg ? rpg.getStats().defense : 0) + (pl.defenseFlat || 0)) * (1 + (pl.defensePct || 0)));
     dmg = dmg * (1 - Math.min(0.75, pdef / (pdef + 100))) * (1 - Math.min(0.9, Math.max(0, pl.damageTakenFlatPct || 0)));
     dmg = Math.max(1, Math.round(dmg));
@@ -623,6 +693,209 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (e.hitFlash > 0) { e.hitFlash -= dt; e.rend.object.scale.setScalar(1 + e.hitFlash * 0.5); } else if (e.rend.object.scale.x !== 1) e.rend.object.scale.setScalar(1);
   }
 
+
+  function finishEnemyChannel(e, tg) {
+    const ch = e.chan; e.chan = null;
+    if (!ch || !e.alive) return;
+    const cm = conditions.modsFor(e.id);
+    const dmgBase = e.attack * cm.dmgOutMul;
+    const dx = tg ? (tg.x - e.x) : Math.sin(e.yaw), dz = tg ? (tg.z - e.z) : Math.cos(e.yaw);
+    if (ch.kind === 'cleave') {
+      // Brush Prowler / Mire Stalker heavy frontal cleave
+      if (tg && tg.me) {
+        const d = pdist(e) - e.radius;
+        const ang = Math.abs(Math.atan2(Math.sin(Math.atan2(player.x - e.x, player.z - e.z) - e.yaw), Math.cos(Math.atan2(player.x - e.x, player.z - e.z) - e.yaw)));
+        if (d <= 3.8 && ang <= 1.05) {
+          hurtPlayerRaw(dmgBase * 1.5, e.x, e.z, 'cleave', 1.1);
+          if (e.kind === 'mire_stalker') conditions.apply('player', 'bleed', 4.5, { power: Math.max(5, Math.round(dmgBase * 0.35)) });
+        }
+      }
+      e.kitCd = 7.0;
+    } else if (ch.kind === 'gorse_stomp') {
+      hazards.spawnShockwave({ x: e.x, z: e.z, maxR: 11.5, duration: 1.2, dmg: dmgBase * 1.35, color: 0xa8e055, sourceId: e.id, cond: { id: 'slow', dur: 2.5 } });
+      e.kitCd = 7.5;
+    } else if (ch.kind === 'crag_resonance') {
+      hazards.spawnShockwave({ x: e.x, z: e.z, maxR: 12.5, duration: 1.15, dmg: dmgBase * 1.45, color: 0x76d6ff, sourceId: e.id, cond: { id: 'slow', dur: 3.0 } });
+      e.kitCd = 7.5;
+    } else if (ch.kind === 'skarn_roar') {
+      conditions.apply(e.id, 'enraged', 6.5);
+      hazards.spawnShockwave({ x: e.x, z: e.z, maxR: 10.5, duration: 1.15, dmg: dmgBase * 1.3, color: 0xff8c42, sourceId: e.id });
+      e.kitCd = 8.0;
+    }
+  }
+
+  function runEnemyKit(e, tg, dp, dt, cm) {
+    // 50% HP phase-change ambushes for Siltjaw & Cragstalker
+    if (!e.ambushDone && (e.kind === 'mini_siltjaw' || e.kind === 'mini_cragstalker') && e.hp / e.maxHp <= 0.5) {
+      e.ambushDone = true;
+      // Knockback ripple
+      if (tg.me && dp <= 8.5) {
+        const l = Math.hypot(player.x - e.x, player.z - e.z) || 1;
+        player.kx += (player.x - e.x) / l * 9; player.kz += (player.z - e.z) / l * 9;
+      }
+      const label = e.kind === 'mini_siltjaw' ? 'Siltjaw — Mire Ambush Lunge!' : 'Cragstalker — Crystal Leap Ambush!';
+      fct(e.x, e.height + 0.9, e.z, 'AMBUSH!', 'crit');
+      ui.toast(label);
+      const dx = tg.x - e.x, dz = tg.z - e.z, l = Math.hypot(dx, dz) || 1;
+      e.lungeT = 0.42; e.lungeVx = dx / l * 15.5; e.lungeVz = dz / l * 15.5;
+      e.lungeDmg = e.attack * cm.dmgOutMul * 1.4;
+      e.lungeCond = e.kind === 'mini_siltjaw' ? { id: 'bleed', dur: 4.5, power: Math.max(6, Math.round(e.attack * 0.35)) } : { id: 'slow', dur: 3.0 };
+      e.lungeHit = false;
+      e.kitCd = 5.0;
+      return true;
+    }
+    e.kitCd -= dt * cm.atkSpeedMul;
+    if (e.kitCd > 0) return false;
+    const dx = tg.x - e.x, dz = tg.z - e.z, l = Math.hypot(dx, dz) || 1;
+    const dmgBase = e.attack * cm.dmgOutMul;
+
+    if (e.kind === 'pulled_hound' || e.kind === 'silt_hound') {
+      if (dp >= 3.2 && dp <= 8.5) {
+        e.lungeT = 0.35; e.lungeVx = dx / l * 13.5; e.lungeVz = dz / l * 13.5;
+        e.lungeDmg = dmgBase * 1.25;
+        e.lungeCond = e.kind === 'pulled_hound' ? { id: 'bleed', dur: 4.5, power: Math.max(4, Math.round(dmgBase * 0.35)) } : { id: 'slow', dur: 2.8 };
+        e.lungeHit = false; e.kitCd = 6.5;
+        fct(e.x, e.height + 0.7, e.z, 'Pack Lunge', 'miss');
+        return true;
+      }
+      return false;
+    }
+    if (e.kind === 'moor_stray') {
+      if (dp - e.radius <= e.attackRange + 0.6) {
+        if (tg.me) {
+          if (hurtPlayerRaw(dmgBase * 1.05, e.x, e.z, 'snap', 0.45) > 0) conditions.apply('player', 'slow', 3.0);
+        }
+        e.flankDir = -e.flankDir;
+        e.kitCd = 6.0;
+        return true;
+      }
+      return false;
+    }
+    if (e.kind === 'brush_prowler' || e.kind === 'mire_stalker') {
+      if (dp <= 4.3) {
+        e.chan = { kind: 'cleave', name: 'Heavy Cleave', t: 0, dur: 1.2, interruptable: true };
+        e.kitCd = 7.2;
+        return true;
+      }
+      if (dp >= 5.0 && dp <= 13.5) {
+        hazards.spawnProjectile({ x: e.x, z: e.z, dirX: dx, dirZ: dz, speed: 12.5, maxDist: 14.5, dmg: dmgBase * 0.9, color: 0x9de66b, sourceId: e.id, cond: { id: 'slow', dur: 2.5 } });
+        e.kitCd = 6.5;
+        return true;
+      }
+      return false;
+    }
+    if (e.kind === 'mini_gorseback') {
+      const step = (e.kitStep++) % 3;
+      if (step === 0) {
+        hazards.spawnSlowPool({ x: tg.x, z: tg.z, radius: 3.3, duration: 6.5, tickDmg: Math.round(dmgBase * 0.35), color: 0x7bc244, sourceId: e.id });
+        e.kitCd = 5.5;
+      } else if (step === 1) {
+        hazards.spawnLaneProp({ kind: 'roller', x: e.x, z: e.z, dirX: dx, dirZ: dz, speed: 11.5, length: 15, radius: 1.1, teleDur: 0.7, dmg: dmgBase * 1.35, color: 0x755234, sourceId: e.id });
+        e.kitCd = 6.0;
+      } else {
+        e.chan = { kind: 'gorse_stomp', name: 'Ground-Stomp', t: 0, dur: 2.8, interruptable: true };
+        e.kitCd = 7.5;
+      }
+      return true;
+    }
+    if (e.kind === 'mini_siltjaw') {
+      const step = (e.kitStep++) % 2;
+      if (step === 0) {
+        // Lure pull + mire slow pool
+        if (tg.me && dp <= 12) {
+          const pull = Math.min(3.5, Math.max(0, dp - 2.4));
+          player.x -= dx / l * pull; player.z -= dz / l * pull;
+          hurtPlayerRaw(dmgBase * 0.85, e.x, e.z, 'lure_pull', 0.3);
+        }
+        hazards.spawnSlowPool({ x: tg.x, z: tg.z, radius: 3.4, duration: 6.5, tickDmg: Math.round(dmgBase * 0.35), color: 0x5c9ab8, sourceId: e.id });
+        e.kitCd = 6.0;
+      } else {
+        hazards.spawnShockwave({ x: e.x, z: e.z, maxR: 11.5, duration: 1.2, dmg: dmgBase * 1.3, color: 0x62d9e8, sourceId: e.id });
+        e.kitCd = 6.2;
+      }
+      return true;
+    }
+    if (e.kind === 'mini_cragstalker') {
+      const step = (e.kitStep++) % 2;
+      if (step === 0) {
+        hazards.spawnSpikeLine({ x: e.x, z: e.z, dirX: dx, dirZ: dz, length: 12.5, width: 2.1, delay: 0.85, dmg: dmgBase * 1.35, color: 0x76d6ff, sourceId: e.id, cond: { id: 'slow', dur: 3.0 } });
+        e.kitCd = 5.8;
+      } else {
+        e.chan = { kind: 'crag_resonance', name: 'Crystal Resonance', t: 0, dur: 3.0, interruptable: true };
+        e.kitCd = 7.5;
+      }
+      return true;
+    }
+    if (e.kind === 'mini_skarn') {
+      const step = (e.kitStep++) % 2;
+      if (cm.enraged || step === 0) {
+        hazards.spawnShockwave({ x: e.x, z: e.z, maxR: cm.enraged ? 12.5 : 9.5, duration: 1.15, dmg: dmgBase * 1.3, color: 0xff8c42, sourceId: e.id, cond: { id: 'bleed', dur: 4.5, power: Math.max(5, Math.round(dmgBase * 0.3)) } });
+        e.kitCd = cm.enraged ? 4.4 : 6.2;
+      } else {
+        e.chan = { kind: 'skarn_roar', name: 'Iron War-Roar', t: 0, dur: 2.6, interruptable: true };
+        e.kitCd = 7.0;
+      }
+      return true;
+    }
+    if (e.kind === 'mini_veyl') {
+      const step = (e.kitStep++) % 2;
+      if (cm.enraged) {
+        // Enraged triple bolt fan + slow pool
+        for (const off of [-0.32, 0, 0.32]) {
+          const a = Math.atan2(dx, dz) + off;
+          hazards.spawnProjectile({ x: e.x, z: e.z, dirX: Math.sin(a), dirZ: Math.cos(a), speed: 13.5, maxDist: 15, dmg: dmgBase * 0.95, color: 0xa894ff, sourceId: e.id, cond: { id: 'slow', dur: 2.5 } });
+        }
+        hazards.spawnSlowPool({ x: tg.x, z: tg.z, radius: 3.0, duration: 5.5, tickDmg: Math.round(dmgBase * 0.3), color: 0x7b63c9, sourceId: e.id });
+        e.kitCd = 4.6;
+      } else if (step === 0) {
+        hazards.spawnProjectile({ x: e.x, z: e.z, dirX: dx, dirZ: dz, speed: 13.5, maxDist: 15, dmg: dmgBase * 0.95, color: 0x8ea8ff, sourceId: e.id, cond: { id: 'slow', dur: 2.5 } });
+        e.kitCd = 5.2;
+      } else {
+        e.lungeT = 0.35; e.lungeVx = dx / l * 14.0; e.lungeVz = dz / l * 14.0;
+        e.lungeDmg = dmgBase * 1.25; e.lungeCond = { id: 'slow', dur: 2.8 }; e.lungeHit = false;
+        e.kitCd = 5.8;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function updateDuoBonds() {
+    const groups = new Map();
+    for (const e of enemies) {
+      if (e.duoGroup && !e.owExternal) {
+        if (!groups.has(e.duoGroup)) groups.set(e.duoGroup, []);
+        groups.get(e.duoGroup).push(e);
+      }
+    }
+    for (const [gid, pair] of groups.entries()) {
+      const tether = ensureDuoTether(gid);
+      if (pair.length >= 2 && pair[0].alive && pair[1].alive) {
+        const a = pair[0], b = pair[1];
+        const d = Math.hypot(a.x - b.x, a.z - b.z);
+        const fighting = a.awake || b.awake || a.state === 'chase' || a.state === 'attack' || b.state === 'chase' || b.state === 'attack';
+        if (d <= DUO_BOND_DIST) {
+          conditions.apply(a.id, 'bonded', 0.6, { sticky: true });
+          conditions.apply(b.id, 'bonded', 0.6, { sticky: true });
+          tether.mesh.visible = fighting || d <= DUO_BOND_DIST;
+          const ax = a.x, ay = gy(a.x, a.z) + 1.2, az = a.z;
+          const bx = b.x, by = gy(b.x, b.z) + 1.2, bz = b.z;
+          tether.mesh.position.set((ax + bx) * 0.5, (ay + by) * 0.5, (az + bz) * 0.5);
+          tether.mesh.scale.set(1, 1, Math.max(0.1, Math.hypot(bx - ax, by - ay, bz - az)));
+          tether.mesh.lookAt(bx, by, bz);
+          tether.mat.opacity = 0.55 + 0.3 * Math.sin(time * 8);
+        } else {
+          conditions.remove(a.id, 'bonded');
+          conditions.remove(b.id, 'bonded');
+          tether.mesh.visible = false;
+        }
+      } else {
+        for (const m of pair) conditions.remove(m.id, 'bonded');
+        tether.mesh.visible = false;
+      }
+    }
+  }
+
   function updateEnemy(e, dt, t) {
     if (!isAuth()) return updateReplica(e, dt, t);
     if (!e.alive) {
@@ -644,7 +917,8 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     }
     e.engagedT = Math.max(0, e.engagedT - dt);
     const mods = skills ? skills.getStatModifiers(e.id) : { moveSpeedPct: 0, staggered: false };
-    const sp = e.def.speed * Math.max(0.1, 1 + (mods.moveSpeedPct || 0));
+    const cm = conditions.modsFor(e.id);
+    const sp = e.def.speed * Math.max(0.1, 1 + (mods.moveSpeedPct || 0)) * cm.speedMul;
     const tg = pickFoe(e);
     const dp = Math.hypot(e.x - tg.x, e.z - tg.z), dpMe = pdist(e), dh = Math.hypot(e.x - e.home.x, e.z - e.home.z);
     const playerOK = candidates().some((q) => q.alive);
@@ -662,17 +936,44 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
         e.awake = true; markCombatSoft();
         if (!tg.alive || dh > e.leashRadius || dp > e.leashRadius + 6) { resetEnemy(e); break; }
         e.yaw = Math.atan2(tg.x - e.x, tg.z - e.z);
-        if (mods.staggered) { if(e.windup>0) e.rend.interrupt?.(); e.windup = 0; if (e.tele) e.tele.visible = false; break; }
+        if (mods.staggered || cm.staggered) { if (e.windup > 0 || e.chan) e.rend.interrupt?.(); e.windup = 0; e.chan = null; e.lungeT = 0; if (e.tele) e.tele.visible = false; break; }
+        if (e.lungeT > 0) {
+          e.lungeT -= dt; e.x += e.lungeVx * dt; e.z += e.lungeVz * dt; e.moving = true;
+          if (!e.lungeHit && tg.me && pdist(e) - e.radius <= 1.8) {
+            e.lungeHit = true;
+            if (hurtPlayerRaw(e.lungeDmg || e.attack, e.x, e.z, 'lunge', 0.85) > 0 && e.lungeCond) {
+              conditions.apply('player', e.lungeCond.id, e.lungeCond.dur, { power: e.lungeCond.power || 0 });
+            }
+          }
+          break;
+        }
+        if (e.chan) {
+          e.chan.t += dt; e.state = 'attack';
+          if (e.tele) { e.tele.visible = true; e.tele.scale.setScalar(0.9 + 0.6 * Math.min(1, e.chan.t / e.chan.dur)); }
+          if (e.chan.t >= e.chan.dur) { if (e.tele) e.tele.visible = false; finishEnemyChannel(e, tg); }
+          break;
+        }
         if (e.windup > 0) {
           e.windup -= dt;
           e.tele.visible = true; e.tele.material = PM.tele; const k = 1 - Math.max(0, e.windup) / TELEGRAPH; e.tele.scale.setScalar(0.8 + k * 0.6);
           if (e.windup <= 0) enemyStrike(e, tg);
           break;
         }
-        e.atkCd -= dt;
+        if (runEnemyKit(e, tg, dp, dt, cm)) break;
+        let packMul = 1;
+        if (e.kind === 'pulled_hound') {
+          for (const o of enemies) if (o !== e && o.alive && o.awake && o.camp === e.camp && Math.hypot(o.x - e.x, o.z - e.z) <= 12) { packMul = 1.15; break; }
+        }
+        e.atkCd -= dt * cm.atkSpeedMul * packMul;
         if (dp - e.radius <= e.attackRange - 0.4) {
           e.state = 'attack';
           if (e.atkCd <= 0) { e.windup = TELEGRAPH; e.tele.visible = true; emit('attackTelegraph', { enemy: e, windup: TELEGRAPH }); }
+          else if (e.kind === 'moor_stray' && e.atkCd > 0.5) {
+            // Skirmish flank sidestep
+            e.flankT -= dt; if (e.flankT <= 0) { e.flankDir = -e.flankDir; e.flankT = rnd(1.4, 2.8); }
+            const fx = -Math.cos(e.yaw) * e.flankDir, fz = Math.sin(e.yaw) * e.flankDir;
+            e.x += fx * sp * 0.55 * dt; e.z += fz * sp * 0.55 * dt; e.moving = true;
+          }
         } else { e.state = 'chase'; moveToward(e, tg.x, tg.z, sp, dt); }
         break;
       }
@@ -728,7 +1029,21 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       el.querySelector('.hb i').style.width = (100 * e.hp / e.maxHp).toFixed(1) + '%';
       const isT = tgt === e; if (el.classList.contains('tgt') !== isT) el.classList.toggle('tgt', isT);
       const tags = skills ? skills.getEffects(e.id).filter((x) => x.kind !== 'buff').map((x) => x.name + (x.stacks > 1 ? ' ' + x.stacks : '')) : [];
-      const txt = isAuth() ? tags.join(' · ') : (e.tags || ''); const db = el.querySelector('.db'); if (db.textContent !== txt) db.textContent = txt;
+      const cHtml = conditions.badgeHtml(e.id);
+      const txt = isAuth() ? tags.join(' · ') : (e.tags || '');
+      const db = el.querySelector('.db');
+      const wantHtml = (cHtml ? '<span class="owCondRow">' + cHtml + '</span>' : '') + (txt ? (cHtml ? ' ' : '') + txt : '');
+      if (db.innerHTML !== wantHtml) db.innerHTML = wantHtml;
+      const cb = el.querySelector('.castbar'), cl = el.querySelector('.castlbl');
+      if (cb && cl) {
+        if (e.chan) {
+          cb.style.display = 'block'; cl.style.display = 'block';
+          cb.querySelector('i').style.width = (100 * Math.min(1, e.chan.t / Math.max(0.1, e.chan.dur))).toFixed(1) + '%';
+          cl.textContent = (e.chan.interruptable ? '[INT] ' : '') + e.chan.name;
+        } else if (cb.style.display !== 'none') {
+          cb.style.display = 'none'; cl.style.display = 'none';
+        }
+      }
     }
   }
   function updateFcts(dt) {
@@ -854,6 +1169,9 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       if (a !== net.auth) { net.auth = a; for (const e of enemies) e.nx = null; }
       if (on && net.auth && net.h.peers() > 0 && time - net.lastSnap >= 0.12) { net.lastSnap = time; net.snapN++; net.h.send({ k: 'ow_snap', e: snapshot() }); }
     }
+    conditions.update(dt);
+    hazards.update(dt);
+    updateDuoBonds();
     for (const e of enemies) if (!e.owExternal) updateEnemy(e, dt, time);
     checkDefeat(dt);
     updatePouches(dt, time);
@@ -888,7 +1206,17 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     target: () => currentTarget() || nearestEnemy(SKILL_REACH),
     state: () => ({ enemies: enemies.map((e) => ({ id: e.id, camp: e.camp, kind: e.kind, name: e.name, level: e.level, hp: e.hp, maxHp: e.maxHp, state: e.state, alive: e.alive, x: +e.x.toFixed(2), z: +e.z.toFixed(2), home: e.home, respawnIn: +e.respawnIn.toFixed(1) })),
       pouches: pouches.map((p) => ({ x: p.x, z: p.z, copper: p.copper, items: p.items })), engaged: engaged(), combatT: +combatT.toFixed(1) }),
+    conditions, hazards, interruptEnemy,
     debugKill(id) { const e = enemies.find((x) => x.id === id || x.kind === id); if (e) applyDamage(e, 1e6, { source: 'debug' }); },
+    debugTrigger(id, action) {
+      const e = enemies.find((x) => x.id === id || x.kind === id || x.name.toLowerCase() === String(id).toLowerCase());
+      if (!e || !e.alive) return false;
+      aggro(e, 'debug');
+      if (action === 'channel') { e.kitCd = 0; e.kitStep = e.kind === 'mini_gorseback' ? 2 : 1; runEnemyKit(e, pickFoe(e), pdist(e), 0.016, conditions.modsFor(e.id)); return true; }
+      if (action === 'interrupt') return interruptEnemy(e);
+      if (action === 'ambush') { e.hp = Math.max(1, Math.round(e.maxHp * 0.45)); runEnemyKit(e, pickFoe(e), pdist(e), 0.016, conditions.modsFor(e.id)); return true; }
+      e.kitCd = 0; runEnemyKit(e, pickFoe(e), pdist(e), 0.016, conditions.modsFor(e.id)); return true;
+    },
     setNet,
     netInfo: () => ({ authority: isAuth(), synced: !!net.h && net.h.online(), snapsSent: net.snapN, snapsRecv: net.rx, hitsSent: net.hitsSent, hitsApplied: net.hitsApplied,
       visible: enemies.filter((e) => e.alive && e.group && e.group.visible).length,

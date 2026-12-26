@@ -100,6 +100,24 @@ registerZoneTemplate({
         { id: 'peatcutter_axe', chance: 0.15 }, { id: 'lantern_charm', chance: 0.15 },
       ],
     },
+    mini_skarn: {
+      kind: 'mini_skarn', name: 'Skarn', shape: 'pill', miniBoss: true, duoGroup: 'bracken_duo', duoRole: 'bruiser', pillColor: 0x8c5338,
+      hp: 255, hpPerLv: 22, attack: 14, atkPerLv: 2.3, defense: 7, defPerLv: 1.7,
+      xp: 95, xpPerLv: 9, speed: 3.15, radius: 0.76, height: 2.15, scale: 1.6, respawnDelay: 50,
+      loot: [
+        { id: 'hound_pelt', chance: 0.85 }, { id: 'cracked_fang', chance: 0.75 }, { id: 'salve', chance: 0.45 },
+        { id: 'peatcutter_axe', chance: 0.14 }, { id: 'corded_girdle', chance: 0.12 },
+      ],
+    },
+    mini_veyl: {
+      kind: 'mini_veyl', name: 'Veyl', shape: 'pill', miniBoss: true, duoGroup: 'bracken_duo', duoRole: 'harrier', pillColor: 0x435675,
+      hp: 235, hpPerLv: 20, attack: 15, atkPerLv: 2.4, defense: 5, defPerLv: 1.5,
+      xp: 95, xpPerLv: 9, speed: 3.65, radius: 0.70, height: 2.02, scale: 1.52, respawnDelay: 50,
+      loot: [
+        { id: 'bog_sinew', chance: 0.85 }, { id: 'wire_scrap', chance: 0.70 }, { id: 'salve', chance: 0.45 },
+        { id: 'lantern_charm', chance: 0.14 }, { id: 'corded_girdle', chance: 0.12 },
+      ],
+    },
   },
   // All Corrick packs, preserving exact coordinates. Enemy levels spread Lv 1-10 (Dec 23 2026 pacing): arrival road Lv 1-2, farms/Rusk Lv 3-4,
   // Corrick town and east/west stretches Lv 5-7, Pine-Hush / Salt-Post Lv 7-8, estate / Peat-Rack / Marrow-Sill end of zone Lv 9-10.
@@ -166,6 +184,7 @@ registerZoneTemplate({
     { id: 'mini_sw_overlook', name: 'Southwest Overlook', x: -1148, z: 1272, miniBoss: true, place: 'Southwest Overlook', members: [['mini_gorseback', 4, 0, 0]] },
     { id: 'mini_se_mill', name: 'Millrun Approach', x: -296, z: 1456, miniBoss: true, place: 'Millrun Approach', members: [['mini_siltjaw', 5, 0, 0]] },
     { id: 'mini_nw_falls', name: 'Northwest Falls', x: -1076, z: 756, miniBoss: true, place: 'Northwest Falls', members: [['mini_cragstalker', 9, 0, 0]] },
+    { id: 'mini_bracken_duo', name: 'Bracken Rise', x: -260, z: 820, miniBoss: true, duoGroup: 'bracken_duo', place: 'Bracken Rise', members: [['mini_skarn', 6, -4, 0], ['mini_veyl', 6, 4, 0]] },
   ],
   boss: {
     config: {
@@ -183,7 +202,7 @@ registerZoneTemplate({
       { id: 'lantern_charm', chance: 0.25 },
       { id: 'grist_iron_knife', chance: 0.20 },
     ],
-    castNames: { sweep: 'Cut-Hook Sweep', whistle: 'Whistle Up the Pack', mire: 'Mire Drag', melee: '' },
+    castNames: { sweep: 'Cut-Hook Shockwave', whistle: 'Whistle Up the Pack', mire: 'Mire Drag', uproot: 'Tree Uproot & Throw', cairn: 'Channeled Cairn', mark: 'Cairn Mark', rollers: 'Rolling Timber', ambush: 'Fog-Lunge Ambush', melee: '' },
     spot: { x: PINE.x + 9, z: PINE.z + 7, name: 'Cairn Hollow' },
   },
   extraBosses: [
@@ -195,7 +214,7 @@ registerZoneTemplate({
         defense: 11, radius: 0.95, height: 2.55, speed: 3.1, bodyScale: 1.35,
         sweepArcDeg: 110, sweepReach: 4.8, sweepTele: 0.85, sweepDmg: 32,
         mireTele: 1.0, mireRadius: 2.7, mireDmg: 46, mireEvery: 12,
-        whistleAt: [0.68, 0.32], houndLevel: 6, addKind: 'moor_stray',
+        whistleAt: [0.70, 0.35], invulnWaves: true, houndLevel: 6, addKind: 'moor_stray',
         meleeRange: 3.0, meleeDmg: 20, meleeTele: 0.6, meleeCd: 2.3,
         xp: 220, coinMin: 320, coinMax: 520, respawn: 105, timedRespawn: 600,
         pillPlaceholder: true, pillColor: 0x6b3a3a, netPrefix: 'ow_b2_', questId: 'mill_boss',
@@ -205,7 +224,7 @@ registerZoneTemplate({
         { id: 'lantern_charm', chance: 0.25 },
         { id: 'peatcutter_axe', chance: 0.25 },
       ],
-      castNames: { sweep: 'Millstone Sweep', whistle: 'Call the Strays', mire: 'Silt Drag', melee: '' },
+      castNames: { sweep: 'Hammer Slam Shockwave', whistle: 'Invulnerable — Clear the Hounds!', mire: 'Silt Drag', rally: 'War-Cry Rally', mark: 'Millrun Mark', melee: '' },
       spot: { x: -230, z: 1418, name: 'Millrun' },
     },
   ],

@@ -23,7 +23,7 @@ export class Player {
     this.dodgeEl = 99; this.dodgeCd = 0; this.ddx = 0; this.ddz = -1; this.invuln = 0; this.flash = 0;
     this.atk = { n: 0, active: false, t: 0, idx: -1, hitDone: true, buffer: 0, comboT: 0, stats: null };
     this.sinceHurt = 99; this.skillCd = {}; this.speedFrac = 0; this.stride = 0; this.lie = 0; this.time = 0; this.hitStop = 0;
-    this.moveDirX = 0; this.moveDirZ = -1;
+    this.moveDirX = 0; this.moveDirZ = -1; this.slowMul = 1;
     // auto-attack (basic swings fire on their own while a hostile is in melee reach; see tickAutoAttack)
     this.auto = { on: false, target: null, cd: 0, hold: 0, swings: 0, skills: 0, weaves: 0, away: false };
     // Burden animation state (rig is null until the model loads; the capsule is the fallback)
@@ -171,6 +171,7 @@ export class Player {
     if (m > 0.01) {   // (downed: m is forced to 0 above, so no movement at all)
       if (m <= P.walkStick) speed = P.walkSpeed * Math.max(0.4, m / P.walkStick);
       else speed = lerp(P.walkSpeed, P.runSpeed, smooth((m - P.walkStick) / (P.runStick - P.walkStick)));
+      if (this.slowMul > 0 && this.slowMul < 1) speed *= this.slowMul;
     }
 
     // ---- attack timeline ----

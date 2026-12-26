@@ -16,6 +16,7 @@ import { bus } from 'sh/events';
 import { formatCoin } from 'sh/rpg';
 import { KINDS, copperRangeFor } from 'sh/ow_combat';
 import { getZoneBoss } from 'sh/zone_templates';
+import { isInterruptSkill } from 'sh/ow_conditions';
 
 const Z1_BOSS = getZoneBoss('Z1');
 export const BOSS = Z1_BOSS.config;
@@ -79,6 +80,10 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   const sp0 = storyVein && storyVein.spots;
   const spot = DEF.spot || (BCFG.x != null ? { x: BCFG.x, z: BCFG.z } : ((sp0 && (sp0.grist || sp0.pine)) || { x: -971, z: 967 }));
   const HOME = { x: spot.x, z: spot.z };
+  const conditions = owCombat && owCombat.conditions ? owCombat.conditions : null;
+  const hazards = owCombat && owCombat.hazards ? owCombat.hazards : null;
+  const isPell = BCFG.id === 'ow_boss_darragh_pell';
+  const isGrist = BCFG.id === 'ow_boss_cullane_grist';
   const checkQuestDone = () => {
     if (typeof isQuestDone === 'function') { try { return !!isQuestDone(); } catch (e) { return false; } }
     return !!(storyVein && storyVein.state && storyVein.state().grist === 'done');
@@ -119,7 +124,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   function makeAdd(slot) {
     const n = BCFG.houndLevel - 1;
     const e = {
-      id: 'ow_boss_hound_' + slot, idx: -1, owEnemy: true, owExternal: true, bossAdd: true, slot, camp: 'peat_rack_cut', kind: 'pulled_hound', name: 'Pulled Hound', level: BCFG.houndLevel, def: hdef,
+      id: BCFG.id + '_hound_' + slot, idx: -1, owEnemy: true, owExternal: true, bossAdd: true, slot, camp: 'peat_rack_cut', kind: BCFG.addKind || 'pulled_hound', name: hdef.name || 'Pulled Hound', level: BCFG.houndLevel, def: hdef,
       maxHp: Math.round(hdef.hp + hdef.hpPerLv * n), hp: 0, attack: hdef.attack + hdef.atkPerLv * n, defense: Math.round(hdef.defense + hdef.defPerLv * n),
       xpReward: Math.round(hdef.xp + hdef.xpPerLv * n), copperRange: copperRangeFor(BCFG.houndLevel), lootTable: hdef.loot,
       home: { x: HOME.x, z: HOME.z }, x: HOME.x, z: HOME.z, yaw: 0, radius: hdef.radius * hdef.scale, height: hdef.height * hdef.scale,
@@ -134,7 +139,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     if (foes && Array.isArray(foes.list)) foes.list.push(e);
     return e;
   }
-  for (let i = 0; i < 4; i++) makeAdd(i);
+  for (let i = 0; i < 6; i++) makeAdd(i);
 
   // ---------- visuals ----------
   const M = {
@@ -161,6 +166,38 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   const meleeRing = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.05, 24), M.tele);
   meleeRing.rotation.x = -Math.PI / 2; meleeRing.visible = false; root.add(meleeRing);
   const mire = { on: false, nr: 0, x: 0, z: 0 };
+
+  // Invulnerable shield visual (Darragh Pell add waves) + Channeled Cairn totem (Cullane Grist)
+  const shieldMat = gfx.basic(0xffe694, { transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  const shieldRing = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.52, 32).rotateX(-Math.PI / 2), shieldMat);
+  shieldRing.position.y = 0.14; shieldRing.visible = false;
+  const shieldDome = new THREE.Mesh(new THREE.SphereGeometry(1.45, 16, 12), gfx.basic(0xffeb9c, { transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
+  shieldDome.position.y = 1.35; shieldDome.visible = false;
+  const shieldGroup = new THREE.Group(); shieldGroup.add(shieldRing, shieldDome); root.add(shieldGroup);
+
+  const cairn = {
+    id: BCFG.id + '_cairn', idx: -2, owEnemy: true, owExternal: true, bossCairn: true, kind: 'boss_cairn',
+    name: 'Channeled Cairn', level: BCFG.level,
+    maxHp: 85, hp: 0, defense: 4, radius: 0.9, height: 2.1,
+    x: HOME.x, z: HOME.z, yaw: 0, state: 'idle', active: false, alive: false, targetable: false, hitFlash: 0,
+    group: null, plate: null,
+  };
+  cairn.takeHit = (dmg, fx, fz) => basicHit(cairn, dmg, fx, fz);
+  cairn.extDamage = (amount, o) => applyDamage(cairn, amount, o);
+  cairn.netState = () => [r2(cairn.x), r2(cairn.z), 0, r2(cairn.hp), 0, 0, 0, 0];
+  cairn.netPush = () => {};
+  if (isGrist) {
+    const cg = new THREE.Group();
+    const stoneMat = gfx.lambert(0x4b4652);
+    const runeMat = gfx.basic(0xc68aff, { transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    const s1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.68, 0), stoneMat); s1.position.y = 0.55; cg.add(s1);
+    const s2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.48, 0), stoneMat); s2.position.y = 1.25; cg.add(s2);
+    const s3 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), stoneMat); s3.position.y = 1.75; cg.add(s3);
+    const cr = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.12, 24).rotateX(-Math.PI / 2), runeMat); cr.position.y = 0.1; cg.add(cr);
+    cg.visible = false; root.add(cg); cairn.group = cg;
+    if (foes && Array.isArray(foes.list)) foes.list.push(cairn);
+  }
+
 
   // boss body
   const holder = new THREE.Group(); root.add(holder); b.group = holder;
@@ -308,7 +345,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   const bar = document.createElement('div');
   bar.id = BCFG.id === 'ow_boss_cullane_grist' ? 'owBossBar' : ('owBossBar_' + BCFG.id);
   bar.className = 'owBossBar';
-  bar.innerHTML = '<div class="hd"><span class="nm"></span><span><span class="pc"></span></span></div><div class="hp"><i></i><span></span></div><div class="cs"></div>';
+  bar.innerHTML = '<div class="hd"><span class="nm"></span><span><span class="pc"></span></span></div><div class="hp"><i></i><span></span></div><div class="owCastWrap"><i></i></div><div class="owCondRow"></div><div class="cs"></div>';
   bar.querySelector('.nm').innerHTML = BCFG.name + ' · <b>Lv ' + BCFG.level + '</b>';
   document.body.appendChild(bar);
   for (const e of adds) { const el = document.createElement('div'); el.className = 'owbp'; el.innerHTML = '<span class="n">' + e.name + ' · Lv ' + e.level + '</span><span class="hb"><i></i></span>'; wui.appendChild(el); e.plate = el; }
@@ -324,9 +361,11 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   const threat = new Map();        // nr -> {total, recent}
   const participants = new Set();  // nr engaged in this pull (drives HP scaling; grows when players join, shrinks when one leaves / disconnects for 6 s)
   const contrib = new Set();       // nr who damaged the boss (kill credit)
-  let fightOn = false, pullGrace = 0, cd = { melee: 1.2, sweep: 4.5, mire: 7 }, castCd = 0, callout = '', calloutT = 0;
+  let fightOn = false, pullGrace = 0, cd = { melee: 1.2, sweep: 4.5, mire: 7, mark: 9.5, rally: 12, uproot: 8, cairn: 13, rollers: 11 }, castCd = 0, callout = '', calloutT = 0;
+  let markToggle = 0, phase2 = false, ambushLungeT = 0, ambushVx = 0, ambushVz = 0, ambushHit = false;
+  b.invulnerable = false;
   let leashT = 0, deadClock = 0, rewardedHere = false, snapT = 0, time = 0;
-  const stats = { pulls: 0, sweeps: 0, mires: 0, whistles: 0, kills: 0, snapsSent: 0, snapsRecv: 0 };
+  const stats = { pulls: 0, sweeps: 0, mires: 0, whistles: 0, kills: 0, snapsSent: 0, snapsRecv: 0, invulnWaves: 0, interrupts: 0, uproots: 0, cairns: 0, marks: 0, rollers: 0, ambushes: 0, shockwaves: 0 };
 
   function players() {
     const out = [{ nr: net.myNr(), x: player.x, z: player.z, alive: !!player.alive && player.state !== 'dead' && player.state !== 'downed', me: true }];
@@ -375,6 +414,49 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     return best;
   }
 
+
+  function setInvulnerable(on, msg) {
+    b.invulnerable = !!on;
+    if (conditions) {
+      if (on) conditions.apply(b.id, 'invulnerable', 180, { sticky: true });
+      else conditions.remove(b.id, 'invulnerable');
+    }
+    if (msg) { callout = msg; calloutT = 3.2; ui.toast(msg); }
+  }
+  function clearCairn() {
+    cairn.active = false; cairn.alive = false; cairn.targetable = false; cairn.hp = 0;
+    if (cairn.group) cairn.group.visible = false;
+    if (cairn.plate) cairn.plate.style.display = 'none';
+    if (targeting && targeting.current === cairn) { targeting.current = null; targeting.locked = false; }
+  }
+  function spawnCairn() {
+    if (!isGrist) return;
+    const a = b.yaw + (Math.random() < 0.5 ? 1.2 : -1.2);
+    cairn.x = b.x + Math.sin(a) * 4.2;
+    cairn.z = b.z + Math.cos(a) * 4.2;
+    cairn.maxHp = Math.round(75 + (b.players - 1) * 35);
+    cairn.hp = cairn.maxHp;
+    cairn.active = true; cairn.alive = true; cairn.targetable = true;
+    if (cairn.group) { cairn.group.position.set(cairn.x, gy(cairn.x, cairn.z), cairn.z); cairn.group.visible = true; }
+  }
+  function isChannelInterruptable(castKind) {
+    return castKind === 'rally' || castKind === 'cairn';
+  }
+  function interruptBoss(why) {
+    if (!b.alive || !isChannelInterruptable(b.cast)) return false;
+    const prev = b.cast;
+    b.cast = ''; b.castT = 0; castCd = 1.0;
+    if (prev === 'cairn') clearCairn();
+    if (rend && rend.interrupt) rend.interrupt();
+    if (conditions) conditions.apply(b.id, 'staggered', prev === 'cairn' ? 3.2 : 3.0);
+    stats.interrupts++;
+    const label = why === 'cairn_broken' ? 'CAIRN SHATTERED — STAGGERED!' : 'INTERRUPTED — STAGGERED!';
+    fct(b.x, BCFG.height + 1.1, b.z, label, 'crit');
+    callout = label; calloutT = 2.6;
+    ui.toast(b.name + ': ' + label + ' (+35% damage)');
+    return true;
+  }
+
   // ---------- damage ----------
   function mitigate(e, raw) {
     const mods = skills ? skills.getStatModifiers(e.id) : { defensePct: 0, damageTakenPct: 0, damageTakenFlatPct: 0 };
@@ -394,8 +476,15 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     return true;
   }
   function applyDamage(e, amount, o = {}) {
-    if (!e.alive || (e.bossAdd && !e.active)) return 0;
-    const dmg = Math.max(0, Math.round(amount));
+    if (!e.alive || ((e.bossAdd || e.bossCairn) && !e.active)) return 0;
+    if (e === b && b.invulnerable) {
+      fct(b.x, BCFG.height + 0.7, b.z, 'INVULNERABLE', 'miss');
+      if (o.source === 'skill' && isInterruptSkill(o.skillId) && isChannelInterruptable(b.cast)) interruptBoss('skill');
+      return 0;
+    }
+    const cm = conditions && e === b ? conditions.modsFor(b.id) : { dmgInMul: 1 };
+    const dmg = Math.max(0, Math.round(amount * cm.dmgInMul));
+    if (e === b && o.source === 'skill' && isInterruptSkill(o.skillId) && isChannelInterruptable(b.cast)) interruptBoss('skill');
     if (!isAuth() && !o.local) {
       net.send({ k: NET_PFX + 'hit', f: e.bossAdd ? e.slot : -1, d: dmg, c: o.crit ? 1 : 0, s: o.cls || '' }, 'master');
       if (!takeover) {
@@ -407,20 +496,28 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     e.hp = Math.max(0, e.hp - dmg); e.hitFlash = 0.15;
     fct(e.x, e.height + 0.55, e.z, o.text || String(dmg), o.crit ? 'crit' : (o.cls || ''));
     if (e === b) { addThreat(by, dmg); if (!fightOn && b.alive) startFight('hit'); }
-    else e.contrib.add(by);
-    if (e.hp <= 0) { if (e === b) killBoss(); else killAdd(e); }
-    else if (e !== b && e.state === 'idle') e.state = 'chase';
+    else if (e.bossAdd) e.contrib.add(by);
+    if (e.hp <= 0) {
+      if (e === b) killBoss();
+      else if (e.bossCairn) { clearCairn(); interruptBoss('cairn_broken'); }
+      else killAdd(e);
+    }
+    else if (e.bossAdd && e.state === 'idle') e.state = 'chase';
     return dmg;
   }
   bus.on('skills:hit', (d) => {
     if (!d || d.casterId !== 'player') return;
-    const e = [b, ...adds].find((x) => x.id === d.targetId); if (!e) return;
+    const e = [b, cairn, ...adds].find((x) => x.id === d.targetId); if (!e) return;
     applyDamage(e, d.final, { crit: d.isCrit, source: 'skill', skillId: d.skillId });
   });
   bus.on('skills:tick', (d) => {
     if (!d || d.kind !== 'dot' || !isAuth()) return;
-    const e = [b, ...adds].find((x) => x.id === d.targetId); if (!e) return;
+    const e = [b, cairn, ...adds].find((x) => x.id === d.targetId); if (!e) return;
     applyDamage(e, d.amount, { cls: 'dot', source: 'dot' });
+  });
+  bus.on('skills:effect', (d) => {
+    if (!d || !d.effect || d.targetId !== b.id) return;
+    if (d.effect.id === 'stagger' && isChannelInterruptable(b.cast)) interruptBoss('stagger');
   });
 
   // ---------- fight flow ----------
@@ -436,8 +533,10 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   function resetBoss(reason) {
     fightOn = false; threat.clear(); participants.clear(); contrib.clear();
     b.hp = b.maxHp = BCFG.hpSolo; b.players = 1; b.x = HOME.x; b.z = HOME.z; b.state = 'idle'; b.awake = false; b.cast = ''; b.castT = 0; b.whistleN = 0; b.tgtNr = 0;
-    mire.on = false; clearAdds(); leashT = 0; goneT.clear(); stuckT = 0; lastAct = { x: b.x, z: b.z, hp: b.hp };
-    cd = { melee: 1.2, sweep: 4.5, mire: 7 }; castCd = 0;
+    mire.on = false; clearAdds(); clearCairn(); setInvulnerable(false); phase2 = false; ambushLungeT = 0; leashT = 0; goneT.clear(); stuckT = 0; lastAct = { x: b.x, z: b.z, hp: b.hp };
+    cd = { melee: 1.2, sweep: 4.5, mire: 7, mark: 9.5, rally: 12, uproot: 8, cairn: 13, rollers: 11 }; castCd = 0;
+    if (conditions) conditions.clear(b.id);
+    if (hazards) hazards.clearBySource(b.id);
     if (skills) skills.clearEffects(b.id);
     if (rend && rend.reset) rend.reset();
     pushSnap(true);
@@ -461,7 +560,9 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   function killBoss() {
     if (!b.alive) return;
     b.alive = false; b.targetable = false; b.state = 'dead'; b.hp = 0; b.awake = false; b.cast = ''; b.castT = 0; b.deadT = 0; deadClock = 0;
-    mire.on = false; clearAdds(); stats.kills++;
+    mire.on = false; clearAdds(); clearCairn(); setInvulnerable(false); phase2 = false; ambushLungeT = 0; stats.kills++;
+    if (conditions) conditions.clear(b.id);
+    if (hazards) hazards.clearBySource(b.id);
     if (targeting && targeting.current === b) { targeting.current = null; targeting.locked = false; }
     if (skills) skills.clearEffects(b.id);
     const by = [...contrib];
@@ -548,6 +649,9 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     const by = [...e.contrib];
     if (net.online()) net.send({ k: NET_PFX + 'dead', by, x: r2(e.x), z: r2(e.z), s: 0, f: e.slot });
     rewardAdd(e, by);
+    if (b.invulnerable && !adds.some((x) => x.active && x.alive)) {
+      setInvulnerable(false, 'Shield Broken — Strike ' + BCFG.name + '!');
+    }
   }
   function rewardAdd(e, by) {
     if (e.rewarded) return;
@@ -594,7 +698,13 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   }
   function resolveSweep() {
     stats.sweeps++;
-    for (const q of players()) if (q.alive && inSweep(q)) hurtPlayer(q, BCFG.sweepDmg, b.x, b.z, 'sweep');
+    const cm = conditions ? conditions.modsFor(b.id) : { dmgOutMul: 1 };
+    for (const q of players()) if (q.alive && inSweep(q)) hurtPlayer(q, Math.round(BCFG.sweepDmg * cm.dmgOutMul), b.x, b.z, 'sweep');
+    // Expanding dodge-through shockwave ring (Darragh Pell Hammer Slam & Cullane Grist Cut-Hook Shockwave)
+    if (hazards) {
+      stats.shockwaves++;
+      hazards.spawnShockwave({ x: b.x, z: b.z, maxR: isPell ? 13.5 : 12.5, duration: 1.25, dmg: Math.round(BCFG.sweepDmg * 0.85 * cm.dmgOutMul), color: isPell ? 0xffb347 : 0xbf78ff, sourceId: b.id });
+    }
   }
   function resolveMire() {
     stats.mires++;
@@ -606,28 +716,45 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     const dx = b.x - q.x, dz = b.z - q.z, l = Math.hypot(dx, dz) || 1, tx = b.x - dx / l * 2.0, tz = b.z - dz / l * 2.0;
     if (q.me) { player.x = tx; player.z = tz; hurtLocal(BCFG.mireDmg, b.x, b.z, 'mire'); }
     else net.send({ k: NET_PFX + 'pull', x: r2(tx), z: r2(tz), d: BCFG.mireDmg, bx: r2(b.x), bz: r2(b.z) }, q.nr);
+    if (hazards) hazards.spawnSlowPool({ x: mire.x, z: mire.z, radius: 3.3, duration: 7.0, tickDmg: 7, color: 0x6f4ea8, sourceId: b.id });
   }
   function resolveMelee(tgt) {
     if (!tgt || !tgt.alive) return;
     if (dTo(b, tgt) - b.radius > BCFG.meleeRange + 0.4) return;
     hurtPlayer(tgt, BCFG.meleeDmg, b.x, b.z, 'melee');
   }
-  function summon() {
+  function summon(waveIdx = 1) {
     stats.whistles++;
-    const free = adds.filter((e) => !e.active);
-    for (let i = 0; i < 2 && i < free.length; i++) {
-      const e = free[i], a = b.yaw + (i ? 1.1 : -1.1) + Math.PI;
+    const count = (BCFG.invulnWaves && waveIdx >= 2) ? 3 : 2;
+    const free = adds.filter((e) => !e.active || !e.alive);
+    let spawned = 0;
+    for (let i = 0; i < count && i < free.length; i++) {
+      const e = free[i], a = b.yaw + (i - (count - 1) / 2) * 1.15 + Math.PI;
       e.active = true; e.alive = true; e.targetable = true; e.hp = e.maxHp; e.state = 'chase'; e.awake = true; e.deadT = 0; e.rewarded = false; e.contrib.clear();
-      e.x = b.x + Math.sin(a) * 2.6; e.z = b.z + Math.cos(a) * 2.6; e.home = { x: e.x, z: e.z }; e.atkCd = rnd(0.8, 1.6); e.windup = 0;
+      e.x = b.x + Math.sin(a) * 3.0; e.z = b.z + Math.cos(a) * 3.0; e.home = { x: e.x, z: e.z }; e.atkCd = rnd(0.8, 1.5); e.windup = 0;
       if (e.group) { e.group.visible = true; e.group.rotation.set(0, 0, 0); }
       buildAddIfRigPending(e);
+      spawned++;
+    }
+    if (BCFG.invulnWaves && spawned > 0) {
+      stats.invulnWaves++;
+      setInvulnerable(true, 'INVULNERABLE — Clear the Hounds! (Wave ' + waveIdx + ')');
     }
   }
   function buildAddIfRigPending(e) { if (houndAsset && !e.rig) buildAdd(e); }
 
   function beginCast(kind, tgt) {
     b.cast = kind; b.castT = 0;
-    b.castDur = kind === 'sweep' ? BCFG.sweepTele : kind === 'mire' ? BCFG.mireTele : kind === 'whistle' ? 1.2 : BCFG.meleeTele;
+    b.castDur = kind === 'sweep' ? BCFG.sweepTele
+      : kind === 'mire' ? BCFG.mireTele
+      : kind === 'whistle' ? 1.0
+      : kind === 'rally' ? 3.2
+      : kind === 'cairn' ? 4.2
+      : kind === 'uproot' ? 1.1
+      : kind === 'rollers' ? 0.9
+      : kind === 'mark' ? 0.75
+      : kind === 'ambush' ? 0.65
+      : BCFG.meleeTele;
     if (tgt) b.castYaw = Math.atan2(tgt.x - b.x, tgt.z - b.z);
     if (kind === 'sweep') stats.sweepCasts = (stats.sweepCasts || 0) + 1;
     if (kind === 'mire') {
@@ -636,15 +763,82 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       if (q) { mire.on = true; mire.nr = q.nr; mire.x = q.x; mire.z = q.z; if (q.me) ui.toast('Mire Drag — move out of the ring!'); }
       else { b.cast = ''; return; }
     }
-    if (kind === 'whistle') summon();
-    callout = B_CAST[kind] || ''; calloutT = 2.2;
+    if (kind === 'whistle') summon(b.whistleN || 1);
+    if (kind === 'cairn') {
+      stats.cairns++;
+      spawnCairn();
+      ui.toast('Cullane channels a Cairn — Interrupt him or smash the Cairn!');
+    }
+    if (kind === 'rally') {
+      ui.toast('Darragh Pell channels War-Cry Rally — Interrupt him!');
+    }
+    if (kind === 'mark' && hazards) {
+      stats.marks++;
+      const mk = (markToggle++ % 2 === 0) ? 'spread' : 'stack';
+      const ps = players().filter((q) => q.alive && dTo(b, q) <= BCFG.leashRadius);
+      const q = tgt || ps[0];
+      if (q) {
+        hazards.spawnMark({
+          kind: mk, target: q.me ? player : q, radius: 3.5, delay: 2.3,
+          dmg: Math.round(BCFG.sweepDmg * 1.05), sourceId: b.id, playersFn: players,
+          onDetonate: (p, dmg, mx, mz, ck) => hurtPlayer(p, dmg, mx, mz, ck),
+        });
+        ui.toast(mk === 'stack' ? 'STACK MARK — group up to split damage!' : 'SPREAD MARK — move apart!');
+      }
+    }
+    if (kind === 'ambush') {
+      stats.ambushes++;
+      // Knockback pulse at 50% HP phase shift
+      if (player.alive && dTo(b, player) <= 10.5) {
+        const l = Math.hypot(player.x - b.x, player.z - b.z) || 1;
+        player.kx += (player.x - b.x) / l * 10.5; player.kz += (player.z - b.z) / l * 10.5;
+      }
+      ui.toast('Phase 2 — Cullane Grist Fog-Lunge Ambush!');
+    }
+    callout = isChannelInterruptable(kind) ? ('[INTERRUPT] ' + (B_CAST[kind] || kind)) : (B_CAST[kind] || '');
+    calloutT = Math.max(2.4, b.castDur);
   }
   function endCast(tgt) {
     const k = b.cast; b.cast = ''; b.castT = 0;
+    const cm = conditions ? conditions.modsFor(b.id) : { dmgOutMul: 1 };
     if (k === 'sweep') resolveSweep();
     else if (k === 'mire') resolveMire();
     else if (k === 'melee') resolveMelee(tgt);
-    castCd = k === 'melee' ? 0.4 : 1.1;
+    else if (k === 'rally') {
+      if (conditions) conditions.apply(b.id, 'enraged', 8.0);
+      ui.toast('Darragh Pell finishes War-Cry Rally — ENRAGED!');
+    } else if (k === 'uproot' && hazards) {
+      stats.uproots++;
+      const dx = tgt ? (tgt.x - b.x) : Math.sin(b.castYaw);
+      const dz = tgt ? (tgt.z - b.z) : Math.cos(b.castYaw);
+      hazards.spawnLaneProp({
+        kind: 'timber', x: b.x, z: b.z, dirX: dx, dirZ: dz,
+        speed: 14.0, length: 17, radius: 1.25, teleDur: 0.55,
+        dmg: Math.round(BCFG.sweepDmg * 1.15 * cm.dmgOutMul), color: 0x5c422c, sourceId: b.id,
+      });
+    } else if (k === 'rollers' && hazards) {
+      stats.rollers++;
+      const baseAng = tgt ? Math.atan2(tgt.x - b.x, tgt.z - b.z) : b.yaw;
+      for (const side of [-1, 1]) {
+        const perpX = Math.cos(baseAng) * side * 3.0, perpZ = -Math.sin(baseAng) * side * 3.0;
+        hazards.spawnLaneProp({
+          kind: 'roller', x: b.x + perpX, z: b.z + perpZ, dirX: Math.sin(baseAng), dirZ: Math.cos(baseAng),
+          speed: 10.8, length: 16, radius: 1.05, teleDur: 0.7,
+          dmg: Math.round(BCFG.sweepDmg * 0.9 * cm.dmgOutMul), color: 0x6b5642, sourceId: b.id,
+        });
+      }
+    } else if (k === 'cairn') {
+      clearCairn();
+      if (hazards) {
+        hazards.spawnShockwave({ x: b.x, z: b.z, maxR: 15, duration: 1.2, dmg: Math.round(BCFG.sweepDmg * 1.25 * cm.dmgOutMul), color: 0xba75ff, sourceId: b.id });
+        if (tgt) hazards.spawnSlowPool({ x: tgt.x, z: tgt.z, radius: 3.6, duration: 7.5, tickDmg: 8, color: 0x6b4aa0, sourceId: b.id });
+      }
+    } else if (k === 'ambush') {
+      const dx = tgt ? (tgt.x - b.x) : Math.sin(b.yaw), dz = tgt ? (tgt.z - b.z) : Math.cos(b.yaw);
+      const l = Math.hypot(dx, dz) || 1;
+      ambushLungeT = 0.45; ambushVx = dx / l * 17.5; ambushVz = dz / l * 17.5; ambushHit = false;
+    }
+    castCd = k === 'melee' ? 0.35 : (phase2 ? 0.8 : 1.05);
   }
 
   function moveBoss(tx, tz, sp, dt) {
@@ -705,25 +899,66 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     // watchdog: a live fight must keep acting. If he has neither moved, cast nor lost HP for 5 s while a target is up, re-arm him.
     if (Math.hypot(b.x - lastAct.x, b.z - lastAct.z) > 0.3 || b.cast || Math.abs(b.hp - lastAct.hp) > 0.5) { stuckT = 0; lastAct = { x: b.x, z: b.z, hp: b.hp }; }
     else { stuckT += dt; if (stuckT > 5) { stuckT = 0; stats.unstuck = (stats.unstuck || 0) + 1; b.cast = ''; mire.on = false; castCd = 0; cd.melee = Math.min(cd.melee, 0.2); b.state = 'chase'; } }
+    const cm = conditions ? conditions.modsFor(b.id) : { staggered: false, atkSpeedMul: 1, speedMul: 1, dmgOutMul: 1 };
+    if (cm.staggered) {
+      b.moving = false; b.state = 'attack';
+      return;
+    }
+    if (ambushLungeT > 0) {
+      ambushLungeT -= dt; b.x += ambushVx * dt; b.z += ambushVz * dt; b.moving = true; b.state = 'attack';
+      if (!ambushHit && tgt && tgt.me && dTo(b, player) - b.radius <= 2.3) {
+        ambushHit = true;
+        if (hurtLocal(Math.round(BCFG.sweepDmg * 1.15 * cm.dmgOutMul), b.x, b.z, 'ambush') > 0 && conditions) {
+          conditions.apply('player', 'bleed', 4.5, { power: 9 });
+        }
+      }
+      return;
+    }
     if (b.cast) {
       b.castT += dt;
       if (b.cast !== 'mire') b.yaw = b.cast === 'sweep' ? b.castYaw : Math.atan2(tgt.x - b.x, tgt.z - b.z);
-      if (b.castT >= b.castDur || b.castT > 4) endCast(tgt);   // a cast can never hang (bad duration / lost target)
+      if (b.castT >= b.castDur || b.castT > 5.5) endCast(tgt);
       b.state = 'attack';
       return;
     }
     b.yaw = Math.atan2(tgt.x - b.x, tgt.z - b.z);
-    for (const k of Object.keys(cd)) cd[k] -= dt;
-    castCd -= dt;
-    // phase triggers: Whistle Up the Pack at 70% and 35%
+    const cdMul = cm.atkSpeedMul * (phase2 ? 1.2 : 1);
+    for (const k of Object.keys(cd)) cd[k] -= dt * cdMul;
+    castCd -= dt * cdMul;
     const frac = b.hp / b.maxHp;
-    if (b.whistleN < BCFG.whistleAt.length && frac <= BCFG.whistleAt[b.whistleN]) { b.whistleN++; beginCast('whistle', tgt); return; }
-    if (castCd <= 0) {
-      if (cd.mire <= 0 && ps.some((q) => q.alive && dTo(b, q) <= BCFG.leashRadius)) { cd.mire = BCFG.mireEvery + rnd(0, 3); beginCast('mire', tgt); return; }
-      if (cd.sweep <= 0 && dp <= BCFG.sweepReach + 1.2) { cd.sweep = 6.5 + rnd(0, 2); beginCast('sweep', tgt); return; }
-      if (cd.melee <= 0 && dp - b.radius <= BCFG.meleeRange) { cd.melee = BCFG.meleeCd + rnd(0, 0.5); beginCast('melee', tgt); return; }
+    // Cullane Grist 50% HP Phase-Change Ambush
+    if (isGrist && !phase2 && frac <= 0.50) {
+      phase2 = true;
+      beginCast('ambush', tgt);
+      return;
     }
-    if (dp - b.radius > BCFG.meleeRange - 0.5) { b.state = 'chase'; moveBoss(tgt.x, tgt.z, BCFG.speed, dt); } else b.state = 'attack';
+    // Add-wave triggers (Darragh Pell: 70% & 35% invulnerable waves; Cullane Grist: 70% & 35% hounds)
+    if (b.whistleN < BCFG.whistleAt.length && frac <= BCFG.whistleAt[b.whistleN]) {
+      b.whistleN++;
+      beginCast('whistle', tgt);
+      return;
+    }
+    if (castCd <= 0) {
+      if (isPell) {
+        if (cd.rally <= 0) { cd.rally = 15 + rnd(0, 3); beginCast('rally', tgt); return; }
+        if (cd.mark <= 0) { cd.mark = 11.5 + rnd(0, 2.5); beginCast('mark', tgt); return; }
+        if (cd.sweep <= 0 && dp <= BCFG.sweepReach + 2.0) { cd.sweep = 6.5 + rnd(0, 2); beginCast('sweep', tgt); return; }
+        if (cd.melee <= 0 && dp - b.radius <= BCFG.meleeRange) { cd.melee = BCFG.meleeCd + rnd(0, 0.5); beginCast('melee', tgt); return; }
+      } else if (isGrist) {
+        if (cd.cairn <= 0) { cd.cairn = (phase2 ? 14 : 17) + rnd(0, 3); beginCast('cairn', tgt); return; }
+        if (cd.uproot <= 0 && dp <= 16) { cd.uproot = (phase2 ? 8.5 : 10.5) + rnd(0, 2.5); beginCast('uproot', tgt); return; }
+        if (cd.rollers <= 0) { cd.rollers = (phase2 ? 10.5 : 13.5) + rnd(0, 3); beginCast('rollers', tgt); return; }
+        if (cd.mark <= 0) { cd.mark = 12.5 + rnd(0, 2.5); beginCast('mark', tgt); return; }
+        if (cd.mire <= 0 && ps.some((q) => q.alive && dTo(b, q) <= BCFG.leashRadius)) { cd.mire = BCFG.mireEvery + rnd(0, 3); beginCast('mire', tgt); return; }
+        if (cd.sweep <= 0 && dp <= BCFG.sweepReach + 1.4) { cd.sweep = 6.2 + rnd(0, 2); beginCast('sweep', tgt); return; }
+        if (cd.melee <= 0 && dp - b.radius <= BCFG.meleeRange) { cd.melee = BCFG.meleeCd + rnd(0, 0.5); beginCast('melee', tgt); return; }
+      } else {
+        if (cd.mire <= 0 && ps.some((q) => q.alive && dTo(b, q) <= BCFG.leashRadius)) { cd.mire = BCFG.mireEvery + rnd(0, 3); beginCast('mire', tgt); return; }
+        if (cd.sweep <= 0 && dp <= BCFG.sweepReach + 1.2) { cd.sweep = 6.5 + rnd(0, 2); beginCast('sweep', tgt); return; }
+        if (cd.melee <= 0 && dp - b.radius <= BCFG.meleeRange) { cd.melee = BCFG.meleeCd + rnd(0, 0.5); beginCast('melee', tgt); return; }
+      }
+    }
+    if (dp - b.radius > BCFG.meleeRange - 0.5) { b.state = 'chase'; moveBoss(tgt.x, tgt.z, BCFG.speed * cm.speedMul, dt); } else b.state = 'attack';
   }
 
   // adds AI (master)
@@ -847,6 +1082,27 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     mireMesh.visible = mireFill.visible = b.alive && mire.on && b.cast === 'mire';
     if (mireMesh.visible) { placeGround(mireMesh, mire.x, mire.z); placeGround(mireFill, mire.x, mire.z); mireFill.scale.setScalar(0.25 + castK * 0.75); }
     if (teleStyle) { try { teleStyle({ sweep: sweepMesh, mire: mireMesh, boss: b }); } catch (e) { /* visual only */ } }
+    shieldRing.visible = shieldDome.visible = b.alive && !!b.invulnerable;
+    if (shieldRing.visible) {
+      shieldGroup.position.set(b.x, gy(b.x, b.z), b.z);
+      shieldRing.rotation.z = time * 1.8;
+      shieldMat.opacity = 0.42 + 0.25 * Math.sin(time * 6);
+    }
+    if (isGrist && cairn.plate) {
+      if (cairn.active && cairn.alive) {
+        cairn.group.position.set(cairn.x, gy(cairn.x, cairn.z), cairn.z);
+        cairn.group.visible = true;
+        camera.worldToScreen(cairn.x, gy(cairn.x, cairn.z) + cairn.height + 0.45, cairn.z, sc);
+        if (sc.vis) {
+          cairn.plate.style.display = 'block';
+          cairn.plate.style.transform = 'translate3d(' + sc.x.toFixed(1) + 'px,' + sc.y.toFixed(1) + 'px,0) translate(-50%,-100%)';
+          cairn.plate.querySelector('.hb i').style.width = (100 * cairn.hp / cairn.maxHp).toFixed(1) + '%';
+        } else cairn.plate.style.display = 'none';
+      } else {
+        if (cairn.group) cairn.group.visible = false;
+        cairn.plate.style.display = 'none';
+      }
+    }
     for (const e of adds) {
       if (!e.group) continue;
       e.group.visible = e.active && (e.alive || e.deadT < 2.2);
@@ -872,6 +1128,18 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       bar.querySelector('.hp span').textContent = Math.ceil(b.hp) + ' / ' + b.maxHp;
       bar.querySelector('.pc').textContent = b.players + 'P';
       bar.querySelector('.cs').textContent = calloutT > 0 ? callout : '';
+      const cw = bar.querySelector('.owCastWrap');
+      if (cw) {
+        const showCast = b.alive && b.cast && b.cast !== 'melee' && b.castDur > 0.4;
+        cw.style.display = showCast ? 'block' : 'none';
+        cw.classList.toggle('intr', isChannelInterruptable(b.cast));
+        if (showCast) cw.querySelector('i').style.width = (100 * Math.min(1, b.castT / Math.max(0.1, b.castDur))).toFixed(1) + '%';
+      }
+      const cr = bar.querySelector('.owCondRow');
+      if (cr && conditions) {
+        const ch = conditions.badgeHtml(b.id);
+        if (cr.innerHTML !== ch) cr.innerHTML = ch;
+      }
     }
     for (let i = fcts.length - 1; i >= 0; i--) {
       const f = fcts[i]; f.t += dt;
@@ -946,7 +1214,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     update, boss: b, adds, home: HOME, place: PLACE, getMapMarker, registerBossRenderer, registerTelegraphStyle,
     state: () => ({
       id: BCFG.id, name: BCFG.name, place: PLACE, timedActive, questDone: checkQuestDone(), respawnInSec: Math.ceil(remainingRespawnSec()), lastAnnouncement: lastAnnounce,
-      auth: isAuth(), alive: b.alive, hp: Math.round(b.hp), maxHp: b.maxHp, players: b.players, state: b.state, cast: b.cast, castT: r2(b.castT),
+      auth: isAuth(), alive: b.alive, hp: Math.round(b.hp), maxHp: b.maxHp, players: b.players, state: b.state, cast: b.cast, castT: r2(b.castT), invulnerable: !!b.invulnerable, phase2: !!phase2, cairn: isGrist ? { active: cairn.active, alive: cairn.alive, hp: Math.round(cairn.hp), maxHp: cairn.maxHp } : null,
       x: r2(b.x), z: r2(b.z), tgt: b.tgtNr, me: net.myNr(), fightOn, takeover, whistleN: b.whistleN, mire: mire.on ? { nr: mire.nr, x: r2(mire.x), z: r2(mire.z) } : null,
       threat: [...threat.entries()].map(([nr, t]) => ({ nr, total: Math.round(t.total), recent: Math.round(t.recent) })),
       participants: [...participants], contrib: [...contrib],
@@ -961,6 +1229,9 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       kill(by) { if (!isAuth() || !b.alive) return false; return applyDamage(b, b.hp + 9999, { by: by != null ? by : net.myNr(), source: 'debug' }); },
       setRespawnSec(sec) { if (!isAuth() || b.alive) return false; timedActive = true; nextSpawnAt = Date.now() + Math.max(0, Number(sec) || 0) * 1000; saveBossTimer(BCFG.id, nextSpawnAt); pushSnap(true); return true; },
       cast(kind) { if (isAuth() && b.alive) { const t = pickThreat(); b.cast = ''; beginCast(kind, t); } },
+      interrupt(why) { return interruptBoss(why || 'debug'); },
+      killAdds() { for (const e of adds) if (e.active && e.alive) applyDamage(e, e.hp + 9999, { by: net.myNr(), source: 'debug' }); },
+      damageCairn(amt) { if (!isGrist || !cairn.active || !cairn.alive) return false; return applyDamage(cairn, amt || 9999, { by: net.myNr(), source: 'debug' }); },
     },
   };
 }
