@@ -99,7 +99,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     add(g, new THREE.BoxGeometry(0.30 * s, 0.16 * s, 0.24 * s), PM.bone, 0, 1.24 * s, 0.34 * s);
     const sh = new THREE.Mesh(new THREE.CircleGeometry(0.58 * s, 16).rotateX(-Math.PI / 2), gfx.basic(0x0a0a0c, { transparent: true, opacity: 0.5, depthWrite: false }));
     sh.position.y = 0.05; g.add(sh);
-    if (e.def.miniBoss) {
+    if (e.def.miniBoss || e.def.rareElite) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.62 * s, 0.78 * s, 24).rotateX(-Math.PI / 2), gfx.basic(0xf0b24a, { transparent: true, opacity: 0.65, depthWrite: false }));
       ring.position.y = 0.07; g.add(ring);
     }
@@ -751,6 +751,9 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     } else if (ch.kind === 'crag_resonance') {
       hazards.spawnShockwave({ x: e.x, z: e.z, maxR: 12.5, duration: 1.15, dmg: dmgBase * 1.45, color: 0x76d6ff, sourceId: e.id, cond: { id: 'slow', dur: 3.0 } });
       e.kitCd = 7.5;
+    } else if (ch.kind === 'dread_slam') {
+      hazards.spawnShockwave({ x: e.x, z: e.z, maxR: 9.0, duration: 1.0, dmg: dmgBase * 1.55, color: 0x9a8fb0, sourceId: e.id, cond: { id: 'staggered', dur: 1.2 } });
+      e.kitCd = 6.5;
     } else if (ch.kind === 'skarn_roar') {
       conditions.apply(e.id, 'enraged', 6.5);
       hazards.spawnShockwave({ x: e.x, z: e.z, maxR: 10.5, duration: 1.15, dmg: dmgBase * 1.3, color: 0xff8c42, sourceId: e.id });
@@ -891,6 +894,41 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       }
       return true;
     }
+    if (e.kind === 'rare_ashmane') {   // Bleed pounce + burst dash
+      const step = (e.kitStep++) % 2;
+      if (step === 0 && dp <= 11) {
+        e.lungeT = 0.34; e.lungeVx = dx / l * 16.0; e.lungeVz = dz / l * 16.0;
+        e.lungeDmg = dmgBase * 1.3; e.lungeCond = { id: 'bleed', dur: 5.0, power: Math.max(5, Math.round(dmgBase * 0.35)) }; e.lungeHit = false;
+        fct(e.x, e.height + 0.9, e.z, 'BLEED POUNCE', 'crit');
+      } else {
+        e.lungeT = 0.26; e.lungeVx = dx / l * 20.0; e.lungeVz = dz / l * 20.0;
+        e.lungeDmg = dmgBase * 1.1; e.lungeCond = null; e.lungeHit = false;
+        fct(e.x, e.height + 0.9, e.z, 'BURST DASH', 'crit');
+      }
+      e.kitCd = 5.0;
+      return true;
+    }
+    if (e.kind === 'rare_barrowhand') {   // interruptable Dread Slam, then a shockwave
+      const step = (e.kitStep++) % 2;
+      if (step === 0) {
+        e.chan = { kind: 'dread_slam', name: 'Dread Slam', t: 0, dur: 2.4, interruptable: true };
+        e.kitCd = 7.5;
+      } else {
+        hazards.spawnShockwave({ x: e.x, z: e.z, maxR: 10.5, duration: 1.15, dmg: dmgBase * 1.2, color: 0xb9a4e0, sourceId: e.id, cond: { id: 'slow', dur: 2.5 } });
+        e.kitCd = 6.0;
+      }
+      return true;
+    }
+    if (e.kind === 'rare_giltback') {   // fast skirmisher; darts away when low
+      e.kitStep++;
+      if (e.hp / e.maxHp < 0.35) {
+        e.x -= dx / l * 4.5; e.z -= dz / l * 4.5; e.moving = true;
+        fct(e.x, e.height + 0.9, e.z, 'DARTS AWAY', 'miss');
+      }
+      hazards.spawnProjectile({ x: e.x, z: e.z, dirX: dx / l, dirZ: dz / l, speed: 14, maxDist: 14, dmg: dmgBase * 0.9, color: 0xf0cc55, sourceId: e.id, cond: { id: 'slow', dur: 2.0 } });
+      e.kitCd = e.hp / e.maxHp < 0.35 ? 3.2 : 4.6;
+      return true;
+    }
     return false;
   }
 
@@ -961,6 +999,12 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     switch (e.state) {
       case 'idle': {
         if (playerOK && dp < e.aggroRadius) { aggro(e, 'proximity'); break; }
+        if (e.rareRoamer && e.rarePatrol && e.rarePatrol.length) {   // rare roamers walk long off-road patrol loops (ow_roamers_caches.js)
+          const wp = e.rarePatrol[e.rarePi || 0];
+          if (moveToward(e, wp.x, wp.z, sp * 0.5, dt) < 0.8) e.rarePi = ((e.rarePi || 0) + 1) % e.rarePatrol.length;
+          e.home.x = e.x; e.home.z = e.z;
+          break;
+        }
         e.wanderT -= dt;
         if (e.wanderTo) { if (moveToward(e, e.wanderTo.x, e.wanderTo.z, sp * 0.35, dt) < 0.1) e.wanderTo = null; }
         else if (e.wanderT <= 0) { e.wanderT = rnd(3, 7); const a = Math.random() * 6.28, r = rnd(0.5, 2.6); e.wanderTo = { x: e.home.x + Math.cos(a) * r, z: e.home.z + Math.sin(a) * r }; }
@@ -999,7 +1043,12 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
           for (const o of enemies) if (o !== e && o.alive && o.awake && o.camp === e.camp && Math.hypot(o.x - e.x, o.z - e.z) <= 12) { packMul = 1.15; break; }
         }
         e.atkCd -= dt * cm.atkSpeedMul * packMul;
-        if (dp - e.radius <= e.attackRange - 0.4) {
+        if (e.kind === 'rare_giltback' && e.hp / e.maxHp < 0.35 && dp < 9 && tg.me) {   // Giltback kites when low
+          e.state = 'chase';
+          const ax = e.x - (tg.x - e.x) / (dp || 1) * 4, az = e.z - (tg.z - e.z) / (dp || 1) * 4;
+          moveToward(e, ax, az, sp * 1.1, dt);
+          e.yaw = Math.atan2(tg.x - e.x, tg.z - e.z);
+        } else if (dp - e.radius <= e.attackRange - 0.4) {
           e.state = 'attack';
           if (e.atkCd <= 0) { e.windup = TELEGRAPH; e.tele.visible = true; emit('attackTelegraph', { enemy: e, windup: TELEGRAPH }); }
           else if (e.kind === 'moor_stray' && e.atkCd > 0.5) {

@@ -129,6 +129,39 @@ export const GEAR_PERKS = {
     twinWindow: 5.0,
     twinBonusMul: 0.40,
   },
+
+  // ---------- Zone 1 Rare Roamer & Hidden Cache Drops ----------
+  ashmane_mantle: {
+    id: 'ashmane_mantle',
+    title: 'Bloodhunt',
+    desc: '+15% damage to Bleeding foes; +8% move speed for 4s after inflicting Bleed.',
+    statMods: { dmgVsBleeding: 0.15 },
+    bloodhuntMoveDur: 4.0,
+    bloodhuntMoveMul: 1.08,
+  },
+  barrowhand_pike: {
+    id: 'barrowhand_pike',
+    title: 'Dread Reach',
+    desc: 'Extended spear reach (+1.2m); heavy hits and skills have a 30% chance to Stagger or deal +20% bonus damage.',
+    statMods: { reachBonus: 1.2 },
+    dreadChance: 0.30,
+    dreadBonusMul: 0.20,
+    dreadStaggerDur: 2.0,
+  },
+  giltback_lantern: {
+    id: 'giltback_lantern',
+    title: 'Hoarder Gleam',
+    desc: '+20% looted copper and +10% move speed out of combat.',
+    statMods: { lootCopperMul: 1.20 },
+    oocMoveMul: 1.10,
+  },
+  wayfarer_cinch: {
+    id: 'wayfarer_cinch',
+    title: 'Lucky Find',
+    desc: '+15% looted copper, -10% Dodge cooldown, +10 Max HP.',
+    statMods: { lootCopperMul: 1.15, dodgeCdMul: 0.90 },
+  },
+
 };
 
 export function getItemPerk(itemId) {
@@ -190,6 +223,7 @@ export function createGearPerks({ rpg, player, conditions = null, getEnemies = n
   const state = {
     hitCount: 0,
     frenzyT: 0,
+    bloodhuntT: 0,
     frenzySwingMul: 1,
     frenzyMoveMul: 1,
     twinReadyT: 0,
@@ -216,13 +250,26 @@ export function createGearPerks({ rpg, player, conditions = null, getEnemies = n
     }
   }
 
+  function bloodhunt() {
+    const bh = findPerk((p) => p.bloodhuntMoveDur);
+    if (!bh) return;
+    state.bloodhuntT = bh.bloodhuntMoveDur || 4.0;
+    syncPlayerMods();
+    if (player) callout(player.x, 2.45, player.z, 'BLOODHUNT', 'buff');
+    recordProc(bh.id, bh.title, 'BLOODHUNT', null, { dur: state.bloodhuntT });
+  }
+
   function syncPlayerMods() {
     if (!player) return;
     const m = agg.mods;
     player.reachBonus = m.reachBonus;
     player.dodgeCdMul = m.dodgeCdMul;
     player.regenMul = m.regenMul;
-    player.moveSpeedMul = m.moveSpeedMul * (state.frenzyT > 0 ? state.frenzyMoveMul : 1);
+    const ooc = agg.active.find((p) => p.oocMoveMul);
+    const oocMul = ooc && player && player.sinceHurt > 5 ? ooc.oocMoveMul : 1;   // Giltback Lantern: Hoarder Gleam out of combat
+    const bh = findPerk((p) => p.bloodhuntMoveDur);
+    const bhMul = bh && state.bloodhuntT > 0 ? (bh.bloodhuntMoveMul || 1.08) : 1;
+    player.moveSpeedMul = m.moveSpeedMul * (state.frenzyT > 0 ? state.frenzyMoveMul : 1) * oocMul * bhMul;
     player.swingSpeedMul = m.swingSpeedMul * (state.frenzyT > 0 ? state.frenzySwingMul : 1);
   }
 
@@ -287,6 +334,9 @@ export function createGearPerks({ rpg, player, conditions = null, getEnemies = n
     if (m.dmgVsHealthy > 0 && target.maxHp > 0 && (target.hp / target.maxHp) >= 0.70) {
       mul += m.dmgVsHealthy;
     }
+    if (condSys && target.id && condSys.has(target.id, 'bleed')) {   // Ashmane Mantle: Bloodhunt
+      for (const p of agg.active) if (p.statMods && p.statMods.dmgVsBleeding) mul += p.statMods.dmgVsBleeding;
+    }
     const dmg = Math.max(1, Math.round(amount * mul));
     let bonusDmg = 0;
     let twinStrike = false;
@@ -298,8 +348,21 @@ export function createGearPerks({ rpg, player, conditions = null, getEnemies = n
       callout(target.x, (target.height || 1.6) + 1.05, target.z, 'TWIN STRIKE +' + bonusDmg, 'crit', opts.fct);
       recordProc(twinPerk.id, twinPerk.title, 'TWIN STRIKE', target.id, { bonusDmg });
     }
+    const dread = findPerk((p) => p.dreadChance);
+    if (dread && (opts.source === 'skill' || opts.isCrit) && Math.random() < dread.dreadChance) {
+      if (Math.random() < 0.5 && condSysSafe(target)) {
+        conditions.apply(target.id, 'staggered', dread.dreadStaggerDur || 2.0, { source: dread.id });
+        callout(target.x, (target.height || 1.6) + 1.05, target.z, 'DREAD REACH', 'crit', opts.fct);
+        recordProc(dread.id, dread.title, 'DREAD REACH', target.id);
+      } else {
+        bonusDmg += Math.max(1, Math.round(dmg * (dread.dreadBonusMul || 0.20)));
+        callout(target.x, (target.height || 1.6) + 1.05, target.z, 'DREAD REACH +' + Math.max(1, Math.round(dmg * (dread.dreadBonusMul || 0.20))), 'crit', opts.fct);
+        recordProc(dread.id, dread.title, 'DREAD REACH', target.id);
+      }
+    }
     return { dmg, bonusDmg, twinStrike };
   }
+  function condSysSafe(target) { return !!(conditions && target && target.id); }
 
   // Called after a basic or skill hit lands on an enemy or boss.
   function onHit(target, dealtDmg, opts = {}) {
@@ -315,10 +378,13 @@ export function createGearPerks({ rpg, player, conditions = null, getEnemies = n
         const atk = rpg ? rpg.getStats().attack : 10;
         const perTick = Math.max(2, Math.round(atk * (p.bleedPower || 0.30)));
         condSys.apply(target.id, 'bleed', p.bleedDur || 4.0, { power: perTick, source: p.id });
+        bloodhunt();
         const label = p.bleedCallout || 'BLEED';
         callout(target.x, (target.height || 1.6) + 0.9, target.z, label, 'debuff', opts.fct);
         recordProc(p.id, p.title, label, target.id);
       }
+    }
+    for (const p of agg.active) {
       if (p.critHealPct && opts.isCrit && player) {
         const amt = Math.max(1, Math.round(player.maxHp * p.critHealPct));
         healPlayer(amt, 'SIPHON', opts.fct);
@@ -474,6 +540,10 @@ export function createGearPerks({ rpg, player, conditions = null, getEnemies = n
     state.clock += dt;
     const hadFrenzy = state.frenzyT > 0;
     if (state.frenzyT > 0) state.frenzyT = Math.max(0, state.frenzyT - dt);
+    const hadBh = state.bloodhuntT > 0;
+    if (state.bloodhuntT > 0) state.bloodhuntT = Math.max(0, state.bloodhuntT - dt);
+    if (hadBh && state.bloodhuntT <= 0) syncPlayerMods();
+    if (findPerk((p) => p.oocMoveMul)) syncPlayerMods();
     if (state.twinReadyT > 0) state.twinReadyT = Math.max(0, state.twinReadyT - dt);
     if (state.sporeCd > 0) state.sporeCd = Math.max(0, state.sporeCd - dt);
     if (state.frostCd > 0) state.frostCd = Math.max(0, state.frostCd - dt);

@@ -41,6 +41,7 @@ import { getExtraZoneBosses } from 'sh/zone_templates';
 import { createCorrickFill } from 'sh/corrick_fill';
 import { createBossFocus } from 'sh/boss_focus';
 import { createShrines } from 'sh/ow_shrines';
+import { createRoamersCaches } from 'sh/ow_roamers_caches';
 
 function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui) {
   const btn = document.getElementById('owbtn');
@@ -239,6 +240,14 @@ async function boot() {
     } catch (e) { console.warn('[shrines] skipped:', e); }
   }
   window.__game.shrines = shrines;
+  // Zone 1 rare roamers & hidden caches (ow_roamers_caches.js): 1 rare roamer + 2 hidden caches across Zone 1, 15-minute respawns, no map spoilers.
+  let roamersCaches = null;
+  if (isOpenWorld && rpg && owCombat) {
+    try {
+      roamersCaches = createRoamersCaches({ gfx, level, player, rpg, ui, camera, owCombat, music, navMap });
+    } catch (e) { console.warn('[roamers/caches] skipped:', e); }
+  }
+  window.__game.roamersCaches = roamersCaches;
   if (navMap && navMap.setBossSource) {
     navMap.setBossSource(() => {
       const list = [];
@@ -394,6 +403,7 @@ async function boot() {
     fitMillrun?.();
     if (bossFocus) bossFocus.update(dt);
     if (shrines) shrines.update(dt);
+    if (roamersCaches) roamersCaches.update(dt);
     if (corrickFill) corrickFill.update(dt, time);
     for (const f of foes.list) {
       const b = bars.get(f); if (!b) continue;   // open-world enemies draw their own nameplates (ow_combat.js)
