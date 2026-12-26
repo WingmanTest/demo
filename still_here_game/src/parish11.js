@@ -6,7 +6,7 @@ import { makePiece, townMaterial } from './joinery11.js?v=2';
 import { groves } from './woods11.js?v=2';
 const pi = Math.PI;
 // World positions are independent of camera and streaming order.
-const layout = [
+export const layout = [
   ...additions,
   ['barrels', -650.18, 1173.66, -0.13],
   ['barrels', -651.06, 1167.23, -0.32],

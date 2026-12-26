@@ -168,6 +168,7 @@ export function outline(gfx, root, fitted = false) {
     for (const k of ['position', 'normal', 'skinIndex', 'skinWeight'])
       g.setAttribute(k, n.geometry.attributes[k]);
     g.setIndex(n.geometry.index);
+    g.name=n.name;
     pieces.push(g);
   });
   if (!source) return;
@@ -187,6 +188,7 @@ export function outline(gfx, root, fitted = false) {
   mat.customProgramCacheKey = () => fitted ? 'burden-ink-06b' : 'burden-ink-1';
   const m = new T.SkinnedMesh(geometry, mat);
   m.name = 'Burden_Ink';
+  m.userData.inkParts=pieces.map(g=>[g.name,g.index.count]);
   m.bind(source.skeleton, source.bindMatrix);
   m.position.copy(source.position);
   m.quaternion.copy(source.quaternion);

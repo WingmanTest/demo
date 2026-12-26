@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getWorldKTX2Loader, hasWorldKTX2, dedupeGltfTextures } from 'sh/world_tex';
 import { clamp, lerp } from 'sh/util';
-import { WORLD_BOUNDS, ZONES, SEALED_PASSES, zoneAt, zoneById } from 'sh/openworld_data';
+import { WORLD_BOUNDS, ZONES, SEALED_PASSES, zoneAt, zoneById, insideWorld, sealedAt } from 'sh/openworld_data';
 
 import { triangleGround, seat, walkingSurface, addCore, outcropSurface } from './grounding.js?v=26';
 
@@ -101,7 +101,7 @@ function fbm(x, z) {
 }
 
 // Compute blended biome elevation + mountain pass canyon shaping
-function baseTerrainY(x, z) {
+export function baseTerrainY(x, z) {
   let wSum = 0, elev = 0, amp = 0;
   for (const Z of ZONES) {
     const dx = Math.max(0, Math.abs(x - Z.cx) - Z.hw * 0.72);
@@ -187,15 +187,9 @@ export class OpenWorldLevel {
   }
 
   walkable(x, z) {
-    const b = this.bounds;
-    if (x < b.minX + 12 || x > b.maxX - 12 || z < b.minZ + 12 || z > b.maxZ - 12) return false;
-    // Block only the two post-60 sealed passes
-    for (const sp of SEALED_PASSES) {
-      if (Math.hypot(x - sp.x, z - sp.z) < sp.radius) {
-        this.sealedHit = sp;
-        return false;
-      }
-    }
+    if (!insideWorld(x,z,this.bounds)) return false;
+    const barrier=sealedAt(x,z);
+    if (barrier) { this.sealedHit=barrier; return false; }
     return true;
   }
 

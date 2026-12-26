@@ -1,4 +1,4 @@
-import { directClips, armor, outline, mantle } from './character.js?v=22';
+import { directClips, armor, outline, mantle } from './character.js?v=23';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Human 13 includes the fitted mantle, hammer and all ten Burden v8 clips.
 // Keep the original v8 loader for custom asset roots and as a network fallback.
@@ -91,8 +91,11 @@ export async function loadBurdenModel(gfx, o = {}) {
   const wrap = new THREE.Group(); wrap.name = 'BurdenWrap'; wrap.add(root);
   if (!fitted) mantle(gfx,wrap);
   // another Burden for a remote player: cloned skeleton + skinned meshes (shared geometry and textures), own materials (flash/tint are per player) and own animator
+  // A remote without its own equipment snapshot must never inherit local swaps.
+  let template;
+  const preserveBase=()=>{template ??= cloneSkinned(wrap);};
   const makeInstance = () => {
-    const w = cloneSkinned(wrap), inner2 = w.children[0], mats2 = [];
+    const w = cloneSkinned(template||wrap), inner2 = w.children[0], mats2 = [];
     w.traverse((n) => {
       n.frustumCulled = false;
       if (!n.isSkinnedMesh || n.name === 'Burden_Ink') return;
@@ -103,7 +106,7 @@ export async function loadBurdenModel(gfx, o = {}) {
     const an = makeAnimator(inner2, b.animations); an.play('Idle_ShoulderHammer', { fade: 0 }); an.update(0);
     return { root: w, inner: inner2, animator: an, mats: mats2 };
   };
-  return { root: wrap, inner: root, animator, mats, scale, naturalH, texMode: b.texMode, parts: merged || meshes, loadMs: Math.round(performance.now() - t0), makeInstance };
+  return { preserveBase, root: wrap, inner: root, animator, mats, scale, naturalH, texMode: b.texMode, parts: merged || meshes, loadMs: Math.round(performance.now() - t0), makeInstance };
 }
 
 const CF = 0.12;   // default crossfade (s)

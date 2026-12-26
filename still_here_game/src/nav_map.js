@@ -1,3 +1,5 @@
+import {atlas,regionAt} from './atlas20.js?v=2';
+import {STOPS} from 'sh/road_stops';
 // Still Here: top-left town compass arrow + zoomable travel map (open world only).
 // Self-contained in nav_map.js so Astra's Phase 20 HUD can reskin it later without touching ui.js or the prologue.
 //
@@ -6,8 +8,8 @@
 //     no nearby town -> small map icon instead.
 //   - tracking: always the 3D arrow, bright green, pointing at the tracked destination, with a distance badge.
 //   - tracking ends automatically within ARRIVE_RADIUS (40 m) of the destination.
-// Tap the button -> map centred on the player, default 200 m x 200 m view, zoom steps, pan + recenter, tap to select, Track / Clear Track.
-import { ZONES, WORLD_BOUNDS, SEALED_PASSES, zoneAt } from 'sh/openworld_data';
+// Tap the button -> map centred on the player, default regional view, zoom steps, pan + recenter, tap to select, Track / Clear Track.
+import { ZONES, WORLD_BOUNDS, SEALED_PASSES, EDGE_INSET, sealedAt, zoneAt } from 'sh/openworld_data';
 
 export const NEAR_TOWN_RADIUS = 500;   // m: a town within this distance counts as "near"
 export const ARRIVE_RADIUS = 40;      // m: tracking switches off within this distance of the destination
@@ -28,29 +30,38 @@ const TOWN_DEFS = [
   { name: 'Ruined Ostrand', poi: 'Ostrand Verdigris Dome', tier: 4, kind: 'Ruined city' },
   { name: 'Cullow', poi: 'Cullow Headland', tier: 3, kind: 'Cliff settlement' },
 ];
-export const TOWNS = TOWN_DEFS.map((t) => { const p = poi(t.poi); return { name: t.name, x: p ? p.x : 0, z: p ? p.z : 0, tier: t.tier, kind: t.kind, type: 'town' }; });
+export const TOWNS = TOWN_DEFS.flatMap(t=>{
+  const p=poi(t.poi);
+  return p?[{...t,x:p.x,z:p.z,zone:zoneAt(p.x,p.z).id,type:'town'}]:[];
+});
 
 // Selectable travel areas: every zone POI that is not itself a town, plus the two Corrick south road stops.
 const TOWN_POIS = new Set(TOWN_DEFS.map((t) => t.poi));
 export const AREAS = [];
 for (const z of ZONES) for (const p of z.pois) if (!TOWN_POIS.has(p.name)) AREAS.push({ name: p.name, x: p.x, z: p.z, zone: z.id, type: 'area' });
-for (const s of SEALED_PASSES) AREAS.push({ name: s.name, x: s.x, z: s.z, zone: '', type: 'sealed' });
-AREAS.push({ name: 'Mabry Tull', x: -646.7, z: 1450, zone: 'Z1', type: 'stop' });
-AREAS.push({ name: 'Rusk', x: -653.3, z: 1310, zone: 'Z1', type: 'stop' });
+for(const [list,type] of [[SEALED_PASSES,'sealed'],[Object.values(STOPS),'stop']]){
+  for(const {name,x,z} of list)AREAS.push({name,x,z,zone:zoneAt(x,z).id,type});
+}
 
-// Named travel routes from the Rev 4 route matrix (drawn as roads on the map).
-export const ROUTES = [
-  [[-650, 1620], [-650, 1150]],                                   // Pye's Bend -> Corrick (southern Vessmoor road)
-  [[-650, 1150], [-300, 1150], [380, 1080], [720, 1120], [1120, 920]],   // Corrick -> Half-Mile Causeway -> Old Colony Garrison
-  [[-650, 1150], [-600, 600], [-550, 100]],                       // Corrick -> Burned Capital (north moor road)
-  [[-550, 100], [-550, -920], [-550, -1900]],                     // Burned Capital -> Hobble -> North Pass
-  [[1120, 920], [1350, 280], [1350, -380], [1560, -1180]],        // Garrison -> Salt Pass -> Ostrand
-  [[1560, -1180], [1680, -1680], [2080, -2420]],                  // Ostrand -> Cullow
-  [[-550, -1900], [-550, -2850], [-450, -3820], [-450, -4460]],   // North Pass -> Hush -> Vaelmyr
-  [[850, -2580], [850, -3380], [850, -4450]],                     // Ice-Break Road
-  [[-650, 1150], [-1290, 1100]],                                   // Corrick -> Ulgrath Pass (sealed)
-  [[2080, -2420], [2680, -2920]],                                 // Cullow -> Sea Road (sealed)
-];
+// Long-distance travel links, distinct from the paths painted onto terrain.
+// Resolve every endpoint from its world marker, including the ends of passes.
+function link(...names){
+  const path=names.map(name=>{
+    const marker=poi(name)||SEALED_PASSES.find(p=>p.name===name);
+    if(marker)return [marker.x,marker.z];
+    const [id,end]=name.split('/');
+    const pass=ZONES.find(q=>q.id===id)?.passCorridor;
+    return pass?[pass.x,pass[end]]:null;
+  });
+  return path.every(Boolean)?path:[];
+}
+export const ROUTES=[
+  link('Vessmoor Hearth','Half-Mile Causeway','Vessmoor Bog-Beds','Old Colony Garrison'),
+  link('Vessmoor Hearth','Ash-Market','Z4/zStart','Z4/zEnd','Outstare Ridge','Melt-Tunnel Mouth','Outer Vaelmyr Spire'),
+  link('Old Colony Garrison','Z7/zStart','Z7/zEnd','Ostrand Verdigris Dome','Harbor Basilica','Cullow Headland'),
+  link('Z11/zStart','Z11/zEnd','The Crown Spire'),
+  link('Vessmoor Hearth','Ulgrath Mountain Pass'),link('Cullow Headland','The Sea Road')
+].filter(path=>path.length);
 
 const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 const SAVE_KEY = 'sh_nav_track_v1';
@@ -120,6 +131,15 @@ export function createNavMap({ player, camera, ui }) {
     '#nmMap .nmFtHint{padding:5px 2px 0;text-align:center;font-size:10.5px;color:rgba(240,196,106,.85);letter-spacing:.03em;pointer-events:none}',
     '#nmFtFade{position:fixed;inset:0;z-index:61;background:#000;opacity:0;pointer-events:none;transition:opacity .3s}',
     '#nmFtFade.on{opacity:1}',
+    '#nmMap{background:linear-gradient(#0b1016,#151719 68%,#0c0f13);color:#f5e6c9}',
+    '#nmMap .wrap,#nmMap .sel,#nmMap .chips button,#nmMap .btns button,#nmMap .zc button{border-radius:3px}',
+    '#nmMap .wrap:after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 42px #07091382,inset 0 0 0 2px #12131599,inset 0 0 0 3px #e4b56a64}',
+    '#nmMap .region{color:#e3c99a;text-align:center;background:#1b1b20;border-block:1px solid #6b5940;font:13px/1.2 Georgia,serif;padding:6px 0;margin-bottom:6px}',
+    '#nmMap .hd h3{font:17px Georgia,serif;color:#f5dfb4;letter-spacing:.1em}',
+    '#nmMap .zl{color:#edd4a5}#nmMap .north{background:#0e1319bb;border:1px solid #bd996e;padding:5px;color:#ffdd99}',
+    '#nmMap .btns button.go{border-color:#cfa36d;background:linear-gradient(#503925,#31251d);color:#ffe6bd}',
+    '#nmMap .sel,#nmMap .chips button{background:#171b20;border-color:#645440}',
+    '#nmMap .zc button{background:#111316de;border-color:#b2905b;color:#f3d49d}',
   ].join('\n');
   document.head.appendChild(css);
   document.body.classList.add('nmWorld');
@@ -137,13 +157,15 @@ export function createNavMap({ player, camera, ui }) {
 
   const modal = mk('div', 'nmMap');
   modal.innerHTML =
-    '<div class="hd"><h3>Map</h3><span class="zl"></span><button class="x" type="button" aria-label="Close map">×</button></div>' +
+    '<div class="hd"><h3>World map</h3><span class="zl"></span><button class="x" type="button" aria-label="Close map">×</button></div>' +
+    '<div class="region"></div>'+
     '<div class="wrap"><canvas class="mc"></canvas><div class="north">▲ N</div>' +
     '<div class="zc"><button type="button" class="zi" aria-label="Zoom in">+</button><button type="button" class="zo" aria-label="Zoom out">−</button><button type="button" class="rc" aria-label="Recenter">◎</button></div></div>' +
     '<div class="nmFtRow"></div>' +
     '<div class="ft"><div class="sel"></div><div class="btns"><button type="button" class="go">Track</button><button type="button" class="ftr" style="display:none">Fast Travel</button><button type="button" class="clr">Clear Track</button></div><div class="chips"></div></div>' +
     '<div class="nmFtHint">Tap a town or party member to Fast Travel</div>';
   for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchmove', 'touchend']) modal.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+  const region=modal.querySelector('.region');
   const mapCv = modal.querySelector('canvas.mc'), zlEl = modal.querySelector('.zl'), selEl = modal.querySelector('.sel'), chipsEl = modal.querySelector('.chips');
   const btnIn = modal.querySelector('.zi'), btnOut = modal.querySelector('.zo'), btnRec = modal.querySelector('.rc');
   const pop = document.createElement('div'); pop.className = 'nmFtPop';
@@ -284,7 +306,8 @@ export function createNavMap({ player, camera, ui }) {
   }
   const toScreen = (x, z, w, h, mpp) => [w / 2 + (x - viewX) / mpp, h / 2 + (z - viewZ) / mpp];
   const toWorld = (sx, sy, w, h, mpp) => [viewX + (sx - w / 2) * mpp, viewZ + (sy - h / 2) * mpp];
-  const hex = (c, a) => 'rgba(' + ((c >> 16) & 255) + ',' + ((c >> 8) & 255) + ',' + (c & 255) + ',' + a + ')';
+  const paper=atlas(TOWNS,AREAS);
+  const visibleArea=a=>zoom!==3||a.type==='sealed';
 
   function drawMap() {
     if (!mapOpen) return;
@@ -295,58 +318,102 @@ export function createNavMap({ player, camera, ui }) {
     if (!panned) { viewX = player.x; viewZ = player.z; }
     if (!panned && !ZOOM_SPANS[zoom]) { viewX = (WORLD_BOUNDS.minX + WORLD_BOUNDS.maxX) / 2; viewZ = (WORLD_BOUNDS.minZ + WORLD_BOUNDS.maxZ) / 2; }
     g.fillStyle = '#0c0e12'; g.fillRect(0, 0, w, h);
-    // world bounds + zones
-    const [bx0, by0] = toScreen(WORLD_BOUNDS.minX, WORLD_BOUNDS.minZ, w, h, mpp), [bx1, by1] = toScreen(WORLD_BOUNDS.maxX, WORLD_BOUNDS.maxZ, w, h, mpp);
-    g.fillStyle = '#14171a'; g.fillRect(bx0, by0, bx1 - bx0, by1 - by0);
-    for (const z of ZONES) {
-      const [x0, y0] = toScreen(z.cx - z.hw, z.cz - z.hd, w, h, mpp), [x1, y1] = toScreen(z.cx + z.hw, z.cz + z.hd, w, h, mpp);
-      g.fillStyle = hex(z.groundCol, 0.55); g.fillRect(x0, y0, x1 - x0, y1 - y0);
-      g.strokeStyle = 'rgba(232,223,200,.14)'; g.lineWidth = 1; g.strokeRect(x0, y0, x1 - x0, y1 - y0);
-    }
-    g.strokeStyle = 'rgba(201,154,74,.45)'; g.lineWidth = 1.5; g.strokeRect(bx0, by0, bx1 - bx0, by1 - by0);
-    // roads
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    for (const r of ROUTES) {
-      g.beginPath(); r.forEach(([x, z], i) => { const [sx, sy] = toScreen(x, z, w, h, mpp); if (i) g.lineTo(sx, sy); else g.moveTo(sx, sy); });
-      g.strokeStyle = 'rgba(40,30,18,.55)'; g.lineWidth = Math.max(3, 9 / Math.sqrt(mpp * 4)); g.stroke();
-      g.strokeStyle = 'rgba(214,184,130,.75)'; g.lineWidth = Math.max(1.5, 5 / Math.sqrt(mpp * 4)); g.stroke();
-    }
-    // zone labels when zoomed out
-    if (zoom >= 2) {
-      g.textAlign = 'center'; g.font = '600 10px -apple-system, sans-serif';
-      for (const z of ZONES) { const [sx, sy] = toScreen(z.cx, z.cz - z.hd + 60, w, h, mpp); g.fillStyle = 'rgba(232,223,200,.55)'; g.fillText(z.id + ' · ' + z.name, sx, sy); }
+    paper.draw(g,w,h,viewX,viewZ,mpp,zoom,d);
+    const current=zoneAt(player.x,player.z);
+    const focus=panned&&zoom!==3?zoneAt(viewX,viewZ):current;
+    const title=(panned&&zoom!==3?'Viewing ':'')+focus.id+' · '+focus.name;
+    if(region.textContent!==title)region.textContent=title;
+    g.lineCap='round';g.lineJoin='round';
+    if(zoom===3){
+      g.save();g.setLineDash([3,4]);
+      for(const path of ROUTES){
+        g.beginPath();
+        path.forEach(([x,z],i)=>{
+          const [sx,sy]=toScreen(x,z,w,h,mpp);
+          if(i)g.lineTo(sx,sy);else g.moveTo(sx,sy);
+        });
+        g.strokeStyle='#291d1cbb';g.lineWidth=2.6;g.stroke();
+        g.strokeStyle='#f3d593';g.lineWidth=1.1;g.stroke();
+      }
+      g.restore();
+      g.textAlign='center';g.font='bold 10px Georgia, serif';
+      for(const q of ZONES){
+        const [sx,sy]=toScreen(q.cx,q.cz-q.hd*.6,w,h,mpp);
+        const active=q===current;
+        g.fillStyle=active?'#ebc275':'#171b21ec';g.strokeStyle=active?'#ffedaf':'#bf9b64';
+        g.lineWidth=1;
+        g.fillRect(sx-12,sy-8,24,16);g.strokeRect(sx-12,sy-8,24,16);
+        g.fillStyle=active?'#1b1310':'#ffeece';g.fillText(q.id,sx,sy+3);
+      }
+      g.font='11px Georgia,serif';g.fillStyle='#ecd4a4';g.fillText('Dashed lines · Travel routes',w/2,h-17);
     }
     // areas
-    const showAreaLabels = zoom <= 1;
+    const bosses=mapBosses(),shrines=mapShrines();
+    // Reserve space for the live markers before labeling the local landmarks.
+    const reserved=[];
+    if(zoom!==3){
+      for(const t of TOWNS){
+        const [x,y]=toScreen(t.x,t.z,w,h,mpp);
+        reserved.push([x,y-[45,46,51][zoom]-4,t.name.length*3.9,9],[x,y,16,12]);
+      }
+      for(const b of bosses){
+        const [x,y]=toScreen(b.x,b.z,w,h,mpp);
+        reserved.push([x,y,b.kind==='group'?14:8,12]);
+        if(zoom<=1||b.kind==='group')reserved.push([x,y+15,53,9]);
+      }
+      for(const sh of shrines){
+        const [x,y]=toScreen(sh.x,sh.z,w,h,mpp);
+        reserved.push([x,y,6,6]);
+      }
+      for(const marker of [player,track,selected])if(marker){
+        const [x,y]=toScreen(marker.x,marker.z,w,h,mpp);
+        reserved.push([x,y-6,15,19]);
+      }
+    }
     g.textAlign = 'center';
     for (const a of AREAS) {
+      if(!visibleArea(a))continue;
       const [sx, sy] = toScreen(a.x, a.z, w, h, mpp); if (sx < -20 || sy < -20 || sx > w + 20 || sy > h + 20) continue;
       if (a.type === 'stop') { g.fillStyle = '#c9a0ff'; g.beginPath(); g.arc(sx, sy, 3.5, 0, Math.PI * 2); g.fill(); }
       else if (a.type === 'sealed') { g.strokeStyle = '#a8483a'; g.lineWidth = 2; g.beginPath(); g.moveTo(sx - 4, sy - 4); g.lineTo(sx + 4, sy + 4); g.moveTo(sx + 4, sy - 4); g.lineTo(sx - 4, sy + 4); g.stroke(); }
-      else { g.fillStyle = 'rgba(232,223,200,.75)'; g.fillRect(sx - 2.5, sy - 2.5, 5, 5); }
-      if (showAreaLabels || a.type === 'stop') { g.font = '10px -apple-system, sans-serif'; g.fillStyle = 'rgba(232,223,200,.8)'; g.fillText(a.name, sx, sy - 6); }
+      else { g.fillStyle='#f1dba9';g.strokeStyle='#2d241c';g.lineWidth=1.2;g.beginPath();g.arc(sx,sy,2.6,0,Math.PI*2);g.fill();g.stroke(); }
+      if(zoom<=1 || zoom===2&&a.zone===focus.id){
+        g.font='600 11px Georgia, serif';g.strokeStyle='#191716df';g.lineWidth=3;g.fillStyle='#f6e9c6';
+        const half=g.measureText(a.name).width/2+3;
+        const lx=Math.max(half+4,Math.min(w-half-4,sx));
+        for(const ly of [sy+15,sy-11]){
+          if(ly<15||ly>h-10||Math.abs(sx-lx)>half*.78||(lx+half>w-55&&ly<153))continue;
+          if(reserved.some(([x,y,rx,ry])=>Math.abs(lx-x)<rx+half&&Math.abs(ly-4-y)<ry+7))continue;
+          g.strokeText(a.name,lx,ly);g.fillText(a.name,lx,ly);
+          reserved.push([lx,ly-4,half,7]);break;
+        }
+      }
     }
     // towns sized by tier
     for (const t of TOWNS) {
       const [sx, sy] = toScreen(t.x, t.z, w, h, mpp);
-      const r = 4 + t.tier * 1.6;
+      const r = zoom===3?3:5;
       g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.arc(sx + 1, sy + 1.5, r, 0, Math.PI * 2); g.fill();
       g.fillStyle = t.tier >= 4 ? '#f0c46a' : '#d9b36a'; g.beginPath(); g.arc(sx, sy, r, 0, Math.PI * 2); g.fill();
       g.strokeStyle = '#3a2a10'; g.lineWidth = 1.5; g.stroke();
       if (t.tier >= 5) { g.strokeStyle = '#f0c46a'; g.lineWidth = 1.2; g.beginPath(); g.arc(sx, sy, r + 3, 0, Math.PI * 2); g.stroke(); }
-      g.font = (t.tier >= 4 ? '700 ' : '600 ') + (t.tier >= 4 ? 12 : 11) + 'px -apple-system, sans-serif';
-      g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(t.name, sx, sy - r - 5);
-      g.fillStyle = '#f6e7c1'; g.fillText(t.name, sx, sy - r - 5);
+      g.font='bold '+(zoom===3?10:14)+'px Georgia, serif';
+      g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)';
+      const ty=zoom===3?sy+(t.zone==='Z1'?39:t.zone==='Z4'?-19:16):sy-[45,46,51][zoom];
+      const half=g.measureText(t.name).width/2+4;
+      if(sx<0||sx>w||sy<0||sy>h)continue;
+      const tx=Math.max(half,Math.min(w-half,sx));
+      g.strokeText(t.name,tx,ty);
+      g.fillStyle = '#f6e7c1'; g.fillText(t.name,tx,ty);
     }
     // bosses (timed group bosses show UP / waiting countdown; mini bosses show amber diamond)
-    const bosses = mapBosses();
     for (const bs of bosses) {
       const [sx, sy] = toScreen(bs.x, bs.z, w, h, mpp);
       if (sx < -28 || sy < -28 || sx > w + 28 || sy > h + 28) continue;
       g.save();
       if (bs.kind === 'group') {
         const up = !!bs.alive;
-        const r = 7.5;
+        const r = zoom===3?4:7.5;
         // outer shadow
         g.fillStyle = 'rgba(0,0,0,.6)';
         g.beginPath(); g.moveTo(sx, sy - r + 1.5); g.lineTo(sx + r, sy + 1.5); g.lineTo(sx, sy + r + 1.5); g.lineTo(sx - r, sy + 1.5); g.closePath(); g.fill();
@@ -367,13 +434,15 @@ export function createNavMap({ player, camera, ui }) {
           const lbl = bs.name + ' · ' + statusTxt;
           g.textAlign = 'center';
           g.font = '700 10px -apple-system, sans-serif';
-          g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(lbl, sx, sy + r + 11);
+          g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; const tx=Math.max(g.measureText(lbl).width/2+5,Math.min(w-g.measureText(lbl).width/2-5,sx));
+          const ty=sy+r+(zoom===2?14:11);
+          g.strokeText(lbl,tx,ty);
           g.fillStyle = up ? '#ffcf86' : '#bfc4cf';
-          g.fillText(lbl, sx, sy + r + 11);
+          g.fillText(lbl,tx,ty);
         }
       } else {
         const up = !!bs.alive;
-        const r = 5.5;
+        const r = zoom===3?3.5:5.5;
         g.fillStyle = up ? '#e59b3c' : '#55524c';
         g.strokeStyle = up ? '#2b1a08' : '#8a8275';
         g.lineWidth = 1.5;
@@ -382,15 +451,16 @@ export function createNavMap({ player, camera, ui }) {
         if (zoom <= 1) {
           g.textAlign = 'center';
           g.font = '600 9.5px -apple-system, sans-serif';
-          g.lineWidth = 2.8; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(bs.name, sx, sy + r + 10);
-          g.fillStyle = up ? '#f5cf88' : '#a9a49a';
-          g.fillText(bs.name, sx, sy + r + 10);
+          const paired=bosses.some(other=>other!==bs&&other.x>bs.x&&Math.hypot(other.x-bs.x,other.z-bs.z)<36*mpp);
+          const ty=paired?sy-r-5:sy+r+10;
+          g.lineWidth=2.8;g.strokeStyle='rgba(0,0,0,.85)';g.strokeText(bs.name,sx,ty);
+          g.fillStyle=up?'#f5cf88':'#a9a49a';g.fillText(bs.name,sx,ty);
         }
       }
       g.restore();
     }
     // wild shrines + field campfires (subtle markers so players can spot and explore them)
-    for (const sh of mapShrines()) {
+    for (const sh of shrines) {
       const [sx, sy] = toScreen(sh.x, sh.z, w, h, mpp);
       if (sx < -20 || sy < -20 || sx > w + 20 || sy > h + 20) continue;
       g.save();
@@ -405,8 +475,14 @@ export function createNavMap({ player, camera, ui }) {
       }
       if (zoom <= 2) {
         g.textAlign = 'center'; g.font = '600 9px -apple-system, sans-serif';
-        g.lineWidth = 2.6; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(sh.name, sx, sy - 8);
-        g.fillStyle = sh.kind === 'campfire' ? '#ffc08a' : '#c8f2d0'; g.fillText(sh.name, sx, sy - 8);
+        const half=g.measureText(sh.name).width/2+3;
+        for(const y of [sy-14,sy+14]){
+          if(sx<half||sx>w-half||y<7||y>h-7||(sx+half>w-55&&y<153))continue;
+          if(reserved.some(([cx,cy,rx,ry])=>Math.abs(sx-cx)<half+rx&&Math.abs(y-cy)<ry+6))continue;
+          g.lineWidth=2.6;g.strokeStyle='rgba(0,0,0,.8)';g.strokeText(sh.name,sx,y+3);
+          g.fillStyle=sh.kind==='campfire'?'#ffc08a':'#c8f2d0';g.fillText(sh.name,sx,y+3);
+          reserved.push([sx,y,half,6]);break;
+        }
       }
       g.restore();
     }
@@ -452,14 +528,14 @@ export function createNavMap({ player, camera, ui }) {
     // player marker (centre unless panned), pointing where the player faces
     const [px, py] = toScreen(player.x, player.z, w, h, mpp);
     g.save(); g.translate(px, py);
-    g.fillStyle = 'rgba(120,180,255,.18)'; g.beginPath(); g.arc(0, 0, 16, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(18,28,43,.58)'; g.beginPath(); g.arc(0, 0, 16, 0, Math.PI * 2); g.fill();
     const fy = player.yaw || 0; g.rotate(Math.atan2(Math.sin(fy), -Math.cos(fy)));
     g.beginPath(); g.moveTo(0, -11); g.lineTo(7.5, 8); g.lineTo(0, 4); g.lineTo(-7.5, 8); g.closePath();
     g.fillStyle = '#7cc4ff'; g.fill(); g.strokeStyle = '#06121f'; g.lineWidth = 1.6; g.stroke();
     g.restore();
     // scale bar
     const barM = mpp * 80 < 60 ? 50 : mpp * 80 < 160 ? 100 : mpp * 80 < 400 ? 250 : mpp * 80 < 900 ? 500 : 1000;
-    const bw = barM / mpp; g.strokeStyle = 'rgba(232,223,200,.85)'; g.lineWidth = 2; g.beginPath(); g.moveTo(12, h - 14); g.lineTo(12 + bw, h - 14); g.moveTo(12, h - 18); g.lineTo(12, h - 10); g.moveTo(12 + bw, h - 18); g.lineTo(12 + bw, h - 10); g.stroke();
+    const bw = barM / mpp; g.fillStyle='#151822ad';g.fillRect(6,h-36,bw+13,30);g.strokeStyle = 'rgba(232,223,200,.85)'; g.lineWidth = 2; g.beginPath(); g.moveTo(12, h - 14); g.lineTo(12 + bw, h - 14); g.moveTo(12, h - 18); g.lineTo(12, h - 10); g.moveTo(12 + bw, h - 18); g.lineTo(12 + bw, h - 10); g.stroke();
     g.font = '10px -apple-system, sans-serif'; g.textAlign = 'left'; g.fillStyle = 'rgba(232,223,200,.9)'; g.fillText(barM >= 1000 ? (barM / 1000) + ' km' : barM + ' m', 12, h - 22);
     if (popTarget) placePop();
   }
@@ -479,7 +555,7 @@ export function createNavMap({ player, camera, ui }) {
       const d = dist2(player.x, player.z, selected.x, selected.z);
       selEl.innerHTML = '<span><b></b> <small></small></span><span class="d"></span>';
       selEl.querySelector('b').textContent = selected.name;
-      selEl.querySelector('small').textContent = selected.type === 'side' ? '· side quest' : selected.type === 'town' ? '· town' : selected.type === 'waypoint' ? '· waypoint' : selected.type === 'party' ? '· party member' : '';
+      selEl.querySelector('small').textContent = selected.type === 'sealed' ? '· Sealed' : selected.type === 'side' ? '· side quest' : selected.type === 'town' ? '· town' : selected.type === 'waypoint' ? '· waypoint' : selected.type === 'party' ? '· party member' : '';
       selEl.querySelector('.d').textContent = Math.round(d) + ' m';
     } else {
       selEl.innerHTML = '<small></small>';
@@ -487,8 +563,8 @@ export function createNavMap({ player, camera, ui }) {
     }
     if (selected && selected.partyNr != null) { const m = mapPlayers().find((q) => q.nr === selected.partyNr); if (m) { selected.x = m.x; selected.z = m.z; selected.name = m.name; } }
     const isSelTracked = !!(track && selected && ((selected.partyNr != null && track.partyNr === selected.partyNr) || (selected.partyNr == null && track.partyNr == null && track.x === selected.x && track.z === selected.z)));
-    btnTrack.disabled = !selected || isSelTracked;
-    btnTrack.textContent = isSelTracked ? 'Tracking' : (selected && selected.partyNr != null ? 'Track ' + selected.name : 'Track');
+    btnTrack.disabled = !selected || selected.type==='sealed' || isSelTracked;
+    btnTrack.textContent = selected?.type==='sealed'?'Sealed':isSelTracked ? 'Tracking' : (selected && selected.partyNr != null ? 'Track ' + selected.name : 'Track');
     btnClear.disabled = !track || !!track.hold;
     if (btnFt) {
       const canFt = !!(partyTravel && selected && selected.partyNr != null && partyTravel.can(selected.partyNr));
@@ -645,7 +721,8 @@ export function createNavMap({ player, camera, ui }) {
     const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
     if (!ptr.moved && Math.hypot(dx, dy) < 7) return;
     ptr.moved = true; panned = true;
-    const mpp = metresPerPx(); viewX = ptr.vx - dx * mpp; viewZ = ptr.vz - dy * mpp;
+    const mpp = metresPerPx(); viewX = Math.max(WORLD_BOUNDS.minX+EDGE_INSET,Math.min(WORLD_BOUNDS.maxX-EDGE_INSET,ptr.vx-dx*mpp));
+    viewZ = Math.max(WORLD_BOUNDS.minZ+EDGE_INSET,Math.min(WORLD_BOUNDS.maxZ-EDGE_INSET,ptr.vz-dy*mpp));
     btnRec.style.visibility = 'visible'; drawMap();
   });
   mapCv.addEventListener('pointerup', (e) => {
@@ -658,6 +735,8 @@ export function createNavMap({ player, camera, ui }) {
   function selectAt(cx, cy) {
     const r = mapCv.getBoundingClientRect(), { w, h } = mapSize(), mpp = metresPerPx();
     const sx = cx - r.left, sy = cy - r.top;
+    const [wx,wz]=toWorld(sx,sy,w,h,mpp);
+    if(!regionAt(wx,wz)){closePop();selected=null;renderFooter();drawMap();return}
     // generous iPhone touch hitboxes (~30 px) for party pins and town pins
     let ft = null, ftD = 31;
     for (const q of mapPlayers().filter((q) => q.party)) {
@@ -670,13 +749,19 @@ export function createNavMap({ player, camera, ui }) {
       const d = Math.hypot(mx - sx, my - sy) - 2;
       if (d < ftD) { ftD = d; ft = { kind: 'town', name: t.name, x: t.x, z: t.z }; }
     }
+    // Give the closest visible landmark priority inside a town's large touch radius.
+    const targets=mapBosses();
+    if(ft&&ft.kind==='town'){
+      const closer=p=>Math.hypot(p.x-wx,p.z-wz)/mpp<Math.min(26,ftD+2);
+      if(targets.some(closer)||AREAS.some(p=>visibleArea(p)&&closer(p)))ft=null;
+    }
     if (ft) {
       selected = ft.kind === 'party' ? { name: ft.name, x: ft.x, z: ft.z, type: 'party', partyNr: ft.partyNr } : { name: ft.name, x: ft.x, z: ft.z, type: 'town' };
       renderFooter(); openPop(ft); drawMap(); return;
     }
     if (popTarget) { closePop(); return; }   // tapping empty map space dismisses the Fast Travel popover
     let best = null, bestD = 26;
-    for (const bs of mapBosses()) {
+    for (const bs of targets) {
       const [mx, my] = toScreen(bs.x, bs.z, w, h, mpp);
       const d = Math.hypot(mx - sx, my - sy);
       if (d < bestD) {
@@ -686,12 +771,15 @@ export function createNavMap({ player, camera, ui }) {
       }
     }
     for (const it of AREAS) {
+      if(!visibleArea(it))continue;
       const [mx, my] = toScreen(it.x, it.z, w, h, mpp);
       const d = Math.hypot(mx - sx, my - sy);
       if (d < bestD) { bestD = d; best = it; }
     }
+    const seal=sealedAt(Math.round(wx),Math.round(wz));
+    if(seal)best={...seal,type:'sealed'};
     if (best) { selected = { name: best.name, x: best.x, z: best.z, type: best.type }; }
-    else { const [wx, wz] = toWorld(sx, sy, w, h, mpp); selected = { name: 'Waypoint', x: Math.round(wx), z: Math.round(wz), type: 'waypoint' }; }
+    else { selected = { name: 'Waypoint', x: Math.round(wx), z: Math.round(wz), type: 'waypoint' }; }
     renderFooter(); drawMap();
   }
 
@@ -707,13 +795,13 @@ export function createNavMap({ player, camera, ui }) {
   if (btnFt) btnFt.addEventListener('click', () => { if (partyTravel && selected && selected.partyNr != null) { closeMap(); partyTravel.go(selected.partyNr); } });
 
   function openMap() {
-    mapOpen = true; zoom = 0; panned = false; viewX = player.x; viewZ = player.z;
+    mapOpen = true; zoom = 2; panned = false; viewX = player.x; viewZ = player.z;
     if (track && !track.hold && !selected) selected = { ...track, type: track.name === 'Waypoint' ? 'waypoint' : 'dest' };
     modal.classList.add('on');
     closePop(); renderFtRow();
     renderFooter(); drawMap();
   }
-  function closeMap() { mapOpen = false; closePop(); modal.classList.remove('on'); }
+  function closeMap() { paper.clear(); mapOpen = false; closePop(); modal.classList.remove('on'); }
 
   function update() {
     // tracking a party member follows them live as they move

@@ -557,7 +557,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     if (loadingGear) return;
     loadingGear=true;
     drawer.replaceChildren(btn('Close', closeDrawer, 'sec'),document.createTextNode('  Loading gear…'));
-    import('./gear20/panel.js?v=3perks').then(({createGearPanel})=>{
+    import('./gear20/panel.js?v=4atlas').then(({createGearPanel})=>{
       loadingGear=false;
       if(!drawerOpen || drawerTab!=='gear')return;
       fittingRoom=createGearPanel({rpg,skills,player,close:closeDrawer,openTab:switchTab});

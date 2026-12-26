@@ -168,6 +168,11 @@ async function boot() {
   // Skills & combat math engine (damage/crit/mitigation, DoTs/HoTs, debuffs, ally buffs, cooldowns): open world only, pure math.
   let skills = null;
   if (isOpenWorld && rpg) { try { skills = createSkills({ rpg, player }); } catch (e) { console.warn('[skills] skipped:', e); } }
+  if (isOpenWorld && rpg) {
+    Promise.all([burdenP,import('./gear20/world.js?v=1')]).then(([,kit])=>{
+      if (burdenModel?.texMode==='human13') kit.fitWorld(burdenModel,rpg,skills,gfx);
+    }).catch(error=>console.warn('[equipment] retaining base rig',error));
+  }
   if (isOpenWorld && rpg) { try { roadStops = createRoadStops({ gfx, level, player, ui, camera, rpg, skills }); } catch (e) { console.warn('[road stops] skipped:', e); } }
   // Top-left town compass arrow + zoomable travel map: open world only, self-contained in nav_map.js (prologue untouched).
   let navMap = null;
@@ -424,7 +429,9 @@ async function boot() {
       if (isOpenWorld && window.__arriveFromPrologue && window.__arriveReveal) setTimeout(() => requestAnimationFrame(() => window.__arriveReveal()), 250);   // hold black briefly, then fade in gradually
       const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 600); }
     feedback?.update(dt);
+    burdenModel?.carry?.before(dt,player.skillPresentation?.posing);
     gfx.renderer.render(gfx.scene, gfx.camera);
+    burdenModel?.carry?.after();
   }
   // v15: precompile shaders for objects that are hidden at boot (targeting rings, telegraphs, swing arc, collapse debris,
   // culled env bands). They first appear when enemies stand up / attack, and compiling then caused a visible hitch.

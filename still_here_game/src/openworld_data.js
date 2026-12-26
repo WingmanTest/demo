@@ -5,6 +5,16 @@
 
 export const WORLD_BOUNDS = { minX: -3200, maxX: 3200, minZ: -5400, maxZ: 2200 };
 
+// The map and movement share the same playable fringe. Checking a destination
+// must not set the level's sealedHit flag (only a player collision does).
+export const EDGE_INSET = 12;
+export function insideWorld(x,z,b=WORLD_BOUNDS){
+  return x>=b.minX+EDGE_INSET && x<=b.maxX-EDGE_INSET && z>=b.minZ+EDGE_INSET && z<=b.maxZ-EDGE_INSET;
+}
+export function sealedAt(x,z){
+  return SEALED_PASSES.find(p=>Math.hypot(x-p.x,z-p.z)<p.radius);
+}
+
 // 12 open-world zones arranged according to the approved Rev 4 overview map (North = -Z, East = +X)
 export const ZONES = [
   {

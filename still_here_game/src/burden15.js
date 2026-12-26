@@ -450,5 +450,5 @@ export function burdenPresentation({ gfx, level, player: p, skills, enemies }) {
     ink.finish();
     fire.finish();
   }
-  return { handles, cast, castRemote, update, restore: () => pose?.restore() };
+  return { handles, cast, castRemote, update, get posing(){return !!active}, restore: () => pose?.restore() };
 }
