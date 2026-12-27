@@ -340,7 +340,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     const credited = rpg.addLootCoin ? rpg.addLootCoin(p.copper) : (rpg.addCoin(p.copper), p.copper);
     const got = [];
     for (const it of p.items) { const n = rpg.addItem(it.id, it.qty); if (n > 0) { const d = rpg.getItem(it.id); got.push((n > 1 ? n + 'x ' : '') + d.name); } }
-    ui.toast('Looted: ' + formatCoin(credited) + (got.length ? ' · ' + got.join(', ') : ''));
+    ui.toast(formatCoin(credited) + (got.length ? ' · ' + got.join(', ') : ''), 'Looted');
     emit('loot', { pouch: p, copper: credited, items: p.items.slice() });
   }
 
@@ -604,23 +604,26 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   const flashUntil = {};
   function flashSlot(slot) { flashUntil[slot] = clock + 0.25; }
 
+  // Cache the static slot layout only. Casting still asks the skill engine for a fresh view.
+  let hudClass, hudWeapon, hudSkills;
   function updateButtons() {
     if (!input || !input.setCooldown || !skills) return;
+    const cls = skills.getClass(), weapon = skills.getWeaponType();
+    if (!hudSkills || cls !== hudClass || weapon !== hudWeapon) {
+      hudClass = cls; hudWeapon = weapon;
+      hudSkills = Object.fromEntries(HUD_SLOTS.map(slot => [slot, slotSkill(slot)]));
+    }
+    const lv = rpg.getLevel(), gcd = skills.getGcd();
     for (const slot of HUD_SLOTS) {
-      const s = slotSkill(slot); const b = input.btns && input.btns[slot];
-      if (!s) { input.setCooldown(slot, 0, ''); if (b) b.el.style.opacity = '0.45'; continue; }
-      const cd = skills.getCooldown(s.id), gcd = skills.getGcd();
-      const lv = rpg.getLevel();
-      const locked = lv < s.unlockLevel;
+      const s = hudSkills[slot], locked = !s || lv < s.unlockLevel;
+      input.setSkill?.(slot, s, locked, flashUntil[slot] > clock);
+      const cd = locked ? 0 : skills.getCooldown(s.id);
       let frac = 0, num = '';
-      if (cd > 0) { frac = Math.min(1, cd / Math.max(0.1, s.cooldownSec)); num = cd >= 1 ? String(Math.ceil(cd)) : cd.toFixed(1); }
-      else if (gcd > 0) frac = Math.min(1, gcd / 0.6) * 0.35;
+      if (cd > 0) {
+        frac = Math.min(1, cd / Math.max(.1, s.cooldownSec));
+        num = cd >= 1 ? String(Math.ceil(cd)) : Math.max(.1, cd).toFixed(1);
+      } else if (!locked && gcd > 0) frac = Math.min(1, gcd / .6) * .35;
       input.setCooldown(slot, frac, num);
-      if (b) {
-        b.el.style.opacity = locked ? '0.45' : '1';
-        if (b.el.dataset.owSkill !== s.id) { b.el.dataset.owSkill = s.id; b.el.setAttribute('aria-label', s.name); b.el.title = s.name; }
-        b.el.style.filter = flashUntil[slot] > clock ? 'brightness(1.8)' : '';
-      }
     }
   }
 

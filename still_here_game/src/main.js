@@ -115,6 +115,7 @@ async function boot() {
   const isOpenWorld = DBG.qs.get('world') === '1' || DBG.qs.get('mode') === 'open_world' || DBG.qs.has('zone');
   if (DBG.safe) document.documentElement.classList.add('sim');
   const V = DBG.qs.get('v') || '1';
+  document.body.classList.toggle('world20', isOpenWorld);
   const level = isOpenWorld ? new OpenWorldLevel() : await loadLevel('./levels/prologue.json?v=' + V);
   const gfx = createGfx(document.getElementById('stage'), DBG.qs);
   const camera = new CameraRig(gfx);
@@ -172,7 +173,7 @@ async function boot() {
   let skills = null;
   if (isOpenWorld && rpg) { try { skills = createSkills({ rpg, player }); } catch (e) { console.warn('[skills] skipped:', e); } }
   if (isOpenWorld && rpg) {
-    Promise.all([burdenP,import('./gear20/world.js?v=1')]).then(([,kit])=>{
+    Promise.all([burdenP,import('./gear20/world.js?v=19')]).then(([,kit])=>{
       if (burdenModel?.texMode==='human13') kit.fitWorld(burdenModel,rpg,skills,gfx);
     }).catch(error=>console.warn('[equipment] retaining base rig',error));
   }
@@ -405,7 +406,7 @@ async function boot() {
     if (mp) mp.post(dt, time);
     gfx.backdropU.uGrow.value = 1 + 0.3 * clamp((3 - player.z) / 110, 0, 1);
     ui.setHp(player.hp, player.maxHp);
-    for (const id of ['c1', 'c2', 'c3', 'ult']) input.setCooldown(id, (player.skillCd[id] || 0) / CFG.skills[id].cooldown, '');
+    if (!owCombat) for (const id of ['c1', 'c2', 'c3', 'ult']) input.setCooldown(id, (player.skillCd[id] || 0) / CFG.skills[id].cooldown, '');
     updateFadeHoles();
     if (env) env.update(player.x, player.z);
     if (isOpenWorld) { dayNight.update(dt); const zNow = ow.update(dt, player.x, player.z); owHud.update(time, zNow, py); }
@@ -435,9 +436,14 @@ async function boot() {
       if (isOpenWorld && window.__arriveFromPrologue && window.__arriveReveal) setTimeout(() => requestAnimationFrame(() => window.__arriveReveal()), 250);   // hold black briefly, then fade in gradually
       const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 600); }
     feedback?.update(dt);
-    burdenModel?.carry?.before(dt,player.skillPresentation?.posing);
-    gfx.renderer.render(gfx.scene, gfx.camera);
-    burdenModel?.carry?.after();
+    try {
+      burdenModel?.carry?.before(dt,player.skillPresentation?.posing);
+      if(mp)for(const r of mp.remotes.values())if(r.have)r.rig?.carry?.before(dt,r.time<r.poseUntil);
+      gfx.renderer.render(gfx.scene, gfx.camera);
+    } finally {
+      burdenModel?.carry?.after();
+      if(mp)for(const r of mp.remotes.values())r.rig?.carry?.after();
+    }
   }
   // v15: precompile shaders for objects that are hidden at boot (targeting rings, telegraphs, swing arc, collapse debris,
   // culled env bands). They first appear when enemies stand up / attack, and compiling then caused a visible hitch.

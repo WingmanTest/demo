@@ -1,3 +1,4 @@
+import {fitHearth,hearthMaterial} from './tailoring18.js?v=1';
 // Corrick's side-quest cast shares one small wardrobe and the local 17-joint rig.
 // The existing forge worker owns the smith's visible body and hammer animation.
 import * as T from 'three';
@@ -9,27 +10,11 @@ const outfits={
   wagon_guard:['soldier',.96], town_mill_hand:['mill',.98], town_watchman:['soldier',1.032],
   mill_watch:['scout',1.035], market_factor:['trader',1.014], mabry:['herbalist',.946], rusk:['scout',1.02]
 };
-const dyes={mill_watch:0x974523,estate_scout:0x713542,wagon_guard:0x6f342f,roadside_guard:0x466257,
-  farm_peddler:0x315663,rusk:0x38354e};
 const {sin,cos,atan2,hypot}=Math;
 const pulse=(t,center,r)=>.5+.5*cos(Math.min(Math.PI,Math.abs(t-center)*Math.PI/r));
 function costume(src,id){
   const m=clone(src);
-  if(dyes[id]){
-    const g=new T.BufferGeometry(),a=m.geometry.attributes,dye=new T.Color(dyes[id]);
-    for(const [key,attr] of Object.entries(a))g.setAttribute(key,attr);
-    g.setIndex(m.geometry.index);
-    const c=a.color.clone();
-    for(let i=0;i<c.count;i++){
-      const joint=a.skinIndex.getX(i),r=c.getX(i),b=c.getZ(i),v=c.getY(i);
-      const l=r*.27+v*.6+b*.13;
-      if([1,2,11,12,14,15].includes(joint)&&l>.013&&l<.22&&r<v*1.45){
-        const f=Math.min(1.65,l*9+.14);
-        c.setXYZ(i,r*.23+dye.r*f,v*.23+dye.g*f,b*.23+dye.b*f);
-      }else if(id==='rusk'&&joint===4&&r>v*1.35&&r>.095)c.setXYZ(i,.25*r,.48*v,.64*r);
-    }
-    g.setAttribute('color',c);m.geometry=g;
-  }
+  fitHearth(m,src.name,id);
   m.name='Corrick · '+id;m.frustumCulled=false;
   return m;
 }
@@ -39,9 +24,12 @@ function act(a,time,dir,dist,talking){
   const watch=a.role==='soldier',trade=a.role==='trader',book=a.role==='mill'||a.role==='elder';
   const glance=atan2(sin(dir),cos(dir));
   const interest=(1-T.MathUtils.smoothstep(dist,2.3,5.2))*(1-T.MathUtils.smoothstep(Math.abs(glance),1.6,2.7));
-  const give=trade?pulse(phase,3,1.85):0;
+  const inspect=!talking&&(a.id==='rusk'||a.role==='herbalist')?pulse(phase,4,1.9):0;
+  const survey=!talking&&(a.role==='scout'||watch)?pulse(phase,6.1,1.7):0;
+  const tend=!talking&&(a.role==='field'||a.role==='herbalist')?pulse(phase,6.7,1.2):0;
+  const give=trade&&!talking?pulse(phase,3,1.85):0;
   const nod=talking?sin(t*6)*.088:pulse(phase,5.6,.72)*.1;
-  const read=book?(.52+.46*sin(.95*t))*(1-interest):0;
+  const read=book&&!talking?(.52+.46*sin(.95*t))*(1-interest):0;
   const talk=talking?.6+.37*sin(4*time):pulse(phase,2.1,1.55)*.57;
   const sway=sin(t*.71);
   hips.rotation.z=.008*sway;
@@ -50,12 +38,18 @@ function act(a,time,dir,dist,talking){
   head.rotation.set(nod+.045*sin(t*1.18)+.23*read+.16*give,.78*glance*interest+
     (1-interest)*(watch?.61:.18)*sin(.96*t),.031*sin(.64*t));
   arm.rotation.set(watch?0:-.048-.032*slow-.31*give,0,watch?0:.028);
-  elbow.rotation.set(watch?0:book?-.38-.23*read:trade?-.28-.26*give:-.13-.26*talk,
+  elbow.rotation.set(watch?0:book?.14-.32*read:trade?-.28-.26*give:-.046-.17*talk-.41*inspect,
     book?.17:0,0);
   hand.rotation.set(watch?0:.13+.15*read+.11*give,0,watch?0:.063*sin(1.63*t));
   left.rotation.set(-.082-.13*talk,.03,-.046-.12*talk);
   fore.rotation.set((a.role==='field'||a.role==='herbalist')?-.08:-.22-1.03*talk-.37*give,-.17,-.07*talk);
   wrist.rotation.set(.03*sway,.17*nod,.15*talk);
+  head.rotation.x+=.18*inspect+.26*tend;
+  head.rotation.y+=.39*tend-.28*inspect+.48*survey*(1-interest);
+  hand.rotation.y=.45*inspect*sin(3*t);
+  fore.rotation.x-=.24*tend+.54*survey;
+  chest.rotation.y+=.084*survey;
+  if(a.id==='mill_watch')left.rotation.z-=.17*survey;
 }
 
 export function corrickFolk(gfx,world,level,root,entries,stops){
@@ -89,7 +83,7 @@ export function corrickFolk(gfx,world,level,root,entries,stops){
   function load(){
     const url=new URL('../assets/open_world/corrickFolk.glb?v=2hair',import.meta.url);
     return world.loader.loadAsync(url.href).then(({scene})=>{
-      const mat=gfx.lambertFade(0xffffff,{side:T.DoubleSide,vertexColors:true,flatShading:false});
+      const mat=hearthMaterial(gfx);
       const lookup={};
       for(const role of new Set(list.map(a=>a.role))){
         const m=scene.getObjectByName(role);

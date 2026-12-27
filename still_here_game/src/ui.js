@@ -12,8 +12,27 @@ export class UI {
   }
   setProjector(fn) { this.projector = fn; }
 
-  setHp(hp, max) { $('hpf').style.width = (100 * hp / max) + '%'; $('hpt').textContent = Math.ceil(hp) + ' / ' + max; }
-  toast(text) { const t = $('toast'), d = document.createElement('div'); d.textContent = text; t.appendChild(d); setTimeout(() => d.remove(), 3100); while (t.children.length > 3) t.firstChild.remove(); }
+  setHp(hp, max) {
+    const shown = Math.max(0, Math.ceil(hp));
+    if (shown === this.shownHp && max === this.shownMax) return;
+    this.shownHp = shown; this.shownMax = max;
+    const ratio = Math.min(1, shown / Math.max(1, max));
+    $('hpf').style.width = (100 * ratio) + '%';
+    $('hpf').parentElement.classList.toggle('critical', ratio <= .25);
+    $('hpt').textContent = shown + ' / ' + max;
+  }
+  toast(text, reward) {
+    const host = $('toast'), row = document.createElement('div');
+    if (reward) {
+      row.className = 'reward20';
+      const title = document.createElement('b'); title.textContent = reward;
+      const body = document.createElement('span'); body.textContent = text;
+      row.append(title, body);
+    } else row.textContent = text;
+    host.appendChild(row);
+    setTimeout(() => row.remove(), 3100);
+    while (host.children.length > 3) host.firstChild.remove();
+  }
 
   setTracker(m) {
     const tr = $('tracker');
@@ -184,7 +203,7 @@ export function makeTrackerToggle(el, labelFn, opts = {}) {
   const S = { manualOpen: false, expanded: false, key: null, timer: 0, autoExpands: 0 };
   const setMin = (min) => { S.expanded = !min; el.classList.toggle('qtMin', min); el.setAttribute('aria-expanded', String(!min)); pill.querySelector('.qa').textContent = '\u25B8'; };
   const ensurePill = () => { if (pill.parentNode !== el) el.appendChild(pill); };   // owners that rewrite innerHTML drop the pill: put it back
-  const refreshLabel = () => { ensurePill(); let t = 'Quest'; try { t = (labelFn && labelFn()) || 'Quest'; } catch (e) { /* keep */ } pill.querySelector('.ql').textContent = t; };
+  const refreshLabel = () => { ensurePill(); let t = 'Quest'; try { t = (labelFn && labelFn()) || 'Quest'; } catch (e) { /* keep */ } const label = pill.querySelector('.ql'); if (label.textContent !== t) label.textContent = t; };
   const clearT = () => { if (S.timer) { clearTimeout(S.timer); S.timer = 0; } };
   setMin(true);
   const onTap = (e) => {
@@ -192,6 +211,8 @@ export function makeTrackerToggle(el, labelFn, opts = {}) {
     clearT();
     if (S.expanded) { S.manualOpen = false; setMin(true); } else { S.manualOpen = true; setMin(false); }
   };
+  el.setAttribute('role', 'button'); el.tabIndex = 0;
+  el.addEventListener('keydown', e => { if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) onTap(e); });
   el.addEventListener('pointerup', onTap);
   el.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
   el.addEventListener('click', (e) => e.stopPropagation());
@@ -199,7 +220,7 @@ export function makeTrackerToggle(el, labelFn, opts = {}) {
     state: S, el,
     update(key) {
       refreshLabel();
-      if (!S.manualOpen && !S.timer) setMin(true);
+      if (!S.manualOpen && !S.timer && S.expanded) setMin(true);
       if (S.key === null) { S.key = key; return; }          // first paint: stay minimized
       if (key === S.key) return;
       S.key = key;

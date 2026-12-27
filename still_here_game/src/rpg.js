@@ -125,10 +125,10 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
   }
 
   // ---------- stats ----------
-  function gearStats() {
+  function gearStats(equipment) {
     const g = { maxHp: 0, attack: 0, defense: 0, critChance: 0 };
-    for (const slot of SLOTS) { const it = ITEMS[st.equipment[slot]]; if (it && it.stats) for (const k of Object.keys(g)) g[k] += it.stats[k] || 0; }
-    const pm = aggregateEquippedPerks(st.equipment).mods;
+    for (const slot of SLOTS) { const it = ITEMS[equipment[slot]]; if (it && it.stats) for (const k of Object.keys(g)) g[k] += it.stats[k] || 0; }
+    const pm = aggregateEquippedPerks(equipment).mods;
     if (pm.critChance) g.critChance += pm.critChance;
     return g;
   }
@@ -141,8 +141,8 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
   const worldBuff = { maxHp: 0, critChance: 0 };
   const rewardMul = { xp: 1, lootCopper: 1 };
   let partyXpMul = 1;   // co-op party XP bonus (ow_coop.js): combat kills only, stacks multiplicatively with Wayfarer Fortune
-  function computeStats() {
-    const base = baseStats(st.level), gear = gearStats(), buff = buffStats(), total = {};
+  function computeStats(equipment = st.equipment) {
+    const base = baseStats(st.level), gear = gearStats(equipment), buff = buffStats(), total = {};
     for (const k of Object.keys(base)) total[k] = base[k] + gear[k] + buff[k];
     total.maxHp += worldBuff.maxHp || 0; total.critChance += worldBuff.critChance || 0;
     total.maxHp = Math.max(1, Math.round(total.maxHp)); total.critChance = Math.max(0, Math.min(1, total.critChance));
@@ -333,6 +333,12 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
     setPartyXpMul: (m) => { partyXpMul = m > 0 ? m : 1; return partyXpMul; }, getPartyXpMul: () => partyXpMul,
     addItem, removeItem, getCount, owns, useItem, getInventory, giveGear,
     equip, unequip, getEquipment, addBuff, removeBuff,
+    // Preview through the same perk, buff and cap calculation without writing a save.
+    previewEquip(id) {
+      const item = ITEMS[id];
+      if (item?.kind !== 'equipment') return null;
+      return computeStats({ ...st.equipment, [item.slot]: id }).total;
+    },
     getSnapshot, getStats: () => clone(stats.total), getLevel: () => st.level, getCopper: () => st.copper,
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     reset, items: ITEMS, getItem, slots: SLOTS, xpToNext, baseStats, saveKey: SAVE_KEY, combat,

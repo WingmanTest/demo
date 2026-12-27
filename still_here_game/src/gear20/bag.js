@@ -21,7 +21,7 @@ function icon(id){
 }
 const labels={all:'All',equipment:'Gear',consumable:'Supplies',material:'Materials',quest:'Quest'};
 const bonuses={attack:'Attack',maxHp:'Max HP',defense:'Defense'};
-export function createBag(tile,visual,label,player){
+export function createBag(tile,visual,label,player,comparison){
  let selected,filter='all';
  function click(b){
    if(b.dataset.filter){filter=b.dataset.filter;selected=null;return true}
@@ -57,6 +57,13 @@ export function createBag(tile,visual,label,player){
    el(details,'strong',label(id));
    const stats=Object.entries(item.stats||{}).map(([k,n])=>k==='critChance'?'+'+Math.round(n*100)+'% Crit chance':'+'+n+' '+(bonuses[k]||k)).join('   ·   ');
    if(stats)el(details,'div',stats,'bonus');
+   if(item.kind==='equipment'){
+     const cmp=el(details,'div',null,'compare20');
+     el(cmp,'small','Wearing · '+(label(snap.equipment[item.slot])||'Empty slot'));
+     const changes=comparison(id);
+     for(const {text,gain} of changes)el(cmp,'span',text,gain?'gain':'loss');
+     if(!changes.length)el(cmp,'span','No stat change');
+   }
    const tip=id==='otis_sword'&&visual(id)==='hammer'?'A heavy iron head on a leather-bound haft.':item.tip||'';
    el(details,'p',stats?tip.split(' +')[0]:tip);
    if(item.perk)el(details,'div','Perk · '+item.perk.title+': '+item.perk.desc,'bonus');

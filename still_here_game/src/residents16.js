@@ -1,6 +1,7 @@
+import {fitHearth,hearthMaterial} from './tailoring18.js?v=1';
+import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {kept} from './still17.js?v=1';
 import * as T from 'three';
-import {surface} from './grain16.js?v=1';
 
 // One local cast shared across chunk unloads. Each costume is a skinned draw.
 export async function loadResidents(world, roster) {
@@ -12,23 +13,7 @@ export async function loadResidents(world, roster) {
       if(!m?.isSkinnedMesh || m.skeleton.bones.length!==17 || !m.getObjectByName(role+'_head'))throw Error('Invalid resident '+role);
       cast[role]=m;
     }
-    const mat=world.gfx.lambertFade(0xffffff,{side:T.DoubleSide,vertexColors:true,flatShading:false});
-    const base=mat.onBeforeCompile;
-    mat.customProgramCacheKey=()=> 'corrick-resident16';
-    mat.onBeforeCompile=sh=>{
-      base(sh);sh.uniforms.cloth16={value:surface()};
-      sh.vertexShader='varying vec3 rest16;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nrest16=position;');
-      sh.fragmentShader='uniform sampler2D cloth16; varying vec3 rest16;\n'+sh.fragmentShader.replace('float edgeInk=',`
-        vec2 st16=rest16.xy+rest16.z*vec2(.64,-.36);
-        vec2 dirt=texture2D(cloth16,st16*2.43).rg;
-        float fabric=1.-smoothstep(1.412,1.46,rest16.y);
-        float crease=cos(65.*rest16.x+sin(9.*rest16.y+rest16.z*6.)+19.*rest16.z);
-        float ash=dot(outgoingLight,vec3(.25,.66,.09));
-        outgoingLight=mix(outgoingLight,vec3(ash),.27);
-        outgoingLight*=mix(1.26,(.93+.17*crease+.37*(dirt.g-.5)+.86*(dirt.r-.5)),fabric);
-        outgoingLight+=vec3(.008,.007,.006)+vec3(.023,.021,.018)*pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-        float edgeInk=`);
-    };
+    const mat=hearthMaterial(world.gfx);
     for(const m of Object.values(cast)){m.material.dispose();m.material=kept(m,m.name,mat);m.frustumCulled=false;}
     return cast;
   }catch(e){console.warn('[Corrick] keeping fallback residents',e);return null;}
@@ -38,7 +23,9 @@ const {sin,cos,PI}=Math;
 const beat=(t,center,span)=>Math.max(0,cos(Math.min(PI,Math.abs(t-center)*PI/span))*.5+.5);
 const offsets={keeper:2.1,courier:4.2,orchard:5,baker:2,carter:1,dyer:3.1,miller:4.7};
 
-export function resident(m,role) {
+export function resident(m,role,prepared=false) {
+  // Preserve the source cast as clean templates for the other workshops.
+  if(!prepared){m=clone(m);fitHearth(m,role);}
   const b={};
   for (const bone of m.skeleton.bones)b[bone.name.slice(role.length+1)]=bone;
   const note=role==='courier'||role==='miller',fruit=role==='orchard'||role==='dyer',
@@ -65,7 +52,7 @@ export function resident(m,role) {
     b.neck.rotation.x=.02+.045*nod+.11*inspect;
     b.head.rotation.set(.033+.052*nod+.21*inspect-.041*toast+.04*sin(1.09*u),.136*sin(.71*u)+.22*show+glance*turn*.91-.11*inspect,.052*sin(.66*u));
     b.sleeveR.rotation.set(-.065+.02*breath-.32*toast-.1*show-.17*(role==='baker'?speak:0),0,.043-.05*speak);
-    b.elbowR.rotation.set(note?-.354-.147*inspect:drink?-.16-.28*toast:fruit?-.24-.58*show:-.18-1.28*speak,
+    b.elbowR.rotation.set(note?.11-.31*inspect:drink?-.16-.28*toast:fruit?-.12-.39*show:-.18-1.28*speak,
       note?.14:drink?.066+.16*toast:.11+.15*show,0);
     b.wristR.rotation.set(note?.242-.041*inspect:drink?.13+.596*toast:.09*show,0,.08*sin(u));
     b.sleeveL.rotation.set(-.074+.038*breath-(basket?0:.23*speak),-.084*speak,basket?-.085:-.046-.136*speak);
@@ -81,6 +68,13 @@ export function resident(m,role) {
       b.head.rotation.x+=role==='miller'?.051*pause:-.052*pause;
       b.chest.rotation.x-=.018*breath;
       b.elbowL.rotation.x-=role==='miller'?.31*pause:0;
+    }
+    if(basket){
+      const check=beat(phase,role==='baker'?4.7:6.2,1.7)*(1-glance);
+      b.head.rotation.x+=.27*check;b.head.rotation.y+=.46*check;
+      b.elbowL.rotation.x-=.21*check;
+      if(role==='dyer')b.wristR.rotation.y=.48*show*sin(2.2*u);
+      else b.sleeveR.rotation.x-=.28*check;
     }
     b.wristL.rotation.set(.034*shift,.12*nod,basket?.08:.22*speak);
   }

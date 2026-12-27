@@ -751,35 +751,57 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
     return b;
   }
+  const partyRows = new Map();
+  let nextStrip = 0;
+  function updateMember({ nr, r, m }) {
+    const row = partyRows.get(nr);
+    if (!row) return;
+    const hp = r.have ? r.hp : m.hp, max = r.have ? r.maxHp : m.maxHp;
+    const pct = Math.round(100 * Math.min(1, Math.max(0, hp / Math.max(1, max))));
+    const state = !r.have ? '' : r.state === 'dead' ? 'Dead' : r.state === 'downed' ? 'Downed'
+      : pct <= 25 ? 'Low HP' : r.bw ? 'Shielded' : '';
+    if (row.state !== state) {
+      row.state = state; row.el.dataset.status = state;
+      row.status.textContent = state ? state + ' ' : '';
+    }
+    if (row.pct !== pct) {
+      row.pct = pct; row.fill.style.width = pct + '%';
+      row.el.setAttribute('aria-label', nameOf(nr) + ', ' + pct + '% health');
+    }
+    const zone = isOpenWorld && r.have && zoneOf(r.x, r.z);
+    const dist = r.have ? fmtDist(Math.hypot(r.x - player.x, r.z - player.z)) + (zone ? ' · ' + zone : '') : '…';
+    if (row.dist !== dist) { row.dist = dist; row.distance.textContent = dist; }
+  }
   function renderParty() {
     const mem = partyMembers();
     const trk = navMap && navMap.getState ? navMap.getState().tracking : null;
     const away = partyId ? remoteParty() : [];
     partyEl.classList.toggle('on', mem.length > 0 || away.length > 0);
     btn.classList.toggle('inparty', mem.length > 0 || away.length > 0);
-    const sig = away.map((m) => 'A' + [m.id, m.name, m.map, m.zone].join(':')).join('|') + '#' + mem.map(({ nr, r, m }) => [nr, nameOf(nr), m.level, Math.round(m.hp), Math.round(m.maxHp), trk && trk.partyNr === nr ? 1 : 0, r.have && farInSameMap(r.x, r.z) ? 1 : 0].join(':')).join('|');
-    if (sig === stripSig) {
-      for (const { nr, r } of mem) { const dd = partyEl.querySelector('.pm[data-nr="' + nr + '"] .d'); if (dd && r.have) dd.textContent = fmtDist(Math.hypot(r.x - player.x, r.z - player.z)) + (isOpenWorld && zoneOf(r.x, r.z) ? ' \u00b7 ' + zoneOf(r.x, r.z) : ''); }
-      return;
-    }
-    stripSig = sig; partyEl.innerHTML = '';
+    const sig = away.map((m) => 'A' + [m.id, m.name, m.level, m.map, m.zone, m.room].join(':')).join('|') + '#' + mem.map(({ nr, r, m }) => [nr, nameOf(nr), m.level, trk && trk.partyNr === nr ? 1 : 0, r.have && farInSameMap(r.x, r.z) ? 1 : 0].join(':')).join('|');
+    if (sig === stripSig) { mem.forEach(updateMember); return; }
+    stripSig = sig; partyEl.innerHTML = ''; partyRows.clear();
     for (const { nr, r, m } of mem) {
       const d = document.createElement('div'); d.className = 'pm' + (trk && trk.partyNr === nr ? ' trk' : ''); d.dataset.nr = nr;
-      d.setAttribute('aria-label', 'Track ' + nameOf(nr));
-      const dist = r.have ? fmtDist(Math.hypot(r.x - player.x, r.z - player.z)) : '\u2026';
       const n = document.createElement('div'); n.className = 'n';
       const b = document.createElement('b'); b.textContent = '\u2605 ' + nameOf(nr); const l = document.createElement('span'); l.textContent = 'Lv ' + m.level;
       n.append(b, l);
-      const hb = document.createElement('span'); hb.className = 'hb'; const hi = document.createElement('i'); hi.style.width = (100 * Math.max(0, Math.min(1, m.hp / m.maxHp))) + '%'; hb.appendChild(hi);
-      const dd = document.createElement('span'); dd.className = 'd'; dd.textContent = dist + (isOpenWorld && r.have && zoneOf(r.x, r.z) ? ' \u00b7 ' + zoneOf(r.x, r.z) : '');
+      const hb = document.createElement('span'); hb.className = 'hb'; const hi = document.createElement('i'); hb.appendChild(hi);
+      const dd = document.createElement('span'); dd.className = 'd';
+      const status = document.createElement('strong'), distance = document.createElement('span');
+      dd.append(status, distance);
       d.append(n, hb, dd);
+      partyRows.set(nr, {el: d, fill: hi, distance, status});
       if (navMap) {
-        d.appendChild(mkBtn('trk' + (trk && trk.partyNr === nr ? ' on' : ''), trk && trk.partyNr === nr ? 'Tracking' : 'Track ' + nameOf(nr), () => trackMember(nr), 'Track ' + nameOf(nr)));
+        const track = mkBtn('trk' + (d.classList.contains('trk') ? ' on' : ''), d.classList.contains('trk') ? 'Tracking' : 'Track ' + nameOf(nr), () => trackMember(nr), 'Track ' + nameOf(nr));
+        track.setAttribute('aria-pressed', String(d.classList.contains('trk')));
+        d.appendChild(track);
       }
       if (r.have && farInSameMap(r.x, r.z)) d.appendChild(mkBtn('ft', 'Fast Travel', () => fastTravel({ name: nameOf(nr), map: myMap(), x: r.x, z: r.z, room: myRoom() }), 'Fast Travel to ' + nameOf(nr)));
       d.addEventListener('click', () => { if (navMap) trackMember(nr); });
       partyEl.appendChild(d);
     }
+    mem.forEach(updateMember);
     for (const m of away) {
       const d = document.createElement('div'); d.className = 'pm away'; d.dataset.cid = m.id;
       const n = document.createElement('div'); n.className = 'n';
@@ -787,7 +809,10 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       n.append(b, l);
       const dd = document.createElement('span'); dd.className = 'd'; dd.textContent = mapLabel(m.map) + (m.zone ? ' \u00b7 ' + m.zone : '');
       d.append(n, dd);
-      d.appendChild(mkBtn('ft', 'Fast Travel', () => fastTravel({ name: m.name, map: m.map, x: m.x, z: m.zz, room: m.room }), 'Fast Travel to ' + m.name));
+      d.appendChild(mkBtn('ft', 'Fast Travel', () => {
+        const current = remoteParty().find(member => member.id === m.id);
+        if (current) fastTravel({ name: current.name, map: current.map, x: current.x, z: current.zz, room: current.room });
+      }, 'Fast Travel to ' + m.name));
       partyEl.appendChild(d);
     }
   }
@@ -870,7 +895,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
 
     placePill();
     beaconTick(dt);
-    renderParty();
+    if (now >= nextStrip) { nextStrip = now + .1; renderParty(); }
     const bdg = btn.querySelector('.bdg'); bdg.classList.toggle('on', !!inviteIn);
     sheetT -= dt; if (sheetOpen && sheetT <= 0) { sheetT = 0.5; renderSheet(); }
   }

@@ -66,7 +66,7 @@ export class RemotePlayer {
     if (a.hn !== this.hn) { this.hn = a.hn; this.animN.hit++; this.hitReact = 0.36; this.flash = 0.18; this.atk.active = false; }
     this.bw = a.bw ? 1 : 0; this.bwf = a.bf || 0;
     if (a.sn !== this.sn) {
-      this.sn = a.sn;
+      this.sn = a.sn;this.poseUntil=this.time+1.6;
       // open-world skill art (burden15) is drawn for this remote player by ow_combat; older clients only sent the slot, which keeps the generic arc
       if (a.sk) this.skillCast = { n: (this.skillCast ? this.skillCast.n : 0) + 1, id: a.sk, sid: a.sid, tx: a.tx, tz: a.tz, mk: a.mk };
       else { const d = CFG.skills[a.sid]; if (d) this.g.tele.flashArc(this.x, this.z, this.yaw, d.reach, 90); }
@@ -133,7 +133,13 @@ export class RemotePlayer {
 
   dispose() {
     const A = this.actor; A.root.parent && A.root.parent.remove(A.root);
-    if (this.rig) for (const m of this.rig.mats) m.dispose();
+    if(this.rig){
+      for(const m of this.rig.mats)m.dispose();
+      if(this.rig.dress)this.rig.inner.traverse(m=>{if(m.geometry?.userData.fitted19)m.geometry.dispose()});
+      const skins=new Set();
+      this.rig.inner.traverse(m=>{if(m.skeleton)skins.add(m.skeleton)});
+      for(const skin of skins)skin.dispose();
+    }
     if (this.pool) this.pool.parent.remove(this.pool);
     this.lbl.remove();
   }

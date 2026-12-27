@@ -291,7 +291,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
       const shop = mk('div', null, dlg); shop.className = 'shop';
       for (const id of CART_STOCK) {
         const it = ITEMS[id], price = st.discount ? Math.round(it.price * 0.9) : it.price, owned = it.kind === 'equipment' && rpg.owns(id);
-        const r = mk('div', null, shop); r.className = 'it';
+        const r = mk('div', null, shop); r.className = 'it'; r.dataset.item = id;
         const n = mk('div', null, r); n.className = 'n'; n.innerHTML = '<b></b><span></span>'; n.querySelector('b').textContent = it.name; n.querySelector('span').textContent = it.tip;
         const p = mk('div', null, r); p.className = 'p'; p.innerHTML = (st.discount ? '<s>' + coinText(it.price) + '</s>' : '') + formatCoin(price);
         r.append(btn(owned ? 'Owned' : 'Buy', () => buy(id), owned ? 'sec' : '', owned || !rpg.canAfford(price)));
@@ -308,7 +308,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
         if (!bag.length) { const e = mk('div', null, shop); e.className = 'it'; e.innerHTML = '<div class="n"><b>Nothing to sell</b><span>Salvage from roadside kills and spare goods show up here.</span></div>'; }
         for (const b of bag) {
           const it = b.item, v = sellValue(it);
-          const r = mk('div', null, shop); r.className = 'it'; r.dataset.sell = b.id;
+          const r = mk('div', null, shop); r.className = 'it'; r.dataset.sell = b.id; r.dataset.item = b.id;
           const n = mk('div', null, r); n.className = 'n'; n.innerHTML = '<b></b><span></span>';
           n.querySelector('b').textContent = it.name + (b.qty > 1 ? ' ×' + b.qty : '');
           n.querySelector('span').textContent = (it.kind === 'equipment' ? 'Spare gear · ' : '') + coinText(v) + ' each';
@@ -374,10 +374,13 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   let sideHud = null;    // corrick_fill.js: () => html for active / ready side quests (shown inside the same Quest tracker)
   function refreshHud() {
     const snap = rpg.getSnapshot();
-    lvlEl.textContent = 'Lv ' + snap.level;
+    if (lvlEl.textContent !== String(snap.level)) {
+      lvlEl.textContent = snap.level;
+      lvlEl.setAttribute('aria-label', 'Level ' + snap.level);
+    }
     const pct = snap.xpToNext ? Math.min(100, 100 * snap.xp / snap.xpToNext) : 100;
-    xpFill.style.width = pct.toFixed(1) + '%';
-    xpTxt.textContent = snap.xpToNext ? snap.xp + ' / ' + snap.xpToNext + ' XP' : 'Max level';
+    const xp = snap.xpToNext ? snap.xp + ' / ' + snap.xpToNext + ' XP' : 'Max level';
+    if (xpTxt.textContent !== xp) { xpFill.style.width = pct.toFixed(1) + '%'; xpTxt.textContent = xp; }
     const fenN = st.fen.reduce((a, b) => a + b, 0), spN = st.spool.reduce((a, b) => a + b, 0);
     const qs = [];
     if (st.mabry === 'active' || st.mabry === 'ready') qs.push('<h4>Curtain-Herb</h4><div class="' + (fenN >= 5 ? 'done' : '') + '">' + (fenN >= 5 ? 'Return to Mabry Tull' : 'Fen-Rime bundles ' + fenN + '/5') + '</div>');
@@ -393,12 +396,13 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
       questEl.__qh = html; questEl.innerHTML = html;
     }
     questEl.style.display = html ? 'block' : 'none';
-    if (!questToggle) questToggle = makeTrackerToggle(questEl, () => 'Quest');
+    if (!questToggle) questToggle = makeTrackerToggle(questEl, () => questEl.querySelector('h4 + div b, h4 + div strong')?.textContent || questEl.querySelector('h4')?.textContent || 'Quest');
     // progress key ignores distances so walking never pops the tracker open; stage / count / state changes do
     const key = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
     if (html) questToggle.update(questKey === null ? (questKey = key) : key);
     if (html && questKey === null) questKey = key;
-    if (drawerOpen && drawerTab!=='gear') renderDrawer();
+    // A half-second quest refresh must never replace a focused input or scrollable skill list.
+    if (drawerOpen && drawerTab === 'skills') updateSkillTimers();
   }
   refreshHud();
 
@@ -407,6 +411,13 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   const statText = (stt) => { if (!stt) return ''; return Object.keys(stt).filter((k) => stt[k]).map((k) => '+' + (k === 'critChance' ? Math.round(stt[k] * 100) + '%' : stt[k]) + ' ' + ({ maxHp: 'Max HP', attack: 'Attack', defense: 'Defense', critChance: 'Crit' }[k] || k)).join(', '); };
   let drawerTab = 'gear', skCat = 'class', skClass = null, skWeapon = null;
   const TARGET_LABEL = { enemy: 'Single enemy', enemies_aoe: 'All nearby enemies', ally: 'Self or one ally', allies_aoe: 'Self + nearby allies', self: 'Self' };
+  function updateSkillTimers() {
+    for (const el of drawer.querySelectorAll('[data-timer]')) {
+      const seconds = Math.ceil(skills.getCooldown(el.dataset.timer));
+      const text = seconds > 0 ? seconds + 's remaining' : '';
+      if (el.textContent !== text) el.textContent = text;
+    }
+  }
   function renderSkillsTab() {
     const lv = rpg.getLevel();
     if (!skClass) skClass = skills.getClass();
@@ -425,7 +436,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     } else {
       for (const w of Object.values(skills.weapons)) chips.append(btn(w.name + (w.id === skills.getWeaponType() ? ' ●' : ''), () => { skWeapon = w.id; renderDrawer(); }, skWeapon === w.id ? 'on' : ''));
       const w = skills.weapons[skWeapon];
-      note.textContent = w.name + ' · ' + w.group + ' weapon. Each equipped weapon has one weapon skill; the other techniques are proposals for the skill-sheet review.' + (skWeapon === skills.getWeaponType() ? '' : ' (Browsing only.)');
+      note.textContent = w.name + ' · ' + w.group + ' weapon. Each weapon grants one skill. Other techniques are previews.' + (skWeapon === skills.getWeaponType() ? '' : ' (Browsing only.)');
       if (skWeapon !== skills.getWeaponType()) { const pb = btn('Test ' + w.name, () => { skills.setWeaponType(skWeapon); renderDrawer(); }); pb.style.marginTop = '6px'; drawer.append(pb); }
       list = skills.listSkills({ category: 'weapon', weaponType: skWeapon });
     }
@@ -437,7 +448,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
       const top = mk('div', null, card); top.className = 'top';
       top.innerHTML = '<b></b><span></span>';
       top.querySelector('b').innerHTML = ''; top.querySelector('b').textContent = s.name; top.querySelector('b').insertAdjacentHTML('beforeend', tag);
-      top.querySelector(':scope > span').textContent = (s.unlocked ? 'Lv ' + s.unlockLevel : '🔒 Lv ' + s.unlockLevel) + ' · ' + (TARGET_LABEL[s.targetType] || s.targetType);
+      top.querySelector(':scope > span').textContent = (s.unlocked ? 'Lv ' + s.unlockLevel : 'Unlocks at ' + s.unlockLevel) + ' · ' + (TARGET_LABEL[s.targetType] || s.targetType);
       const p = mk('p', null, card); p.textContent = s.description;
       const m = mk('div', null, card); m.className = 'm'; m.textContent = s.mathSummary;
       s.effectText.forEach((t, i) => {
@@ -445,10 +456,13 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
         const ally = ['buff', 'hot', 'shield'].includes(def.kind) || (s.effects[i].target !== 'target' && s.effects[i].target !== 'targets' && def.on === 'ally');
         e.className = 'ef ' + (ally ? 'buf' : 'deb'); e.textContent = (ally ? '✚ ' : '✖ ') + t;
       });
-      if (s.cooldownRemaining > 0) { const cd = mk('div', null, card); cd.className = 'note'; cd.textContent = 'Cooldown remaining: ' + s.cooldownRemaining + 's'; }
+      if (s.unlocked) {
+        const timer = mk('small', null, top); timer.dataset.timer = s.id;
+      }
     }
     const ft = mk('div', null, drawer); ft.className = 'ft';
-    ft.textContent = 'Numbers use your current stats (Lv ' + lv + '). Damage shown vs 0 Defense, no crit; crit in brackets. Math only: animations, effects and the action bar come with Astra\'s phases.';
+    ft.textContent = 'Level ' + lv + ' estimates assume zero enemy defense. Brackets show critical hits.';
+    updateSkillTimers();
   }
   let svDraft = '', svPending = null, svMsg = '', svMsgCls = '';
   function fmtAgo(ts) {
@@ -476,20 +490,30 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
       ta.remove(); return ok;
     } catch (e) { return false; }
   }
-  function renderSaveTab() {
-    const sync = window.__game && window.__game.saveSync;
-    const stInfo = sync ? sync.getStatus() : null;
+  function refreshExport() {
+    const sync = window.__game?.saveSync, stInfo = sync?.getStatus();
     const exp = sync ? sync.exportCode() : exportSaveCode();
+    const status = drawer.querySelector('.svstat');
+    const when = '● Auto-save active' + (stInfo ? ' · Saved ' + fmtAgo(stInfo.lastSavedAt) : '');
+    if (status.textContent !== when) status.textContent = when;
+    const info = drawer.querySelector('.svbox .note');
+    const summary = exp.summary.name + ' · Lv ' + exp.summary.level + ' · ' + coinText(exp.summary.copper) + ' · Story stage ' + exp.summary.storyStage;
+    if (info.textContent !== summary) info.textContent = summary;
+    const out = drawer.querySelector('.svta[readonly]');
+    if (out.value !== exp.code) out.value = exp.code;
+    return exp.code;
+  }
+  function renderSaveTab() {
     const box1 = mk('div', null, drawer); box1.className = 'svbox';
-    const stat = mk('div', null, box1); stat.className = 'svstat';
-    stat.textContent = '● Auto-Save Active' + (stInfo ? ' · Saved ' + fmtAgo(stInfo.lastSavedAt) : '');
-    const info = mk('div', null, box1); info.className = 'note';
-    info.textContent = exp.summary.name + ' · Lv ' + exp.summary.level + ' · ' + coinText(exp.summary.copper) + ' · Story Stage ' + exp.summary.storyStage + ' (' + exp.bytes + ' chars)';
-    const outTa = mk('textarea', null, box1); outTa.className = 'svta'; outTa.readOnly = true; outTa.value = exp.code;
+    mk('div', null, box1).className = 'svstat';
+    mk('div', null, box1).className = 'note';
+    const outTa = mk('textarea', null, box1); outTa.className = 'svta'; outTa.readOnly = true;
+    outTa.setAttribute('aria-label', 'Current save code');
     outTa.addEventListener('focus', () => { try { outTa.select(); } catch (e) {} });
+    refreshExport();
     const row1 = mk('div', null, box1); row1.className = 'svrow';
     row1.append(btn('Copy Save Code', () => {
-      copyText(exp.code).then((ok) => {
+      copyText(refreshExport()).then((ok) => {
         svMsg = ok ? 'Save code copied! Paste it on any other phone or browser to restore.' : 'Tap the code box above and copy manually.';
         svMsgCls = ok ? 'ok' : '';
         ui.toast(ok ? 'Save code copied' : 'Select and copy the save code');
@@ -502,6 +526,8 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     const note2 = mk('div', null, box2); note2.className = 'note';
     note2.textContent = 'Paste a Save Code from another device to restore your level, coin, gear, skills and story stage.';
     const inTa = mk('textarea', null, box2); inTa.className = 'svta'; inTa.placeholder = 'Paste SH1.... code here'; inTa.value = svDraft;
+    inTa.setAttribute('aria-label', 'Save code to preview');
+    inTa.readOnly = !!svPending;
     inTa.addEventListener('input', () => { svDraft = inTa.value; svPending = null; });
     const row2 = mk('div', null, box2); row2.className = 'svrow';
     if (!svPending) {
@@ -528,6 +554,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     const sfx = window.__game && window.__game.sfx;
     if (sfx && sfx.enabled) {
       const box3 = mk('div', null, drawer); box3.className = 'svbox';
+      drawer.insertBefore(box3, box2);
       const h3 = mk('h5', null, box3); h3.textContent = 'Audio & Ambience'; h3.style.marginTop = '0';
       const row3 = mk('div', null, box3); row3.className = 'svrow';
       row3.append(btn(sfx.muted ? 'Unmute Sound & Ambience' : 'Mute Sound & Ambience', () => {
@@ -544,6 +571,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   function switchTab(next) {
     fittingRoom?.hide();
     drawer.classList.remove('gearOpen');
+    if (next === 'skills' && skills) { skClass = skills.getClass(); skWeapon = skills.getWeaponType(); }
     drawerTab=next;
     drawer.scrollTop=0;
     renderDrawer();
@@ -557,7 +585,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     if (loadingGear) return;
     loadingGear=true;
     drawer.replaceChildren(btn('Close', closeDrawer, 'sec'),document.createTextNode('  Loading gear…'));
-    import('./gear20/panel.js?v=4atlas').then(({createGearPanel})=>{
+    import('./gear20/panel.js?v=20finish').then(({createGearPanel})=>{
       loadingGear=false;
       if(!drawerOpen || drawerTab!=='gear')return;
       fittingRoom=createGearPanel({rpg,skills,player,close:closeDrawer,openTab:switchTab});
@@ -577,9 +605,9 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     {
       const tabs = mk('div', null, drawer); tabs.className = 'tabs';
       tabs.append(btn('Gear', () => switchTab('gear'), 'sec'));
-      tabs.append(btn('Character', () => { drawerTab = 'character'; renderDrawer(); }, drawerTab === 'character' ? 'on' : 'sec'));
-      if (skills) tabs.append(btn('Skills', () => { drawerTab = 'skills'; renderDrawer(); }, drawerTab === 'skills' ? 'on' : 'sec'));
-      tabs.append(btn('Save', () => { drawerTab = 'save'; renderDrawer(); }, drawerTab === 'save' ? 'on' : 'sec'));
+      tabs.append(btn('Character', () => switchTab('character'), drawerTab === 'character' ? 'on' : 'sec'));
+      if (skills) tabs.append(btn('Skills', () => switchTab('skills'), drawerTab === 'skills' ? 'on' : 'sec'));
+      tabs.append(btn('Save', () => switchTab('save'), drawerTab === 'save' ? 'on' : 'sec'));
       if (drawerTab === 'skills' && skills) { hd.querySelector('b').textContent = 'Skills'; renderSkillsTab(); return; }
       if (drawerTab === 'save') { hd.querySelector('b').textContent = 'Save & Audio'; renderSaveTab(); return; }
     }
@@ -633,7 +661,15 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   bagBtn.addEventListener('click', (e) => e.stopPropagation());
   // Keep overlay touches away from the game's zone/joystick handlers, but never cancel them (cancelling freezes iOS scrolling).
   for (const el of [drawer, dlg]) for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend']) el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
-  rpg.onChange(() => refreshHud());
+  rpg.onChange(snap => {
+    refreshHud();
+    if (!drawerOpen) return;
+    if (drawerTab === 'character' || drawerTab === 'skills') renderDrawer();
+    else if (drawerTab === 'save' && !svPending) {
+      const field = drawer.querySelector('.svta[readonly]');
+      if (field && document.activeElement !== field) refreshExport();
+    }
+  });
 
   // ---------- interaction ----------
   const dist = (a, b) => Math.hypot(a.x - player.x, a.z - player.z);

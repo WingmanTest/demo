@@ -1,0 +1,257 @@
+/* The open-world HUD shares the equipment panel's brass, ink and garnet palette.
+   Keep existing positioning, input hit areas and boss-focus visibility rules. */
+body.world20 {
+  --brass:#d6b77a;
+  --frame:#8d744d;
+  --ink20:linear-gradient(135deg,#22242cf7,#0c1016f7 62%,#13131bf7);
+  --inlay:inset 0 0 0 2px #090b10, inset 0 0 0 3px #bba37129,0 2px 5px #0009;
+  --zone-width:clamp(121px,39vw,175px);
+  --bar-width:min(172px,calc(100vw - var(--sal) - var(--sar) - var(--zone-width) - 114px));
+}
+body.world20 #tl .bar {
+  margin-left:25px;transform:translateY(-9px);width:var(--bar-width);height:17px;
+  border:1px solid #b39663;border-radius:1px;background:#1a0e14;box-shadow:0 0 0 2px #0c0b10,0 2px 5px #000b
+}
+body.world20 #hpf {background:linear-gradient(#d56855,#9e3230 27%,#751e24 60%,#4c161c 92%,#aa463e)}
+body.world20 #hpt {font:600 11px/15px Georgia,serif;color:#fff4db;text-shadow:0 1px 2px #100006,0 0 4px #000}
+body.world20 #tl .bar.critical {border-color:#ff7259;box-shadow:0 0 0 2px #240c10,0 0 9px #ea362cb0}
+body.world20 #tl #rsxp {left:81px;top:27px;width:var(--bar-width);display:grid;gap:2px}
+body.world20 #tl #rsxp .rslvl {
+  position:absolute;left:-24px;top:-19px;width:23px;height:23px;isolation:isolate;
+  text-align:center;font:normal 15px/23px Georgia,serif;color:#ffe3ae
+}
+body.world20 .rslvl:before {
+  content:"";position:absolute;inset:0;transform:rotate(45deg);z-index:-1;border:1px solid var(--brass);
+  background:linear-gradient(135deg,#36313a,#151520 54%,#090d14);box-shadow:var(--inlay),0 0 0 2px #080b10
+}
+body.world20 #tl #rsxp .rsbar {height:5px;border:1px solid #26212a;border-radius:0;background:#14141d;box-shadow:0 0 0 1px #0b0c10}
+body.world20 #tl .rsbar i {background:linear-gradient(90deg,#956338,#eac17a,#ffe6a9)}
+body.world20 #tl #rsxp .rsxpt {font:10px/12px Georgia,serif;letter-spacing:.03em;color:#ffe5af;text-align:center;text-shadow:0 1px 2px #000,0 0 3px #000,0 0 5px #000}
+body.world20 #tl #nmBtn {background:radial-gradient(#2c393d,#0a1016 65%);border:1px solid #b89863;box-shadow:var(--inlay)}
+body.world20 #nmDist {border-color:#7b9b80;border-radius:2px;color:#b8e8ca}
+body.world20 #owbtn,body.world20 :is(#rsBag,#mmoBtn,#mmoChatTab),body.world20 #rsq .qtPill {
+  background:var(--ink20);box-shadow:var(--inlay);color:#f0e4c8;border:1px solid var(--frame);border-radius:2px;
+  font:13px/1.15 Georgia,serif;letter-spacing:.025em
+}
+body.world20 #owbtn {width:var(--zone-width);padding:6px 4px;min-height:42px;font-size:clamp(11px,3.25vw,14px)}
+body.world20 #owbtn small {font:9px/1.4 system-ui,sans-serif;letter-spacing:.06em;color:var(--brass)}
+body.world20 #shPlayerConds {left:60px;top:50px;width:calc(100vw - 230px)}
+body.world20 :is(#rsBag,#mmoBtn,#mmoChatTab) {display:inline-flex;align-items:center;gap:7px;min-height:35px;padding:6px 11px}
+body.world20 :is(#rsBag,#mmoBtn,#mmoChatTab):before {content:"";width:15px;height:16px;background:center / contain no-repeat var(--sigil)}
+body.world20 #rsBag {--sigil:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' stroke='%23d6b77a' fill='none' stroke-width='1.5'%3E%3Cpath d='M3 6h14l1 11H2zM7 6V3h6v3M3 7l7 5 7-5M10 10v4'/%3E%3C/svg%3E")}
+body.world20 #mmoBtn {--sigil:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' stroke='%23d6b77a' fill='none' stroke-width='1.5'%3E%3Ccircle cx='8' cy='6' r='3'/%3E%3Cpath d='M1 17q1-12 14 0H1M13 3q6 3 0 6m1 2 4 5'/%3E%3C/svg%3E")}
+body.world20 #mmoChatTab {--sigil:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' stroke='%23d6b77a' fill='none' stroke-width='1.5'%3E%3Cpath d='M2 3h16v11H9l-5 4v-4H2zM6 7h8M6 10h5'/%3E%3C/svg%3E")}
+body.world20 :is(#rsBag,#mmoBtn,#mmoChatTab,#owbtn):active {border-color:#f9cd7b;background:#382625}
+body.world20 #rsq .qtPill {padding:7px 10px;max-width:min(46vw,185px);min-height:38px;color:#f0ce8a}
+body.world20 #rsq .ql {overflow:hidden;text-overflow:ellipsis}
+body.world20 #rsq:not(.qtMin) {
+  width:min(46vw,195px);padding:10px 11px;max-height:31vh;overflow-y:auto;overscroll-behavior:contain;
+  background:linear-gradient(110deg,#191b22fa,#090d15e8);border-left:2px solid #dab66d;
+  box-shadow:0 2px 7px #0009;line-height:1.45;font-size:12px;touch-action:pan-y
+}
+body.world20 #rsq h4 {color:#dbba80;letter-spacing:.08em;margin-bottom:4px}
+body.world20 #rsq h4 ~ h4 {margin-top:10px;border-top:1px solid #82683e;padding-top:7px}
+
+/* Reuse the fixed thumb arc, with a distinct border for each skill state. */
+body.world20 #cluster .sk {
+  background:radial-gradient(circle at 48% 30%,#5b3c37,#361923 48%,#0a0d15 77%);
+  border:1px solid #dfb679;color:#ffe8b6;box-shadow:var(--inlay),0 0 0 1px #0b090b;filter:none
+}
+body.world20 #cluster .sk[data-ow-skill^="w_"] {background:radial-gradient(circle at 47% 30%,#554c46,#282834 49%,#090d13 80%);color:#fff0ce}
+body.world20 #cluster .sk.ult {background:radial-gradient(#aa4334,#591620 50%,#180f1a 73%);box-shadow:var(--inlay),0 0 0 2px #392423,0 0 0 3px #aa8052}
+body.world20 #cluster .sk svg {stroke-width:1.55;stroke-linejoin:miter;fill:#eec88214;pointer-events:none}
+body.world20 #cluster .sk.locked {border-color:#79736d;background:radial-gradient(#282a31,#101319 78%);color:#948e87}
+body.world20 .sk.locked svg {width:40%;height:40%;left:30%;top:12%}
+body.world20 .sk.locked:after {content:attr(data-unlock);position:absolute;bottom:13%;left:0;right:0;color:#d1c8b5;font:600 10px/1.15 system-ui,sans-serif}
+body.world20 #cluster .sk.cooling {border-color:#827769;color:#af9079}
+body.world20 .sk .cd {background:conic-gradient(#070910dc var(--p,0%),transparent 0)}
+body.world20 .sk .num {font:bold 18px/1 Georgia,serif;color:#fff6de;text-shadow:0 1px 3px #08070b,0 0 4px #08070b}
+body.world20 #cluster .sk:is(.fired,.down) {border-color:#fff1ba;box-shadow:var(--inlay),0 0 10px #f2ba73;filter:brightness(1.36)}
+body.world20 #jbase {border:1px solid #b89968;background:radial-gradient(#080b10ad,#16141acf 65%,#09090fd9);box-shadow:var(--inlay),0 0 0 2px #090b10ab}
+body.world20 #jbase:after {border:1px solid #b795624a;inset:10px}
+body.world20 #jknob {border:1px solid #c7a770;background:radial-gradient(at 43% 32%,#454755,#1b1c25 54%,#101017);box-shadow:var(--inlay)}
+body.world20 #jknob:before {content:"";position:absolute;inset:15px;border:1px solid #deb77f;transform:rotate(45deg);background:#65222a;box-shadow:var(--inlay)}
+body.world20 #jbase.on {border-color:#fcd195}
+
+/* Party controls. The full card is the track button. Keep travel above it. */
+body.world20 #mmoParty {top:calc(var(--sat) + 65px);width:min(42vw,145px);gap:5px}
+body.world20 #mmoParty .pm {position:relative;padding:6px 9px 7px;background:var(--ink20);border:1px solid #807257;border-radius:2px;box-shadow:var(--inlay);color:#ede2c6}
+body.world20 #mmoParty .pm .n b {font:13px Georgia,serif}
+body.world20 #mmoParty .pm .n span {color:var(--brass);align-self:center}
+body.world20 #mmoParty .pm .hb {height:5px;border-radius:0}
+body.world20 #mmoParty .pm .hb i {background:linear-gradient(#70bea8,#346864);transition:width .14s linear}
+body.world20 #mmoParty .pm .d {display:flex;gap:4px;white-space:nowrap;overflow:hidden;color:#ccc3af;font-size:10px}
+body.world20 #mmoParty .d span {overflow:hidden;text-overflow:ellipsis}
+body.world20 #mmoParty strong {color:#8ed8ff}
+body.world20 #mmoParty .pm:is([data-status="Downed"],[data-status="Low HP"]) {border-color:#d07357}
+body.world20 #mmoParty .pm:is([data-status="Downed"],[data-status="Low HP"]) strong {color:#ff9e7f}
+body.world20 #mmoParty .pm[data-status="Low HP"] .hb i {background:#de7150}
+body.world20 #mmoParty .pm[data-status="Dead"] strong {color:#c6bdcd}
+body.world20 #mmoParty .pm.trk {border-color:#85ccb5}
+body.world20 #mmoParty button.trk {margin:0;position:absolute;inset:0;height:100%;border:0;background:none;font-size:0}
+body.world20 #mmoParty .pm button.ft {position:relative;min-height:30px;border-radius:1px;background:#2d2420;color:#efc98d;border-color:#8d714e}
+body.world20 #mmoParty .pm.away {border-style:dashed}
+body.world20.shBossFocus #shPlayerConds {top:151px;left:0;width:calc(100vw - 24px);justify-content:center}
+body.world20 .owBossBar {border-radius:2px;border-color:#ab7654;box-shadow:var(--inlay);background:linear-gradient(#26191ef5,#0a0b11fa)}
+body.world20 .owBossBar .hd {font:13px Georgia,serif;color:#f6dfb3}
+
+/* Roadside, main story and Corrick conversations. */
+body.world20 :is(#rsDlg,#svDlg,#cfDlg) {
+  border:1px solid #a08a5f;border-radius:2px;background:linear-gradient(145deg,#22232afa,#0b0e15fc 42%,#16141afc);
+  box-shadow:var(--inlay),0 6px 24px #000b;max-height:76dvh;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;
+  padding:16px;color:#ece3d0
+}
+body.world20 :is(#rsDlg,#svDlg,#cfDlg) :is(.who,h3) {
+  font:normal 17px/1.3 Georgia,serif;letter-spacing:.025em;color:#efcf90;
+  text-transform:none;padding-bottom:10px;margin:0 0 10px;border-bottom:1px solid #9775428a
+}
+body.world20 :is(#rsDlg,#svDlg,#cfDlg) :is(.who,h3):before {content:"";display:inline-block;width:8px;height:8px;transform:rotate(45deg);margin:0 11px 2px 3px;background:#76282b;border:1px solid #d5ac6d;box-shadow:inset 0 0 0 2px #180e16}
+body.world20 :is(#rsDlg,#svDlg,#cfDlg) :is(.tx,p) {font:16px/1.43 Georgia,serif;color:#ede5d5}
+body.world20 :is(#rsDlg,#svDlg,#cfDlg) .row {margin-top:15px}
+body.world20 :is(#rsDlg,#svDlg,#cfDlg) button {
+  min-height:41px;border-radius:1px;border:1px solid #b89354;background:linear-gradient(#4e3526,#30201f);
+  box-shadow:var(--inlay);font:15px/1.2 Georgia,serif;color:#ffe5b7;letter-spacing:.02em
+}
+body.world20 :is(#rsDlg,#svDlg,#cfDlg) button.sec {background:#15171f;border-color:#756a56;color:#ded4c2}
+body.world20 :is(#rsDlg,#svDlg,#cfDlg) button:disabled {background:#171820;color:#a09b93;border-color:#534b41;opacity:1}
+body.world20 :is(#rsDlg,#svDlg,#cfDlg) button:enabled:active {background:#66432a;border-color:#edca84}
+body.world20 :is(#rsDlg,#cfDlg) .shop {gap:0;max-height:calc(76dvh - 233px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+body.world20 :is(#rsDlg,#cfDlg) .it {border:0;border-bottom:1px solid #b7a2773b;background:none;border-radius:0;padding:10px 0;gap:7px}
+body.world20 :is(#rsDlg,#cfDlg) .it .n {min-width:0;line-height:1.2}
+body.world20 :is(#rsDlg,#cfDlg) .it .n b {color:#f1dfbc;font:15px/1.14 Georgia,serif}
+body.world20 :is(#rsDlg,#cfDlg) .it .n span {display:block;margin-top:4px;font:11.5px/1.33 system-ui,sans-serif;color:#bcb6af}
+body.world20 :is(#rsDlg,#cfDlg) .it button {min-width:57px;padding:8px;font-size:14px}
+body.world20 #rsDlg .it .p s {display:block;margin-bottom:3px}
+body.world20 #rsDlg .it[data-item]:before {content:"◇";color:#c5a56c;flex:none;display:grid;place-items:center;width:33px;height:33px;border:1px solid #8a7455;background:#10121b;font-size:18px}
+body.world20 #rsDlg .it:is([data-item=jerkin],[data-item=boots],[data-item=peatcutter_axe],[data-item=corded_girdle],[data-item=lantern_charm],[data-item=grist_iron_knife]):before {
+  content:"";background:#10121b url(../assets/gear20/icons.webp) var(--item-pos) / 300% 300% no-repeat
+}
+#rsDlg [data-item=jerkin] {--item-pos:50% 0%}
+#rsDlg [data-item=boots] {--item-pos:100% 0%}
+#rsDlg [data-item=peatcutter_axe] {--item-pos:50% 100%}
+#rsDlg [data-item=corded_girdle] {--item-pos:100% 100%}
+#rsDlg [data-item=lantern_charm] {--item-pos:100% 50%}
+#rsDlg [data-item=grist_iron_knife] {--item-pos:0% 100%}
+body.world20 #rsDlg .purse {text-align:right;color:#ddccad;font:14px Georgia,serif}
+@media (max-width:360px){
+  body.world20 #rsDlg {padding:12px}
+  body.world20 #rsDlg .it[data-item]:before {display:none}
+  body.world20 #owbtn {letter-spacing:0;padding-inline:2px}
+  body.world20 #owbtn small {font-size:8px}
+}
+@media (prefers-reduced-motion:reduce){
+  body.world20 :is(#hpf,#rsxp .rsbar i,#mmoParty .pm .hb i,#cluster .sk) {transition:none}
+}
+
+/* Consumables have no slot on the equipment atlas. */
+body.world20 #rsDlg .it[data-item=salve]:before {
+  content:"";background:#121519 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23411d21' stroke='%23daa566' d='M10 10l-5 6v9l4 3h14l4-3v-9l-5-6z'/%3E%3Cpath fill='%23a44639' d='M7 18l9 1 9-2v7l-3 2H10l-3-2z'/%3E%3Cpath fill='%23ab855b' stroke='%23edcd91' d='M9 6h14v4H9z'/%3E%3Cpath d='M10 15l-2 3v4M16 16v8m-4-4h8' stroke='%23ffdea1' stroke-width='1.5' fill='none'/%3E%3C/svg%3E") center/85% no-repeat
+}
+body.world20 #rsDlg .it[data-item=kit]:before {
+  content:"";background:#17141a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-25 16 16)' stroke='%23ddb676' fill='%23533329'%3E%3Cpath d='M9 6h14v20H9zM6 5h20v4H6zM6 23h20v4H6z'/%3E%3Cpath stroke='%23eed7a4' d='M10 12l12 3m-12 1 12 3m-12 1 12 2'/%3E%3C/g%3E%3Cpath d='M5 26L26 5' stroke='%23c8cddd' stroke-width='1.5'/%3E%3C/svg%3E") center/92% no-repeat
+}
+body.world20 #toast div {border-radius:2px;border-color:#917950;background:#101119eb;color:#f3e6cd}
+body.world20 #mmoChatPeek {bottom:calc(var(--sab) + 92px)}
+body.world20 #mmoParty .pm .d strong:empty {display:none}
+body.world20 #mmoParty .pm.trk .n b {color:#9bd6b9}
+body.world20 #mmoParty .pm.trk .n b:before {content:"◆ "}
+body.world20 .owBossBar .cs:empty {display:none}
+@media (max-height:660px) {
+  body.world20 #toast {top:calc(var(--sat) + 211px)}
+  body.world20 #toast div {font-size:11px;margin-top:2px;padding:5px 8px}
+  body.world20 #rsq:not(.qtMin) {max-height:26vh}
+}
+@media (max-width:360px) {
+  body.world20 #hint {max-width:100px;line-height:1.5}
+}
+
+/* Auxiliary panels share the fittings screen's metalwork. Gear uses its own shadow root. */
+body.world20 :is(#rsDrawer:not(.gearOpen),#socialSheet,#mmoChatFull) {
+  --rule20:1px solid #8e7851;
+  --text20:#eae0ca;
+  background:linear-gradient(135deg,#242630fa,#11131afc 30%,#0b0c13fc 68%,#1a181efa);
+  border:var(--rule20);border-radius:2px;box-shadow:var(--inlay),0 -8px 24px #02020885;
+  color:var(--text20);scrollbar-color:#877557 #15161e;scrollbar-width:thin
+}
+body.world20 :is(#rsDrawer:not(.gearOpen),#socialSheet) {
+  left:max(6px,var(--sal));right:max(6px,var(--sar));bottom:calc(var(--sab) + 6px);
+  width:auto;max-width:490px;margin-inline:auto;max-height:min(88dvh,calc(100dvh - var(--sat) - var(--sab) - 16px));
+  padding:0 clamp(11px,3.6vw,18px) 16px
+}
+body.world20 :is(#rsDrawer:not(.gearOpen),#socialSheet) > .hd {
+  position:sticky;top:0;z-index:2;min-height:59px;margin:0 0 10px;padding-top:3px;
+  background:linear-gradient(#191b24,#12141b);
+  border-bottom:1px solid #aa905e75
+}
+body.world20 :is(#rsDrawer,#socialSheet,#mmoChatFull) .hd b {
+  color:#f8e1b3;font:normal clamp(16px,5vw,21px)/1.1 Georgia,serif;letter-spacing:.12em;text-transform:uppercase
+}
+body.world20 :is(#rsDrawer,#socialSheet,#mmoChatFull) .hd b:before {
+  content:"";display:inline-block;width:10px;height:10px;transform:rotate(45deg);margin:0 12px 2px 5px;
+  border:1px solid #d8ae68;box-shadow:inset 0 0 0 2px #19131b,0 0 0 2px #35281e;background:#8e3136
+}
+body.world20 :is(#rsDrawer,#socialSheet) h5 {display:flex;align-items:center;gap:10px;font:500 11px/1.3 system-ui,sans-serif;color:#d7b477;letter-spacing:.12em;margin:17px 0 9px}
+body.world20 :is(#rsDrawer,#socialSheet) h5:after {content:"";height:1px;flex:1;background:linear-gradient(90deg,#886a42,transparent)}
+body.world20 :is(#rsDrawer,#socialSheet,#mmoChatFull) :is(button,button.sec,.chips button,.tabs button,.send button,.x,button.act,.pl button) {
+  min-height:39px;border-radius:1px;border:1px solid #655944;padding:7px 9px;
+  color:#e1d6bf;font:14px/1.2 Georgia,serif;letter-spacing:.02em;
+  background:linear-gradient(#22242c,#13151d);box-shadow:inset 0 0 0 2px #0809109c
+}
+body.world20 #rsDrawer .tabs {gap:5px;margin-bottom:9px}
+body.world20 #rsDrawer .tabs button {min-width:0;padding-inline:2px;letter-spacing:0}
+body.world20 :is(#rsDrawer,#socialSheet,#mmoChatFull) :is(button.on,button:active,.send button:last-child,button.act,.svrow button:not(.sec)) {
+  border-color:#bc975b;color:#ffe6b0;background:linear-gradient(#493629,#281c1b);box-shadow:var(--inlay)
+}
+body.world20 :is(#socialSheet,#mmoChatFull) .hd .x {width:40px;font-size:21px}
+body.world20 #rsDrawer .chips {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+body.world20 #rsDrawer .chips button {font-size:13px;min-height:36px;padding:6px 1px;overflow-wrap:anywhere}
+body.world20 #rsDrawer .chips button.on {border-color:#bd995d;background:linear-gradient(#49232b,#27171e);color:#fbe5b6}
+body.world20 #rsDrawer :is(.note,.ft),body.world20 #socialSheet .empty {font:12px/1.45 system-ui,sans-serif;color:#c6bdae}
+body.world20 #rsDrawer :is(.skcard,.svbox,.rw,.stats div),body.world20 #socialSheet .pl {
+  background:linear-gradient(115deg,#2828329e,#16182099);border:1px solid #88735155;border-radius:1px;
+  padding:11px;overflow-wrap:anywhere
+}
+body.world20 #rsDrawer .skcard {margin-top:11px;border-left:2px solid #c59855}
+body.world20 #rsDrawer .skcard.locked {opacity:1;border-left-color:#6f6861;background:#11131a}
+body.world20 #rsDrawer .skcard .top {flex-wrap:wrap;gap:4px 10px}
+body.world20 #rsDrawer .skcard .top b {display:flex;align-items:center;justify-content:space-between;width:100%;gap:4px;font:18px/1.2 Georgia,serif;color:#f5d9a5}
+body.world20 #rsDrawer .skcard.locked .top b {color:#c4bdb3}
+body.world20 #rsDrawer .skcard .top span:not(.tag) {font:11px/1.3 system-ui,sans-serif;color:#b9ae99;white-space:normal}
+body.world20 #rsDrawer .skcard .top .tag {border-radius:1px;border-color:#93794e;color:#dabc83;font-size:9px;padding:3px 6px}
+body.world20 #rsDrawer .skcard .top .tag.ult {border-color:#955868;color:#efacb3}
+body.world20 #rsDrawer .skcard .top small {font-size:11px;color:#f4ae80}
+body.world20 #rsDrawer .skcard p {margin:8px 0;font:15px/1.35 Georgia,serif;color:#e4dac9}
+body.world20 #rsDrawer .skcard .m {padding-top:7px;border-top:1px solid #907b4d4d;color:#eac689}
+body.world20 #rsDrawer .skcard :is(.m,.ef) {font:12px/1.45 system-ui,sans-serif}
+body.world20 #rsDrawer .svstat {font:16px/1.3 Georgia,serif;color:#abd3b4}
+body.world20 :is(#rsDrawer,#socialSheet,#mmoChatFull) :is(.svta,input[type=text],.send input) {
+  background:#090b11;color:#eee0c5;border:1px solid #6e5d43;border-radius:1px;
+  font-size:16px;letter-spacing:0;min-height:40px
+}
+body.world20 #rsDrawer .svta {height:70px;resize:vertical;line-height:1.3}
+body.world20 #rsDrawer .svta[readonly] {color:#cdc1aa}
+body.world20 :is(#rsDrawer,#socialSheet,#mmoChatFull) :focus-visible {outline:1px solid #f2cb7c;outline-offset:1px}
+body.world20 #socialSheet .hd small {display:block;margin:4px 0 4px 4px;font:11px/1.2 system-ui,sans-serif}
+body.world20 #socialSheet .chips {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+body.world20 #socialSheet .chips button {padding-inline:3px;font-size:13px;overflow-wrap:anywhere}
+body.world20 #socialSheet .pl {display:flex;flex-wrap:wrap;padding:8px;gap:6px}
+body.world20 #socialSheet .pl .nm {min-width:80px}
+body.world20 #socialSheet .pl button {padding:6px 9px;min-height:36px;font-size:13px}
+body.world20 #socialSheet .pl.party {border-left:2px solid #75bda3}
+body.world20 #socialSheet button.act.red {border-color:#a36158;color:#ffcdc5;background:#3b2023}
+body.world20 #socialSheet .pl .tag,body.world20 :is(#socialSheet,#mmoChatFull,#mmoChatPeek) .pt {color:#93d1bf}
+body.world20 #mmoChatFull {width:min(365px,calc(100vw - var(--sal) - var(--sar) - 24px));max-height:min(42dvh,calc(100dvh - var(--sat) - var(--sab) - 292px));bottom:calc(var(--sab) + 231px);padding:4px}
+body.world20 #mmoChatFull :is(.hd,.send) {border-color:#9a785855}
+body.world20 #mmoChatFull .hd b {font-size:16px}
+body.world20 #mmoChatFull .list,body.world20 #socialSheet .log {font:13px/1.45 system-ui,sans-serif;min-height:84px;background:#0b0c1299;border-radius:0}
+body.world20 #mmoChatFull .send {padding:8px}
+body.world20 #mmoChatFull .send.wh input {border-color:#ba95d7}
+body.world20 #mmoChatPeek .ln {border-radius:1px;background:#0a0c13c9;border-left:2px solid #af9360}
+body.world20 #toast .reward20 {display:flex;align-items:baseline;gap:10px;text-align:left;padding:8px 12px;line-height:1.3;border-left:2px solid #d3ab66;background:linear-gradient(105deg,#312628ed,#0b0e15ee)}
+body.world20 #toast .reward20 b {flex:none;font:normal 14px/1.2 Georgia,serif;color:#f3ce89}
+body.world20 #toast .reward20 span {color:#ece2cf;font-size:12px;overflow-wrap:anywhere}
+@media(max-width:360px){
+  body.world20 #rsDrawer .tabs button,body.world20 #rsDrawer .chips button {font-size:12px}
+  body.world20 #rsDrawer .skcard .top b {font-size:16px}
+  body.world20 #toast .reward20 {padding:5px 8px}
+}

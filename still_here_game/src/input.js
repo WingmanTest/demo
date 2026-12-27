@@ -13,6 +13,18 @@ const ICON = {
   c3: '<svg viewBox="0 0 24 24"><path d="M4 20L20 4M9 4h11v11"/></svg>',
   ult: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.6 6.4 6.9.5-5.3 4.5 1.7 6.7L12 16.9 6.1 20.6l1.7-6.7L2.5 9.4l6.9-.5z"/></svg>'
 };
+// Fixed vector artwork. Other classes retain the slot glyph until they have bespoke art.
+const GLYPH = {
+  w_hammer: 'M3 8l5-6 12 10-5 6zM6 10l5-6m1 11 5-6M9 13l-6 7 2 2 6-7M14 21h7',
+  w_sword: 'M7 14L18 3l4-1-1 5-11 10M4 12l8 8M8 16l-6 6M13 13l5-6',
+  w_greatsword: 'M6 14L16 3l6-1-1 6-11 10M3 11l10 10M7 17l-5 5M9 15l9-9',
+  w_spear: 'M2 22L16 8M10 10l5 1 1 4 6-13zM4 16l4 4',
+  w_cleaver: 'M2 21l10-11M8 5l11 11 3-6L12 2zM6 8l9 9m-4-5-7 10',
+  c_burden_brace: 'M3 5l9-3 9 3-1 8-3 5-5 4-5-4-3-5zM7 8l5-2 5 2-5 10zM12 6v12',
+  c_burden_slam: 'M12 2v12m-5-5 5 6 5-6M3 11l4 5-5 2 9 3m10-10-4 5 5 2-7 2',
+  c_burden_cry: 'M12 3l4 8-4 9-4-9zM5 6q-6 5 0 11M19 6q6 5 0 11M12 7v6',
+  u_burden: 'M12 1l4 7-4 8-4-8zM3 5l4 10 5 7 5-7 4-10M2 14l4 6m16-6-4 6'
+};
 const ARC = [{ id: 'c1', ang: 165 }, { id: 'c2', ang: 205 }, { id: 'wpn', ang: 245 }, { id: 'c3', ang: 285 }]; // HUD v3 arc, now around the joystick
 const ARC_R = 86, SMALL = 48, ULT = 42, STICK_R = 40;
 
@@ -23,7 +35,7 @@ export class Input {
     this.buildCluster(); this.bindStick(); this.bindSwipe(); this.bindDialogueStick();
     // no scroll / pinch / long-press callouts
     // Scrollable overlays (Bag/Stats drawer, NPC dialogue, travel map) keep native iOS scrolling: never cancel their touches.
-    const inScrollable = (e) => { const t = e.target; return !!(t && t.closest && t.closest('#rsDrawer, #rsDlg, #nmMap, #socialSheet, #mmoChatFull')); };
+    const inScrollable = (e) => { const t = e.target; return !!(t && t.closest && t.closest('#rsDrawer, #rsDlg, #rsq, #svDlg, #cfDlg, #nmMap, #socialSheet, #mmoChatFull')); };
     document.addEventListener('touchmove', (e) => { if (inScrollable(e)) return; e.preventDefault(); }, { passive: false });
     document.addEventListener('touchstart', (e) => { if (e.touches.length > 1 && !inScrollable(e)) e.preventDefault(); }, { passive: false });
     ['gesturestart', 'gesturechange', 'gestureend', 'contextmenu', 'selectstart', 'dragstart'].forEach((t) => document.addEventListener(t, (e) => { if (inScrollable(e)) return; e.preventDefault(); }));
@@ -50,7 +62,31 @@ export class Input {
     u.style.left = (ARC_R * Math.cos(a285) - ULT / 2 + 4) + 'px'; u.style.top = (ARC_R * Math.sin(a285) - SMALL / 2 - ULT - 6) + 'px'; wrap.appendChild(u);
   }
 
-  setCooldown(id, frac, text) { const b = this.btns[id]; if (!b) return; b.cd.style.setProperty('--p', (100 * clamp(frac, 0, 1)) + '%'); if (b.num) b.num.textContent = text || ''; }
+  setSkill(id, skill, locked, fired) {
+    const b = this.btns[id]; if (!b) return;
+    if (b.skill !== skill || b.locked !== locked) {
+      b.skill = skill; b.locked = locked;
+      const icon = GLYPH[skill?.id];
+      b.el.querySelector('svg').outerHTML = icon ? '<svg viewBox="0 0 24 24"><path d="' + icon + '"/></svg>' : ICON[id];
+      b.el.dataset.owSkill = skill?.id || '';
+      b.el.dataset.unlock = skill ? 'Lv ' + skill.unlockLevel : '—';
+      b.el.classList.toggle('locked', locked);
+      b.el.title = skill ? skill.name + (locked ? ' · Unlocks at level ' + skill.unlockLevel : '') : 'Empty slot';
+      b.el.setAttribute('aria-label', b.el.title);
+    }
+    if (b.fired !== fired) { b.fired = fired; b.el.classList.toggle('fired', fired); }
+  }
+
+  setCooldown(id, frac, text) {
+    const b = this.btns[id]; if (!b) return;
+    const pct = Math.round(100 * clamp(frac, 0, 1));
+    if (b.pct !== pct) { b.pct = pct; b.cd.style.setProperty('--p', pct + '%'); }
+    const label = text || '';
+    if (b.label !== label) {
+      if (!!b.label !== !!label) b.el.classList.toggle('cooling', !!label);
+      b.label = label; b.num.textContent = label;
+    }
+  }
 
   // ---- fixed joystick (the big circle) ----
   bindStick() {

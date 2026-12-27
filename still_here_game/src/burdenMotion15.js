@@ -133,7 +133,8 @@ export function motion(rig) {
     // Turn the hand and grip as one unit. Keep the handle in the palm.
     hammer.updateWorldMatrix(true, false);
     hand.getWorldPosition(pt);
-    axis.copy(tip).applyMatrix4(hammer.matrixWorld).sub(pt).normalize();
+    const contact=rig.edge19||tip;
+    axis.copy(contact).applyMatrix4(hammer.matrixWorld).sub(pt).normalize();
     dir.set(f(2), f(3), f(4)).normalize().applyQuaternion(rig.root.getWorldQuaternion(q));
     hand.parent.getWorldQuaternion(work).invert();
     axis.applyQuaternion(work);
@@ -142,7 +143,7 @@ export function motion(rig) {
     work.identity().slerp(q, weight);
     hand.quaternion.premultiply(work);
     hammer.updateWorldMatrix(true, false);
-    out.copy(tip).applyMatrix4(hammer.matrixWorld);
+    out.copy(contact).applyMatrix4(hammer.matrixWorld);
     return true;
   }
   return { pose, restore };

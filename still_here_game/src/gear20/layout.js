@@ -36,8 +36,13 @@ canvas{width:100%;height:100%;display:block;position:absolute;inset:0;touch-acti
 .slot.on,.item.on{filter:drop-shadow(0 0 5px #d7a95499)}
 .on .tile{background:linear-gradient(135deg,#a77c41,#ffeabe 30%,#c2944d 63%,#ffedbc);padding:.8cqw}
 .empty .icon{filter:grayscale(1) brightness(.54)}
-#spinbar{position:absolute;bottom:31.3%;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:3cqw;z-index:1}
+#spinbar{position:absolute;bottom:31.3%;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:1.8cqw;z-index:1}
 #spinbar button{color:var(--gold);font-size:5.4cqw;width:11cqw;height:10cqw;display:grid;place-items:center}
+#helmOption{display:flex;align-items:center;justify-content:center;gap:1.6cqw;min-height:44px;white-space:nowrap;color:var(--bone);font:3.55cqw Georgia,serif;cursor:pointer;touch-action:manipulation}
+#helm{appearance:none;margin:0;display:grid;place-content:center;width:4.6cqw;height:4.6cqw;border:1px solid #b7945e;border-radius:2px;background:#0e0e15;cursor:pointer}
+#helm:checked{background:#382b1e;border-color:#e2bd7a}
+#helm:checked:after{content:'';width:2.3cqw;height:1.1cqw;border:solid #ffdc93;border-width:0 0 2px 2px;transform:translateY(-.3cqw) rotate(-45deg)}
+#helm:focus-visible{outline:2px solid #f3d297;outline-offset:3px}
 #spinbar button svg{width:6cqw}#spinbar em{font:italic 3.8cqw Georgia,serif;letter-spacing:.04em;color:#b6b5b8;text-shadow:0 1px 3px black}
 footer{position:absolute;bottom:0;height:30.9%;width:100%;text-align:center;padding:1.45cqh 4cqw 1cqh;background:linear-gradient(180deg,#151720cc,#090a10 50%,#07080c)}
 footer:before{content:'';position:absolute;top:0;left:4%;width:92%;height:1px;background:linear-gradient(90deg,transparent,#977f57 25%,#d8bd83 50%,#977f57 75%,transparent)}
@@ -114,10 +119,38 @@ footer>*{flex:none}
 .bag .links{padding:0;gap:2cqw;border:none;margin:0}
 .bag .links button{color:#c6bcaf;font-size:3.65cqw;border-color:#514c43;background:#101217}
 @media(max-aspect-ratio: 4/9){main{height:100%}}
+
+#other:not(.bag){padding:3.6cqw;background:linear-gradient(145deg,#21232bf7,#0a0c13fa 40%,#13131cf7)}
+.stats20{text-align:left;font:4cqw/1.3 Georgia,serif;font-variant-numeric:tabular-nums;color:#efdfc3}
+.stats20 header{position:static;height:auto;padding:0}
+.stats20 header,.stats20 .meter div{display:flex;align-items:baseline;justify-content:space-between}
+.stats20 header strong{font-size:6.8cqw;font-weight:400}
+.stats20 header span,.stats20 h3,.stats20 thead th{font:500 2.65cqw/1.45 system-ui,sans-serif;color:#dcbb80;text-transform:uppercase;letter-spacing:.09em}
+.stats20 .meter{background:linear-gradient(transparent calc(100% - 1.25cqw),#2a2630 0);margin-top:2.5cqw}
+.stats20 .meter b{font-weight:400;color:#ffebc5}
+.stats20 .meter i{display:block;height:1.25cqw;margin-top:.9cqw;background:linear-gradient(90deg,#772027,#d46753)}
+.stats20 .xp i{background:linear-gradient(90deg,#89623d,#e9c381)}
+.stats20 table{width:100%;border-collapse:collapse;margin:5.5cqw 0 2cqw;text-align:right;font-size:3.75cqw}
+.stats20 th,.stats20 td{padding:1.85cqw 0;border-bottom:1px solid #b39a632e;font-weight:400}
+.stats20 th:first-child{text-align:left}
+.stats20 td{color:#c4bbaf}
+.stats20 td.added{color:#9bd0b8}
+.stats20 td:last-child{color:#ffeac2;font-weight:600}
+.stats20 h3{margin:5cqw 0 2cqw;display:flex;align-items:center;gap:3cqw}
+.stats20 h3:after{content:'';height:1px;flex:1;background:linear-gradient(90deg,#947240,transparent)}
+.stats20 article{margin-bottom:2cqw;border-left:2px solid #b88a52;padding:2cqw 3cqw;background:linear-gradient(90deg,#60413248,#30283218)}
+.stats20 article b{font-weight:400;font-size:4.5cqw;color:#fada9e}
+.stats20 article span{display:block;font:3cqw/1.5 system-ui,sans-serif;color:#bea487}
+.stats20 small{display:block;color:#d1c7ba;font-size:3.6cqw;line-height:1.35;margin-top:.65cqw}
+.stats20+.links{border:none;margin:3cqw 0 0}
+.compare20{margin:2cqw 0;padding:2cqw 0;border-block:1px solid #85674766;font-size:3.7cqw}
+.compare20 small,#bonus small{display:block;margin-bottom:.8cqw;color:#d9be8e;font:3cqw/1.3 system-ui,sans-serif}
+.compare20 span,#bonus .difference{display:inline-block;white-space:nowrap;margin-right:2cqw}
+.compare20 .gain{color:#abddb4}.compare20 .loss{color:#ffafa0}
 </style>
 <main>
 <header><div id="level"><span></span></div><h1>Inventory</h1><div id="coinCount"></div><button id="closeGear" aria-label="Close inventory"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4l16 16M20 4L4 20"/></svg></button><nav><button>Bag</button><button class="selected">Gear</button><button>Stats</button></nav></header>
 <div id="stage"><div id="shadow"></div></div><div id="notice">Fitting armor…</div><div id="slots"></div>
-<div id="spinbar"><button id="left" aria-label="Turn left">‹</button><em>Drag to rotate</em><button id="right" aria-label="Turn right">›</button><button id="zoom" aria-label="Inspect selected slot"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M6 10h8M10 6v8"/></svg></button></div>
+<div id="spinbar"><label id="helmOption"><input id="helm" type="checkbox">Hide helmet</label><button id="left" aria-label="Turn left">‹</button><em>Drag to rotate</em><button id="right" aria-label="Turn right">›</button><button id="zoom" aria-label="Inspect selected slot"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M6 10h8M10 6v8"/></svg></button></div>
 <section id="other" hidden></section><div id="note" role="status"></div>
 <footer><div id="options"></div><div id="tag"></div><h2 id="title"></h2><div id="bonus"></div><button id="action" ><i></i><span>Equip</span><i></i></button></footer></main>`;

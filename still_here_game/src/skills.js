@@ -614,7 +614,7 @@ export function createSkills({ rpg = null, player = null, storage = null, busOve
 
   // ----- class / weapon selection -----
   function setClass(id) { if (!CLASS_IDS.includes(id)) return false; classId = id; save(); emit('skills:loadout', { classId, weaponType: equippedWeaponType() }); return true; }
-  function setWeaponType(id) { if (id == null) { weaponOverride = null; save(); return true; } if (!WEAPON_IDS.includes(id)) return false; weaponOverride = id; save(); emit('skills:loadout', { classId, weaponType: id }); return true; }
+  function setWeaponType(id) { if (id == null) { weaponOverride = null; save(); emit('skills:loadout', { classId, weaponType: equippedWeaponType() }); return true; } if (!WEAPON_IDS.includes(id)) return false; weaponOverride = id; save(); emit('skills:loadout', { classId, weaponType: id }); return true; }
 
   // ----- catalog views -----
   function describeEffect(es) {

@@ -1,3 +1,4 @@
+import {fitHearth} from './tailoring18.js?v=1';
 import * as T from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {resident} from './residents16.js?v=1';
@@ -23,29 +24,10 @@ export const staff=[
  ['keeper',-629.63,1169.48,1.39,.976,0x414b47],
  ['dyer',-642.52,1174.4,0,.967,0x465357,[-643.01,1164.6]]
 ];
-function dress(src,role,dye,smith,gfx){
- const m=clone(src),geo=m.geometry,attrs=geo.attributes;
- // Share the packed vertices and weights. Each worker only needs a new
- // colour stream and a separate skeleton for the animated pose.
- const g=new T.BufferGeometry();
- for(const [name,a] of Object.entries(attrs))g.setAttribute(name,a);
- g.setIndex(geo.index);
- const c=attrs.color,tint=new T.Color(dye),out=new T.BufferAttribute(new Uint8Array(3*c.count),3,true);
- for(let i=0;i<c.count;i++){
-  const j=attrs.skinIndex.getX(i),r=c.getX(i),b=c.getZ(i),v=c.getY(i);
-  const coat=j===2||j===1||j===11||j===14||j===12||j===15;
-  const lum=.26*r+.6*v+.14*b;
-  if(coat&&lum>.012&&lum<.27&&!(r>v*1.6&&v>b*2.2)){
-   const amount=Math.min(2.1,lum*10+.11);
-   out.setXYZ(i,r*.24+tint.r*amount,v*.24+tint.g*amount,b*.24+tint.b*amount);
-  }else out.setXYZ(i,r,v,b);
- }
- g.setAttribute('color',out);
- m.geometry=g;
- // corrick16 carter has a separate cup island at the right hand.
- // Replace it with a tool, retaining all of the fingers and cuff.
- if(smith&&attrs.position.count===4026){
-  g.setIndex(Array.from(geo.index.array).filter(i=>i<3555||i>3688));
+function dress(src,role,dye,smith,gfx,i){
+ const m=clone(src);
+ fitHearth(m,role,smith?'smith':role,i,dye);
+ if(smith&&m.userData.hearth18){
   const {box,beam,mesh}=paint(gfx);
   beam([0,0,-.117],[0,0,.397],.021,.024,0x855131,8);
   box(0,0,.344,.107,.232,.095,0x3f3838);
@@ -56,7 +38,7 @@ function dress(src,role,dye,smith,gfx){
   hammer.position.set(-.206,1.033,.336).applyMatrix4(m.skeleton.boneInverses[13]);
   m.skeleton.bones[13].add(hammer);
  }
- const actor=resident(m,role);
+ const actor=resident(m,role,true);
  actor.b=m.skeleton.bones;
  actor.hip=actor.b[1].position.y;
  return actor;
@@ -72,7 +54,10 @@ function strike(a,t){
  arm.rotation.set(-.22-.35*up,0,-.032);
  fore.rotation.set(-.327-.465*up,.06,0);
  hand.rotation.set(.168-.25*up,0,0);
- left.rotation.set(-.18,0,-.15);elbow.rotation.set(-.49,-.41,-.08);
+ const check=time>3?sin((time-3)*PI/2.4)**2:0;
+ head.rotation.x+=.17*check;head.rotation.y+=.21*check;
+ chest.rotation.x+=.071*check;
+ left.rotation.set(-.18-.14*check,0,-.15);elbow.rotation.set(-.49-.57*check,-.41,-.08);
 }
 function wander(actor,distance,pace,scale){
  const b=actor.b,w=distance*PI/(.491*scale);
@@ -131,7 +116,7 @@ export function quarter(market){
    bounds.setFromCenterAndSize(at.set(x,y+1,z),size);
    if(world.sight&&!world.sight.visible(bounds))continue;
    if(!actor){
-    actor=actors[i]=dress(cast[role],role,dye,smith,world.gfx);
+    actor=actors[i]=dress(cast[role],role,dye,smith,world.gfx,i);
     actor.m.scale.setScalar(scale);world.root.add(actor.m);
    }
    actor.m.visible=true;actor.m.position.set(x,y,z);actor.m.rotation.y=yaw;

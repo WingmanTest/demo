@@ -681,7 +681,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
         sigAwarded = BCFG.signatureDrop;
         const it = rpg.getItem(BCFG.signatureDrop);
         const pk = getItemPerk(BCFG.signatureDrop);
-        ui.toast('Boss Drop: ' + (it ? it.name : BCFG.signatureDrop) + (pk ? ' — ' + pk.title : ''));
+        ui.toast((it ? it.name : BCFG.signatureDrop) + (pk ? ' — ' + pk.title : ''), 'Boss drop');
       }
     }
     dropPouch(copper, items);
@@ -698,7 +698,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     const credited = rpg.addLootCoin ? rpg.addLootCoin(p.copper) : (rpg.addCoin(p.copper), p.copper);
     const got = [];
     for (const it of p.items) { const n = rpg.addItem(it.id, it.qty); if (n > 0) { const d = rpg.getItem(it.id); got.push((n > 1 ? n + '× ' : '') + d.name); } }
-    ui.toast('Boss pouch: ' + formatCoin(credited) + (got.length ? ' · ' + got.join(', ') : ''));
+    ui.toast(formatCoin(credited) + (got.length ? ' · ' + got.join(', ') : ''), 'Boss pouch');
     if (lastReward) lastReward.looted = { copper: credited, items: p.items.slice() };
   }
   // adds: normal co-op credit (damage or within 40 m), normal Lv 5 hound pouch through ow_combat's pouch list is not shared, so grant directly
@@ -724,7 +724,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     for (const l of e.lootTable) if (Math.random() < l.chance) { const it = rpg.getItem(l.id); if (!it) continue; if (it.kind === 'equipment' && rpg.owns(l.id)) continue; if (rpg.addItem(l.id, 1) > 0) got.push(it.name); }
     fct(e.x, e.height + 0.7, e.z, '+' + Math.max(0, Math.trunc(e.xpReward * ((rpg.getPartyXpMul && rpg.getPartyXpMul()) || 1) * ((rpg.getRewardMultipliers && rpg.getRewardMultipliers().xp) || 1))) + ' XP', 'xp');
     // Hound loot is granted directly (no pouch), so its loot line stays as a toast, without the old "defeated · +XP" part.
-    ui.toast('Looted: ' + formatCoin(creditedCopper) + (got.length ? ' · ' + got.join(', ') : ''));
+    ui.toast(formatCoin(creditedCopper) + (got.length ? ' · ' + got.join(', ') : ''), 'Looted');
   }
 
   // ---------- boss attacks on players ----------
