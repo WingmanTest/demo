@@ -57,7 +57,7 @@ export class Input {
     this.buildCluster(); this.bindStick(); this.bindSwipe(); this.bindDialogueStick();
     // no scroll / pinch / long-press callouts
     // Scrollable overlays (Bag/Stats drawer, NPC dialogue, travel map) keep native iOS scrolling: never cancel their touches.
-    const inScrollable = (e) => { const t = e.target; return !!(t && t.closest && t.closest('#rsDrawer, #rsDlg, #rsq, #svDlg, #cfDlg, #nmMap, #socialSheet, #mmoChatFull')); };
+    const inScrollable = (e) => { const t = e.target; return !!(t && t.closest && t.closest('#lootPanel, #rsDrawer, #rsDlg, #rsq, #svDlg, #cfDlg, #nmMap, #socialSheet, #mmoChatFull')); };
     document.addEventListener('touchmove', (e) => { if (inScrollable(e)) return; e.preventDefault(); }, { passive: false });
     document.addEventListener('touchstart', (e) => { if (e.touches.length > 1 && !inScrollable(e)) e.preventDefault(); }, { passive: false });
     ['gesturestart', 'gesturechange', 'gestureend', 'contextmenu', 'selectstart', 'dragstart'].forEach((t) => document.addEventListener(t, (e) => { if (inScrollable(e)) return; e.preventDefault(); }));

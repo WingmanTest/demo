@@ -12,7 +12,7 @@ import { dressRoad } from './encounter15.js?v=21crowd';
 import * as THREE from 'three';
 import { bus } from 'sh/events';
 import { CFG } from 'sh/config';
-import { formatCoin } from 'sh/rpg';
+import {createLoot} from './loot.js?v=1';
 import { getMergedEnemyKinds, getAllCamps, getAllSafeSpots } from 'sh/zone_templates';
 import { createConditionSystem, createHazardManager, isInterruptSkill } from 'sh/ow_conditions';
 import { createGearPerks, getItemPerk } from 'sh/gear_perks';
@@ -316,7 +316,9 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
 
   // ---------- loot pouches ----------
   const pouches = [];
-  function dropPouch(e) {
+  const loot = createLoot({rpg, skills, player, input, camera, ui, emit, engaged, radius: LOOT_PICKUP_R});
+  const lootPouch = p => loot.collect([p]);
+  function dropPouch(e, secured) {
     const copper = ri(e.copperRange[0], e.copperRange[1]);
     const items = [];
     for (const l of e.lootTable) if (Math.random() < l.chance) {
@@ -329,21 +331,11 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     add(g, new THREE.CylinderGeometry(0.07, 0.11, 0.1, 6), PM.sack, 0, 0.4, 0);
     add(g, new THREE.CylinderGeometry(0.09, 0.09, 0.03, 8), PM.coin, 0.2, 0.03, 0.12);
     add(g, new THREE.SphereGeometry(0.55, 10, 8), PM.sackGlow, 0, 0.25, 0);
-    const p = { g, x: e.x, z: e.z, copper, items, t: 0, from: e.name, level: e.level };
-    pouches.push(p);
-    emit('lootDrop', { enemy: e, pouch: p, copper, items: items.slice(), position: { x: e.x, z: e.z } });
+    const p = { g, x: e.x, z: e.z, copper, items, t: 0, from: e.name, level: e.level, secured };
+    loot.add(p, pouches, LOOT_LIFE);
+    emit('lootDrop', { enemy: e, pouch: p, copper, items: items.map(it=>({...it})), position: { x: e.x, z: e.z } });
     return p;
   }
-  function lootPouch(p) {
-    const i = pouches.indexOf(p); if (i < 0) return;
-    pouches.splice(i, 1); root.remove(p.g);
-    const credited = rpg.addLootCoin ? rpg.addLootCoin(p.copper) : (rpg.addCoin(p.copper), p.copper);
-    const got = [];
-    for (const it of p.items) { const n = rpg.addItem(it.id, it.qty); if (n > 0) { const d = rpg.getItem(it.id); got.push((n > 1 ? n + 'x ' : '') + d.name); } }
-    ui.toast(formatCoin(credited) + (got.length ? ' · ' + got.join(', ') : ''), 'Looted');
-    emit('loot', { pouch: p, copper: credited, items: p.items.slice() });
-  }
-
   // ---------- damage resolution ----------
   // ---------- multiplayer sync (mp.js wires this through api.setNet) ----------
   // The room's master client simulates every open-world enemy and broadcasts snapshots ~8 Hz. Other clients render those
@@ -452,18 +444,20 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     e.rewarded = true;
     rpg.addXp(e.xpReward, { combat: true });
     fct(e.x, e.height + 0.7, e.z, '+' + Math.max(0, Math.trunc(e.xpReward * ((rpg.getPartyXpMul && rpg.getPartyXpMul()) || 1) * ((rpg.getRewardMultipliers && rpg.getRewardMultipliers().xp) || 1))) + ' XP', 'xp');
+    let secured=null;
     if (e.signatureDrop) {
       const duoCleared = !e.duoGroup || !enemies.some((p) => p !== e && p.duoGroup === e.duoGroup && p.alive);
       if (duoCleared && !rpg.owns(e.signatureDrop)) {
         const added = rpg.addItem(e.signatureDrop, 1);
         if (added > 0) {
+          secured=e.signatureDrop;
           const it = rpg.getItem(e.signatureDrop);
           const pk = getItemPerk(e.signatureDrop);
           ui.toast('Boss Drop: ' + (it ? it.name : e.signatureDrop) + (pk ? ' — ' + pk.title : ''));
         }
       }
     }
-    dropPouch(e);
+    dropPouch(e, secured);
     return true;
   }
   function remoteKill(e, by, x, z) {
@@ -1188,8 +1182,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     for (let i = pouches.length - 1; i >= 0; i--) {
       const p = pouches[i]; p.t += dt;
       p.g.rotation.y = t * 1.2; p.g.position.y = gy(p.x, p.z) + 0.05 + Math.sin(t * 3) * 0.05;
-      if (p.t > LOOT_LIFE) { root.remove(p.g); pouches.splice(i, 1); continue; }
-      if (player.alive && !recoverPending && Math.hypot(p.x - player.x, p.z - player.z) <= LOOT_PICKUP_R && p.t > 0.5) lootPouch(p);
+      if (p.t > LOOT_LIFE) loot.remove(p);
     }
   }
 
@@ -1321,7 +1314,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
 
   const api = {
     update, on, registerEnemyRenderer, spawnDynamicEnemy, removeDynamicEnemy, engaged, onAttack, onSkill, slotSkill,
-    enemies, camps: CAMPS, kinds: KINDS, pouches, lootPouch, safeSpots: SAFE_SPOTS, gearPerks,
+    enemies, camps: CAMPS, kinds: KINDS, pouches, lootPouch, loot, safeSpots: SAFE_SPOTS, gearPerks,
     getMiniBosses: () => enemies.filter((e) => e.miniBoss && !e.noRespawn).map((e) => ({
       id: e.id, name: e.name, place: e.place || '', x: e.home.x, z: e.home.z, level: e.level,
       kind: 'mini', alive: e.alive, timed: false, respawnInSec: e.alive ? 0 : Math.max(0, Math.ceil(e.respawnIn)),

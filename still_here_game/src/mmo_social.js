@@ -7,7 +7,7 @@
 // soc_pacc (invite accepted), soc_pdec (invite declined), soc_pleave (left the party). Older clients ignore unknown "k" values.
 // Exposed at window.__game.social.
 
-import { partyGuide, condition } from './partyGuide.js?v=1';
+import { partyGuide, condition } from './partyGuide.js?v=2loot';
 import { bus } from 'sh/events';
 import { CFG } from 'sh/config';
 

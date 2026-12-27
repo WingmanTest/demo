@@ -658,7 +658,9 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     add(new THREE.CylinderGeometry(0.08, 0.13, 0.12, 6), M.sack, 0, 0.48, 0);
     add(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 8), M.coin, 0.22, 0.03, 0.12);
     add(new THREE.SphereGeometry(0.7, 10, 8), M.sackGlow, 0, 0.3, 0);
-    pouches.push({ g, x: px, z: pz, copper, items, t: 0 });
+    const pouch = {g, x:px, z:pz, copper, items:items.map(it=>({...it})), t:0, from:BCFG.name, boss:true};
+    owCombat.loot.add(pouch, pouches, 180);
+    return pouch;
   }
   function rollLoot() {
     const r = Math.random(); let acc = 0;
@@ -684,22 +686,13 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
         ui.toast((it ? it.name : BCFG.signatureDrop) + (pk ? ' — ' + pk.title : ''), 'Boss drop');
       }
     }
-    dropPouch(copper, items);
+    const pouch = dropPouch(copper, items);
     let quest = null;
     if (BCFG.id === 'ow_boss_cullane_grist' && storyVein && storyVein.completeGrist) quest = storyVein.completeGrist();
     if (typeof onBossKilled === 'function') { try { quest = onBossKilled(BCFG.id) || quest; } catch (e) {} }
     try { bus.emit('owBoss:killed', { id: BCFG.id, name: BCFG.name, place: PLACE }); } catch (e) {}
-    lastReward = { xp: BCFG.xp, copper, items, signatureDrop: sigAwarded, quest, t: time };
+    pouch.reward = lastReward = { xp: BCFG.xp, copper, items, signatureDrop: sigAwarded, quest, t: time };
     return true;
-  }
-  function lootPouch(p) {
-    const i = pouches.indexOf(p); if (i < 0) return;
-    pouches.splice(i, 1); root.remove(p.g);
-    const credited = rpg.addLootCoin ? rpg.addLootCoin(p.copper) : (rpg.addCoin(p.copper), p.copper);
-    const got = [];
-    for (const it of p.items) { const n = rpg.addItem(it.id, it.qty); if (n > 0) { const d = rpg.getItem(it.id); got.push((n > 1 ? n + '× ' : '') + d.name); } }
-    ui.toast(formatCoin(credited) + (got.length ? ' · ' + got.join(', ') : ''), 'Boss pouch');
-    if (lastReward) lastReward.looted = { copper: credited, items: p.items.slice() };
   }
   // adds: normal co-op credit (damage or within 40 m), normal Lv 5 hound pouch through ow_combat's pouch list is not shared, so grant directly
   function killAdd(e) {
@@ -1266,8 +1259,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     if (online && isAuth() && snapT >= 0.125) { snapT = 0; if (!mp.remotes || mp.remotes.size) pushSnap(); }
     for (let i = pouches.length - 1; i >= 0; i--) {
       const p = pouches[i]; p.t += dt; p.g.rotation.y = time * 1.2; p.g.position.y = gy(p.x, p.z) + 0.05 + Math.sin(time * 3) * 0.05;
-      if (p.t > 180) { root.remove(p.g); pouches.splice(i, 1); continue; }
-      if (player.alive && Math.hypot(p.x - player.x, p.z - player.z) <= 4.5 && p.t > 0.5) lootPouch(p);
+      if (p.t > 180) owCombat.loot.remove(p);
     }
     updateVisuals(dt);
   }

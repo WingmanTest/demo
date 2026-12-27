@@ -404,7 +404,7 @@ async function boot() {
         else if (e.type === 'skill' && owCombat) { owCombat.onSkill(e.id); }   // open world: real skills from skills.js
         else if (e.type === 'skill') { if (player.useSkill(e.id, ctx) && time - lockedToastT > 6) { lockedToastT = time; ui.toast('Skill slots are placeholders: they target and close in, kits come later'); } }
         else if (e.type === 'dodge') { if (player.pressDodge(e.dx, e.dz)) ui.hideHint(); }
-        else if (e.type === 'tap') { if (!(social && social.onWorldTap && social.onWorldTap(e.x, e.y)) && !quest.onTap(e.x, e.y)) targeting.tapLock(e.x, e.y, player, foes, camera); }   // tapping another player opens the Whisper / Invite pill (mmo_social.js)
+        else if (e.type === 'tap') { if (!(social && social.onWorldTap && social.onWorldTap(e.x, e.y)) && !quest.onTap(e.x, e.y) && !owCombat?.loot.onTap(e.x,e.y)) targeting.tapLock(e.x, e.y, player, foes, camera); }   // tapping another player opens the Whisper / Invite pill (mmo_social.js)
       }
       player.update(dt, input, ctx);
       foes.update(dt, ctx);
@@ -448,6 +448,7 @@ async function boot() {
     if (roamersCaches) roamersCaches.update(dt);
     if (coop) coop.update(dt);
     if (corrickFill) corrickFill.update(dt, time);
+    owCombat?.loot.update(dt, talking || navMap?.isOpen() || roadStops?.dialogueOpen());
     for (const f of foes.list) {
       const b = bars.get(f); if (!b) continue;   // open-world enemies draw their own nameplates (ow_combat.js)
       if (f.targetable || f.state === 'rising') { camera.worldToScreen(f.x, level.terrainY(f.x, f.z) + f.height + 0.45, f.z, sc); b.fill.style.width = (100 * f.hp / f.maxHp) + '%'; ui.place(b.el, sc.x, sc.y, sc.vis && f.state !== 'rising'); }

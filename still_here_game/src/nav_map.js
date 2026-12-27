@@ -1,4 +1,4 @@
-import { bearing, condition } from './partyGuide.js?v=1';
+import { bearing, condition } from './partyGuide.js?v=2loot';
 import {atlas,regionAt} from './atlas20.js?v=2';
 import {STOPS} from 'sh/road_stops';
 // Still Here: top-left town compass arrow + zoomable travel map (open world only).

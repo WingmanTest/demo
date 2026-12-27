@@ -1,6 +1,6 @@
-import {createBag} from './bag.js?v=20finish';
+import {createBag} from './bag.js?v=21loot';
 import {bus} from 'sh/events';
-import {visualItem} from './forms.js?v=19';
+import {itemView} from './items.js?v=1';
 import {wardrobe} from './world.js?v=19';
 import {outfit,showHelm,toggleHelm} from './appearance19.js?v=1';
 import * as T from 'three';
@@ -17,13 +17,9 @@ host.id='gear20';
 const view=host.attachShadow({mode:'open'});
 view.innerHTML=layout;
 const $=s=>view.querySelector(s),stage=$('#stage'),fields=['shoulders','trinket','chest','wrists','feet','weapon'];
-const data={shoulders:0,jerkin:1,boots:2,hammer:3,wrists:4,lantern_charm:5,otis_sword:6,peatcutter_axe:7,corded_girdle:8,grist_iron_knife:6};
-const original={weapon:'hammer',chest:'jerkin',shoulders:'shoulders',wrists:'wrists',feet:'boots',trinket:'lantern_charm'};
+const {tile,visual,itemLabel,comparison,original}=itemView(rpg,skills);
 const DEFAULT_YAW=.105;
 let slot='weapon',pick=null,tab='Gear',yaw=DEFAULT_YAW,zoom=false,ready=false,timer,active=false,frameId=0;
-const visual=id=>visualItem(id,skills);
-// Burden's starter uses a legacy sword ID. Follow the skill engine without changing the save.
-const itemLabel=id=>id==='otis_sword'&&visual(id)==='hammer'?'Burden Hammer':ITEMS[id]?.name;
 const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,40),root=new T.Group();
 scene.add(root);
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:"low-power"});
@@ -34,10 +30,6 @@ sun(-3,5,4,0xffe2c3,2.5);sun(3,3,-3,0xc5dfff,5.2);sun(3,1,2,0xcecdff,.67);
 
 let mixer,avatar,dress,hammer,stances,equippedWeapon;
 const mark=(s)=>{clearTimeout(timer);const span=document.createElement('span');span.textContent=s;$('#note').replaceChildren(span);timer=setTimeout(()=>$('#note').innerHTML='',1600)};
-function tile(id,empty=false){
- if(visual(id)==='spear')return '<i class="tile"><svg aria-hidden="true" viewBox="0 0 64 64" style="width:100%;background:#100e14"><path d="M7 57L40 24" stroke="#bb7952" stroke-width="5"/><path d="M10 55L39 26" stroke="#573324" stroke-width="2"/><path d="M7 52L12 57M29 30L34 35M33 26L38 31" stroke="#e1b772" stroke-width="3"/><path fill="#a2a7b4" stroke="#dde1e3" d="M28 23L39 10L59 5L39 18ZM41 36L54 25L59 5L46 25Z"/><path fill="#6ed5be" d="M35 29L40 19L52 12L45 24Z"/></svg></i>';
- const n=data[visual(id)]??data[original[ITEMS[id]?.slot]]??0;return '<i class="tile '+(empty?'empty':'')+'"><i class="icon" style="--x:'+(n%3*50)+'%;--y:'+Math.floor(n/3)*50+'%"></i></i>';
-}
 function fit(){
  const eq=outfit(rpg,skills);
  equippedWeapon=eq.weapon;
@@ -86,18 +78,6 @@ function animate(t){
  if(!active)return;
  if(ready&&tab==='Gear'&&!document.hidden&&t-last>=33)draw(t);
  frameId=requestAnimationFrame(animate);
-}
-function comparison(id) {
- const next=rpg.previewEquip(id), result=[];
- if(!next)return result;
- const now=rpg.getStats();
- for(const [key,title] of Object.entries({attack:'Attack',defense:'Defense',maxHp:'Max HP',critChance:'Crit'})){
-   const fmt=n=>key==='critChance'?+(n*100).toFixed(2)+'%':String(n);
-   if(fmt(next[key])!==fmt(now[key]))result.push({
-     text:title+' '+fmt(now[key])+' → '+fmt(next[key]), gain:next[key]>now[key]
-   });
- }
- return result;
 }
 const bag=createBag(tile,visual,itemLabel,player,comparison);
 function drawList(){

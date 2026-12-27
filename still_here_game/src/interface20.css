@@ -316,3 +316,63 @@ body.world20 #mmoParty .pm:has(.ft) .n span {display:none}
 body.world20 #mmoParty .pm button.ft {position:absolute;right:3px;top:3px;margin:0;width:45px;height:calc(100% - 6px);padding:2px;font:600 10px/1.2 system-ui,sans-serif;white-space:normal}
 body.world20 #mmoParty .pm:has(.ft) .d {gap:2px;font-size:9px}
 body.world20 #mmoParty .pm:has(.ft) .d strong {font-weight:600}
+
+/* Personal field loot */
+#nearLoot,#lootPanel {color:#f3e7ce;font:14px Georgia,serif;border:1px solid var(--frame);border-radius:2px;background:var(--ink20);box-shadow:var(--inlay)}
+#nearLoot:not([hidden]) {
+  position:fixed;bottom:calc(var(--sab) + 98px);left:calc(var(--sal) + 12px);z-index:14;
+  display:flex;align-items:center;gap:8px;padding:6px 16px 6px 9px;text-align:left;min-height:51px;
+  background:linear-gradient(115deg,#3f2e20,#18161afa 72%);border-color:#d2ae70;touch-action:manipulation
+}
+#nearLoot svg {width:30px}
+#nearLoot small,#lootPanel small {display:block;font:500 11px/1.35 system-ui,sans-serif;color:var(--brass)}
+#lootPanel {
+  position:fixed;inset:var(--sat) var(--sar) var(--sab) var(--sal);margin:auto;
+  width:min(388px,calc(100vw - 26px - var(--sal) - var(--sar)));max-width:none;
+  max-height:calc(100dvh - 32px - var(--sat) - var(--sab));padding:0;
+  background:radial-gradient(ellipse at 75% 0,#39272a70,transparent 58%),linear-gradient(130deg,#20212b,#0f1016 55%,#1e1a1f);
+  box-shadow:var(--inlay),0 16px 56px #000c;overflow:hidden;text-align:left
+}
+#lootPanel[open] {display:flex;flex-direction:column}
+#lootPanel::backdrop {background:rgba(4,5,10,.62)}
+#lootPanel * {box-sizing:border-box}
+#lootPanel button {border:1px solid #78644e;color:inherit;background:#1e1f26;touch-action:manipulation;border-radius:2px;cursor:pointer}
+#lootPanel button:active:not(:disabled),#nearLoot:active {filter:brightness(1.4)}
+#lootPanel button:disabled {opacity:.45}
+#lootPanel header {display:flex;align-items:center;gap:16px;padding:18px 12px 15px 23px;background:linear-gradient(114deg,#422c27aa,#291d27aa 42%,#171820);border-bottom:1px solid #8f744c}
+#lootPanel header i {display:grid;place-items:center;transform:rotate(45deg);width:36px;height:36px;flex:none;border:1px solid #c49a5b;background:#16141a;box-shadow:var(--inlay)}
+#lootPanel header svg {width:33px;transform:rotate(-45deg)}
+#lootPanel header small {font-size:10px;text-transform:uppercase;letter-spacing:.19em}
+#lootPanel h2 {margin:3px 0 0;font:normal 21px/1.12 Georgia,serif;overflow-wrap:anywhere}
+#lootPanel .lpClose {margin-left:auto;flex:none;width:44px;height:44px;color:var(--brass);font:24px Georgia,serif;border:0;background:none}
+#lootPanel .lpMeta {display:flex;justify-content:space-between;gap:5px;margin:0 15px;padding:11px 0;color:#ccc3b4;font:11px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#lootPanel .lpScroll {display:flex;flex-direction:column;min-height:0;padding:0 14px}
+#lootPanel .lpRows {display:grid;gap:4px;min-height:52px;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-color:#87734e #0b0c11;scrollbar-width:thin}
+#lootPanel .lpRow {display:flex;align-items:center;text-align:left;gap:10px;min-height:56px;padding:6px 12px 6px 7px;background:#0c0e14c9;border-color:#4a4239;touch-action:pan-y}
+#lootPanel .lpRow[aria-pressed=true] {border-color:#d3ad6c;box-shadow:inset 3px 0 #e7be79;background:linear-gradient(97deg,#463527,#252127 75%)}
+#lootPanel .lpRow b {font:normal 15px/1.2 Georgia,serif}
+#lootPanel .lpRow strong {margin-left:auto;color:#efce8d;white-space:nowrap;font:600 13px system-ui,sans-serif}
+#lootPanel .lpArt {width:42px;height:42px;flex:none;position:relative;border:1px solid #796545;background:radial-gradient(#3e2e29,#0b0c11)}
+#lootPanel .lpArt svg {display:block;width:100%;height:100%}
+#lootPanel .icon {position:absolute;inset:0;background:url(../assets/gear20/icons.webp) var(--x) var(--y)/300% 300% no-repeat}
+#lootPanel section {flex:none;max-height:23dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;margin-top:10px;padding:12px 10px 8px;border-top:1px solid #6a563e;background:linear-gradient(#090a0eb0,transparent);font:12px/1.45 system-ui,sans-serif}
+#lootPanel section b {display:block;font-weight:500;color:#e4d0ac}
+#lootPanel section span {display:inline-block;margin:4px 12px 0 0;font-variant-numeric:tabular-nums}
+#lootPanel section p {margin:4px 0;color:#bcb7b3}
+#lootPanel .lpGain,#lootPanel .lpNote {color:#97d5b0}
+#lootPanel .lpLoss {color:#ffa689}
+#lootPanel .lpNote:not(:empty) {margin:5px 16px;font:12px system-ui,sans-serif}
+#lootPanel label {display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;font:12px system-ui,sans-serif;color:#d9cdb7}
+#lootPanel input {color-scheme:dark;width:17px;height:17px;margin:0;accent-color:#cdab71}
+#lootPanel footer {display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 14px 15px}
+#lootPanel footer button {min-height:46px;font:15px Georgia,serif;box-shadow:var(--inlay)}
+#lootPanel footer .lpAll {background:linear-gradient(#893b38,#491d22);border-color:#c19157;color:#fff0cc}
+@media(max-width:350px),(max-height:660px) {
+  #lootPanel header {padding:9px 5px 9px 19px}
+  #lootPanel h2 {font-size:18px}
+  #lootPanel .lpRow {min-height:48px;padding:4px 7px}
+  #lootPanel .lpArt {width:36px;height:36px}
+  #lootPanel .lpMeta {font-size:10px}
+}
+
+#lootPanel .lpSecured:not(:empty) {color:#b8dbbe;margin:0 14px 9px;padding:8px 10px;border-left:2px solid #90ae8c;background:#20383180;font:12px/1.35 system-ui,sans-serif}
