@@ -7,6 +7,7 @@
 // soc_pacc (invite accepted), soc_pdec (invite declined), soc_pleave (left the party). Older clients ignore unknown "k" values.
 // Exposed at window.__game.social.
 
+import { partyGuide, condition } from './partyGuide.js?v=1';
 import { bus } from 'sh/events';
 import { CFG } from 'sh/config';
 
@@ -619,7 +620,10 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
         break;
       }
       case 'soc_pleave': {
-        if (partyId && d.p === partyId) { pushLog({ sys: true, text: (clean(d.n, NAME_MAX) || nameOf(nr)) + ' left the party.', t: Date.now() }); toast((clean(d.n, NAME_MAX) || nameOf(nr)) + ' left the party'); }
+        if (partyId && d.p === partyId && isPartyNr(nr)) {
+          meta.get(nr).partyId = '';
+          renderParty();
+          pushLog({ sys: true, text: (clean(d.n, NAME_MAX) || nameOf(nr)) + ' left the party.', t: Date.now() }); toast((clean(d.n, NAME_MAX) || nameOf(nr)) + ' left the party'); }
         break;
       }
       default: break;
@@ -697,7 +701,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   }
   // "Track [Name]": lock the top-left 3D compass arrow (green + distance) onto the party member and close any open sheet/map.
   function trackMember(nr) {
-    const r = remotes().get(nr); if (!r || !navMap || !navMap.setTrack) return false;
+    const r = remotes().get(nr); if (!r?.have || !isPartyNr(nr) || !navMap?.setTrack) return false;
     const ok = navMap.setTrack({ name: nameOf(nr), x: r.x, z: r.z, partyNr: nr });
     closeSheets();
     toast('Tracking ' + nameOf(nr));
@@ -752,6 +756,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     return b;
   }
   const partyRows = new Map();
+  const guide = partyGuide({player,camera,strip:partyEl,navMap,format:fmtDist});
   let nextStrip = 0;
   function updateMember({ nr, r, m }) {
     const row = partyRows.get(nr);
@@ -774,15 +779,15 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   }
   function renderParty() {
     const mem = partyMembers();
-    const trk = navMap && navMap.getState ? navMap.getState().tracking : null;
+    const tracked = navMap?.trackedParty();
     const away = partyId ? remoteParty() : [];
     partyEl.classList.toggle('on', mem.length > 0 || away.length > 0);
     btn.classList.toggle('inparty', mem.length > 0 || away.length > 0);
-    const sig = away.map((m) => 'A' + [m.id, m.name, m.level, m.map, m.zone, m.room].join(':')).join('|') + '#' + mem.map(({ nr, r, m }) => [nr, nameOf(nr), m.level, trk && trk.partyNr === nr ? 1 : 0, r.have && farInSameMap(r.x, r.z) ? 1 : 0].join(':')).join('|');
+    const sig = away.map((m) => 'A' + [m.id, m.name, m.level, m.map, m.zone, m.room].join(':')).join('|') + '#' + mem.map(({ nr, r, m }) => [nr, nameOf(nr), m.level, tracked === nr ? 1 : 0, r.have && farInSameMap(r.x, r.z) ? 1 : 0].join(':')).join('|');
     if (sig === stripSig) { mem.forEach(updateMember); return; }
-    stripSig = sig; partyEl.innerHTML = ''; partyRows.clear();
+    stripSig = sig; guide.resize(); partyEl.innerHTML = ''; partyRows.clear();
     for (const { nr, r, m } of mem) {
-      const d = document.createElement('div'); d.className = 'pm' + (trk && trk.partyNr === nr ? ' trk' : ''); d.dataset.nr = nr;
+      const d = document.createElement('div'); d.className = 'pm' + (tracked === nr ? ' trk' : ''); d.dataset.nr = nr;
       const n = document.createElement('div'); n.className = 'n';
       const b = document.createElement('b'); b.textContent = '\u2605 ' + nameOf(nr); const l = document.createElement('span'); l.textContent = 'Lv ' + m.level;
       n.append(b, l);
@@ -861,24 +866,31 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     if (partyId && hadParty && !partyMembers().length && !remoteParty().length && gone.size === 0 && beaconSettled && performance.now() / 1000 - lastAwayT > 15) { partyId = ''; saveParty(); hadParty = false; }   // everyone left / disconnected
     if (inviteIn && (now > inviteIn.until || !remotes().has(inviteIn.nr))) { inviteIn = null; showInvite(); }
 
+    if (now >= nextStrip) { nextStrip = now + .1; renderParty(); }
+    guide.begin(now, !partyId || sheetOpen || fullOpen || navMap?.isOpen() || player.locked);
     // nameplates (replace the default remote label in the open world)
     for (const [nr, r] of remotes()) {
       if (r.lbl) r.lbl.style.display = 'none';
       const p = plateFor(nr);
       if (!r.have) { p.el.style.display = 'none'; continue; }
       const d = Math.hypot(r.x - player.x, r.z - player.z);
-      const fade = d <= 30 ? 1 : Math.max(0, 1 - (d - 30) / 35);
-      if (fade <= 0.02) { if (p.el.style.display !== 'none') p.el.style.display = 'none'; continue; }
-      const m = meta.get(nr);
       const party = isPartyNr(nr);
-      const txt = (party ? '\u2605 ' : '') + (m && m.name ? m.name : r.name) + ' \u00b7 Lv ' + (m ? m.level : '?');
+      const state = party ? condition(r.state) : '';
+      const edge = party && guide.add(nr,r,nameOf(nr),d,d<40 ? gy(r.x,r.z) : 0);
+      const fade = d <= 30 ? 1 : Math.max(0, 1 - (d - 30) / 35);
+      if (edge || fade <= 0.02) { if (p.el.style.display !== 'none') p.el.style.display = 'none'; continue; }
+      const m = meta.get(nr);
+      if (p.el.dataset.state !== state) p.el.dataset.state = state;
+      const txt = (state === 'Downed' ? '✚ ' : state === 'Dead' ? '† ' : party ? '★ ' : '') + nameOf(nr)
+        + (state ? ' · ' + state + ' · ' + fmtDist(d) : ' · Lv ' + (m ? m.level : '?'));
       if (p.tx.textContent !== txt) p.tx.textContent = txt;
       p.el.classList.toggle('party', party);
-      const hp = m ? m.hp : r.hp, mhp = m ? m.maxHp : r.maxHp;
+      const hp = r.hp, mhp = r.maxHp;
       const wPct = Math.round(100 * Math.max(0, Math.min(1, hp / (mhp || 1)))) + '%';
       if (p.hpEl.style.width !== wPct) p.hpEl.style.width = wPct;
       placeOver(p.el, r.x, r.z, HEAD + 0.42, 0, fade);
     }
+    guide.finish();
     for (const [nr, p] of plates) if (!remotes().has(nr)) p.el.style.display = 'none';
 
     // speech bubbles
@@ -895,7 +907,6 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
 
     placePill();
     beaconTick(dt);
-    if (now >= nextStrip) { nextStrip = now + .1; renderParty(); }
     const bdg = btn.querySelector('.bdg'); bdg.classList.toggle('on', !!inviteIn);
     sheetT -= dt; if (sheetOpen && sheetT <= 0) { sheetT = 0.5; renderSheet(); }
   }
@@ -906,7 +917,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     for (const [nr, r] of remotes()) {
       if (!r.have) continue;
       const m = meta.get(nr);
-      out.push({ nr, name: m && m.name ? m.name : r.name, level: m ? m.level : null, x: r.x, z: r.z, party: isPartyNr(nr) });
+      out.push({ nr, name: m && m.name ? m.name : r.name, level: m ? m.level : null, x: r.x, z: r.z, party: isPartyNr(nr), state: r.state });
     }
     return out;
   }

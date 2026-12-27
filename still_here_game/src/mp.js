@@ -8,7 +8,7 @@ import { bus } from 'sh/events';
 import { netHooks } from 'sh/enemies';
 import { dmgNumber } from 'sh/combat';
 import { Net, EV } from 'sh/net';
-import { RemotePlayer, Stream, PSTATE } from 'sh/remote';
+import { RemotePlayer, Stream, PSTATE, crowdFeet } from 'sh/remote';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const $ = (id) => document.getElementById(id);
@@ -25,14 +25,21 @@ export class Multiplayer {
     Object.assign(this, g);   // gfx, level, camera, ui, player, foes, tele, quest, death, ctx, qs, getBurden
     const N = CFG.net;
     this.net = new Net(this.qs, { openWorld: !!g.openWorld }); this.net.name = pickName(this.qs);
+    this.feet = g.openWorld ? crowdFeet(g.gfx, this.net.maxPlayers) : null;
     this.remotes = new Map(); this.foeStream = new Stream(); this.authority = true;
     this.players = [this.player]; this.ctx.players = this.players; this.ctx.pickTarget = (f) => this.pickTarget(f);
     this.sk = { n: 0, id: 'c1' }; this.lastSent = null; this.lastSendT = 0; this.lastFoeT = 0; this.sc = { x: 0, y: 0, vis: false };
     this.statT = 0; this.chip = $('netstat'); this.joinedOnce = false; this.stats = { sentP: 0, sentF: 0, recvP: 0, recvF: 0, hitsSent: 0, hitsApplied: 0 };
-    bus.on('skillUsed', (d) => { this.sk.n = (this.sk.n + 1) & 255; this.sk.id = d.id; });
+    // In the overworld the optional lunge can be skipped during a dodge.
+    // Only an accepted cast should advance the sequence, exactly once.
+    bus.on('skillUsed', (d) => {
+      if (!this.openWorld) { this.sk.n = (this.sk.n + 1) & 255; this.sk.id = d.id; }
+    });
     // open-world casts: remember the real skill id, its target and the enemies it hit, so other clients can draw the same effect
     bus.on('owCombat:skillCast', (d) => {
-      if (!d) return;
+      if (!this.openWorld || !d) return;
+      this.sk.n = (this.sk.n + 1) & 255;
+      this.sk.id = d.slot;
       this.sk.real = d.skillId || '';
       this.sk.tx = d.target && Number.isFinite(d.target.x) ? r2(d.target.x) : null;
       this.sk.tz = d.target && Number.isFinite(d.target.z) ? r2(d.target.z) : null;
@@ -80,7 +87,7 @@ export class Multiplayer {
 
   addRemote(a) {
     if (!a || a.actorNr === this.net.myNr || this.remotes.has(a.actorNr)) return this.remotes.get(a && a.actorNr);
-    const r = new RemotePlayer({ gfx: this.gfx, level: this.level, ui: this.ui, tele: this.tele, makeBurden: () => this.makeBurden(), onHurt: (rp, d, x, z, k) => this.net.send(EV.MSG, { k: 'hurt', d, x: r2(x), z: r2(z), n: k || 0 }, rp.nr) }, a.actorNr, a.name);
+    const r = new RemotePlayer({ feet: this.feet, social: this.socialLabels, gfx: this.gfx, level: this.level, ui: this.ui, tele: this.tele, makeBurden: () => this.makeBurden(), onHurt: (rp, d, x, z, k) => this.net.send(EV.MSG, { k: 'hurt', d, x: r2(x), z: r2(z), n: k || 0 }, rp.nr) }, a.actorNr, a.name);
     this.remotes.set(a.actorNr, r); this.players.push(r); return r;
   }
   removeRemote(nr) {
@@ -152,7 +159,7 @@ export class Multiplayer {
         if (data.g19 !== undefined) this.getBurden()?.fitPeer?.(r.rig,data.g19);
       }
     } else if (code === EV.FOES) {
-      if (this.authority || nr !== this.net.masterNr) return;
+      if (this.openWorld || this.authority || nr !== this.net.masterNr) return;
       this.stats.recvF++; this.foeStream.sample(data.ts, now);
       const F = data.f, L = this.foes.list;
       for (let i = 0; i < F.length && i < L.length; i++) L[i].netPush(data.ts, F[i]);
@@ -193,6 +200,10 @@ export class Multiplayer {
     return l.a !== (p.atk.n & 255) || l.d !== (p.animN.dodge & 255) || l.n !== (p.animN.hit & 255) || l.k !== this.sk.n || l.tp !== ((p.tpN || 0) & 255) || l.s !== Math.max(0, PSTATE.indexOf(p.state));
   }
   sendFoes(now) {
+    // This is the prologue FoeManager protocol. In the overworld the
+    // corresponding netPush handlers are no-ops. ow_snap and ow_b_*
+    // already carry the enemies, including their casts and hit points.
+    if (this.openWorld) return;
     this.lastFoeT = now; this.stats.sentF++;
     this.net.send(EV.FOES, { ts: now, f: this.foes.list.map((f) => f.netState()) });
   }
@@ -200,20 +211,28 @@ export class Multiplayer {
   // ---------------------------------------------------------------- per frame
   // before the simulation: remote players + replica clocks
   pre(dt) {
+    this.poseDt = dt;
     if (!this.net.online) return;
     const now = performance.now() / 1000;
     for (const r of this.remotes.values()) r.update(dt, now, this.ctx);
-    if (!this.authority) { const rt = this.foeStream.rt(now, CFG.net.interpDelay); for (const f of this.foes.list) f.netRt = rt; }
+    if (!this.openWorld && !this.authority) { const rt = this.foeStream.rt(now, CFG.net.interpDelay); for (const f of this.foes.list) f.netRt = rt; }
   }
+  present(sight) {
+    if (!this.feet) return;
+    this.feet.reset();
+    for (const r of this.remotes.values()) r.present(this.poseDt, sight);
+    this.feet.finish();
+  }
+
   // after the simulation: send, torch for the nearest remote, nameplates, status chip
   post(dt, time) {
     const net = this.net, now = performance.now() / 1000, N = CFG.net, p = this.player;
     this.statT -= dt; if (this.statT <= 0) { this.statT = 0.5; net.checkMaster(); this.setChip(net.status); }
     if (!net.online) { this.gfx.updateTorch2(time, false, 0, 0, 0, 0); return; }
     if (now - this.lastSendT >= 1 / N.sendHz - 0.004 || (this.discreteChanged() && now - this.lastSendT > 0.025)) this.sendPlayer(now);
-    if (this.authority && this.remotes.size && now - this.lastFoeT >= 1 / N.foeHz - 0.004) this.sendFoes(now);
+    if (!this.openWorld && this.authority && this.remotes.size && now - this.lastFoeT >= 1 / N.foeHz - 0.004) this.sendFoes(now);
     let near = null, nd = 1e9;
-    for (const r of this.remotes.values()) { if (!r.have) continue; const d = Math.hypot(r.x - p.x, r.z - p.z); if (d < nd) { nd = d; near = r; } r.placeLabel(this.camera, this.ui, this.sc, p.x, p.z); }
+    for (const r of this.remotes.values()) { if (!r.have) continue; const d = Math.hypot(r.x - p.x, r.z - p.z); if (d < nd) { nd = d; near = r; } if (!this.socialLabels) r.placeLabel(this.camera, this.ui, this.sc, p.x, p.z); }
     if (near && nd < 30) this.gfx.updateTorch2(time, true, near.x, this.level.terrainY(near.x, near.z), near.z, near.yaw); else this.gfx.updateTorch2(time, false, 0, 0, 0, 0);
   }
 

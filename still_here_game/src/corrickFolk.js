@@ -103,12 +103,16 @@ export function corrickFolk(gfx,world,level,root,entries,stops){
       if(!ready&&d<64)ready=load();
       const show=d<24&&(!world.sight?.enabled||world.sight.visible(box.setFromCenterAndSize(center.set(a.x,a.y+1,a.z),dims)));
       a.old.visible=show&&!library;
-      if(!show||!library){if(a.body)a.body.visible=false;continue;}
+      if(!show||!library){
+        if(a.body?.visible){a.body.visible=false;a.body.removeFromParent()}
+        continue;
+      }
       if(!a.body){
         a.body=costume(library[a.role],a.id);
         a.body.scale.setScalar(a.scale);a.body.rotation.y=a.yaw;
-        a.body.position.set(a.x,a.y,a.z);a.body.visible=false;root.add(a.body);
+        a.body.position.set(a.x,a.y,a.z);a.body.visible=false;
       }
+      if(!a.body.parent)root.add(a.body);
       const talk=panel===a.id;
       if(!a.body.visible||t>=a.next||talk!==a.talk){
         act(a,t,atan2(x-a.x,z-a.z)-a.yaw,d,talk);

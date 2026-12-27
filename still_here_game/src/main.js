@@ -191,6 +191,7 @@ async function boot() {
   const music = initMusic(DBG.qs); // v15: ambient walking track, starts on first tap
   let footsteps = null; // subtle footstep SFX (footsteps.js), created once music exists so it shares the unlocked context
   const voice = initVoice(music, DBG.qs); quest.voice = voice; // v16: Homesteader intro voice (shares the music context)
+  if (mp) mp.socialLabels = !!(isOpenWorld && social);
   window.__game = { owCombat, social, rpg, skills, roadStops, navMap, isOpenWorld, ow, dayNight, music, voice, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
 
   // enemy bars
@@ -325,6 +326,17 @@ async function boot() {
   const CAP30 = DBG.qs.get('fps30') !== '0', CAP_STEP = 1 / 30; let capAcc = 0, lastRender = performance.now(), lastRendered = performance.now();
   let last = performance.now(), fAcc = 0, fN = 0, fpsShown = 60, lowWin = 0, goodWin = 0, time = 0, started = false;
   const sc = { x: 0, y: 0, vis: false };
+  // Optional phone diagnostics. Sample rendered frame intervals, including
+  // hitches, before the simulation dt clamp. No recording or network calls.
+  const intervals = DBG.qs.get('fps') === 'detail' ? [] : null;
+  if (intervals) {
+    document.getElementById('fps').classList.add('detail');
+    document.addEventListener('visibilitychange', () => {
+      intervals.length = 0;
+      lastRendered = performance.now();
+      fAcc = fN = 0;
+    });
+  }
   const rot = { x: 0, z: 0 };
   function frame(now) {
     requestAnimationFrame(frame);
@@ -338,6 +350,7 @@ async function boot() {
     } else {
     var dt = Math.min(0.05, (now - last) / 1000); last = now; if (dt <= 0) return;
     }
+    if (intervals && started && now > lastRendered) intervals.push(now - lastRendered);
     fAcc += (now - lastRendered) / 1000; lastRendered = now; fN++;
 
     if (fAcc >= 1) {
@@ -351,7 +364,16 @@ async function boot() {
         else if (fpsShown >= 29 && si > 0) { if (++goodWin >= 6) { gfx.dpr = steps[si - 1]; gfx.setSize(innerWidth, innerHeight); goodWin = 0; } }
         else goodWin = 0;
       } else if (!CAP30 && fpsShown < 48 && now > 4000) { lowWin++; if (lowWin >= 2 && gfx.dpr > CFG.world.minDpr) { gfx.dpr = Math.max(CFG.world.minDpr, gfx.dpr - 0.25); gfx.setSize(innerWidth, innerHeight); lowWin = 0; } } else lowWin = 0;
-      if (DBG.fps) ui.setFps(Math.round(fpsShown) + ' fps · ' + gfx.renderer.info.render.calls + ' dc · ' + gfx.dpr.toFixed(2) + 'x');
+      if (intervals && intervals.length) {
+        intervals.sort((a,b) => a-b);
+        const p95 = Math.round(intervals[Math.ceil(intervals.length * .95)-1]);
+        const {render, memory} = gfx.renderer.info;
+        let visible = 0;
+        if (mp) for (const r of mp.remotes.values()) if (r.have && r.actor.root.visible) visible++;
+        ui.setFps(`${Math.round(fpsShown)} fps · p95 ${p95} ms · ${gfx.dpr.toFixed(2)}x · ${visible}/${mp?.remotes.size || 0} peers\n` +
+          `${render.calls} draws · ${Math.round(render.triangles/1000)}k tris · ${memory.textures} textures`);
+        intervals.length = 0;
+      } else if (DBG.fps) ui.setFps(Math.round(fpsShown) + ' fps · ' + gfx.renderer.info.render.calls + ' dc · ' + gfx.dpr.toFixed(2) + 'x');
     }
     // Quest dialogue no longer freezes the game (Dec 15 backlog #3): the world keeps running and the joystick keeps moving the
     // player while a quest / NPC dialogue is up. Real locks (death, collapse, boss burial, bag drawer) still use player.locked.
@@ -410,6 +432,7 @@ async function boot() {
     updateFadeHoles();
     if (env) env.update(player.x, player.z);
     if (isOpenWorld) { dayNight.update(dt); const zNow = ow.update(dt, player.x, player.z); owHud.update(time, zNow, py); }
+    if (isOpenWorld) mp?.present(ow.sight);
     if (roadStops) roadStops.update(dt, time);
     if (storyVein) storyVein.update(dt);
     if (skills) skills.tick(dt);
@@ -438,11 +461,14 @@ async function boot() {
     feedback?.update(dt);
     try {
       burdenModel?.carry?.before(dt,player.skillPresentation?.posing);
-      if(mp)for(const r of mp.remotes.values())if(r.have)r.rig?.carry?.before(dt,r.time<r.poseUntil);
+      if(mp)for(const r of mp.remotes.values())if(r.have && r.actor.root.visible){
+        r.rig?.carry?.before(r.carryElapsed,r.time<r.poseUntil);
+        r.carryElapsed=0;
+      }
       gfx.renderer.render(gfx.scene, gfx.camera);
     } finally {
       burdenModel?.carry?.after();
-      if(mp)for(const r of mp.remotes.values())r.rig?.carry?.after();
+      if(mp)for(const r of mp.remotes.values())if(r.actor.root.visible)r.rig?.carry?.after();
     }
   }
   // v15: precompile shaders for objects that are hidden at boot (targeting rings, telegraphs, swing arc, collapse debris,

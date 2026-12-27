@@ -255,3 +255,64 @@ body.world20 #toast .reward20 span {color:#ece2cf;font-size:12px;overflow-wrap:a
   body.world20 #rsDrawer .skcard .top b {font-size:16px}
   body.world20 #toast .reward20 {padding:5px 8px}
 }
+
+body.world20 #rsDrawer .classLoadout {
+  margin:14px 0;padding:10px 12px;border:1px solid #9d804d88;
+  background:linear-gradient(125deg,#2b2222,#10121b);box-shadow:var(--inlay)
+}
+body.world20 #rsDrawer .classLoadout h5 {margin:0 0 6px}
+body.world20 #rsDrawer .classLoadout label {display:flex;gap:11px;align-items:center;margin-top:8px}
+body.world20 #rsDrawer .classLoadout label b {position:relative;isolation:isolate;width:26px;text-align:center;font:15px Georgia,serif;color:#ebcf93}
+body.world20 #rsDrawer .classLoadout label b:before {content:"";position:absolute;inset:-1px 3px;z-index:-1;transform:rotate(45deg);border:1px solid #a2875c;background:#511f2c;box-shadow:var(--inlay)}
+body.world20 #rsDrawer .classLoadout select {min-width:0;flex:1;height:42px;border-radius:1px;border:1px solid #967845;background:#14151c;color:#f2dbb6;font:16px Georgia,serif;padding:0 8px;color-scheme:dark}
+body.world20 #rsDrawer .classLoadout select:disabled {opacity:.7}
+body.world20 #rsDrawer .classLoadout small:not(:empty) {display:block;color:#add7bf;margin-top:8px;font-size:12px}
+
+/* Party bearings use the same safe insets as the player controls. */
+#partyGuide {
+  position:absolute;inset:var(--sat,0px) var(--sar,0px) var(--sab,0px) var(--sal,0px);
+  pointer-events:none;z-index:5
+}
+#partyGuide[hidden],.partyEdge[hidden] {display:none}
+body.dlg #partyGuide,
+body:has(#rsDrawer.on,#owdrawer.on,#nmMap.on,#socialSheet.on,#mmoChatFull.on) #partyGuide {visibility:hidden}
+.partyEdge {
+  --tone:#99dfec;position:absolute;left:0;top:0;box-sizing:border-box;width:88px;height:34px;
+  display:flex;align-items:center;gap:4px;padding:2px 4px;color:var(--tone);
+  border:1px solid #847558;background:linear-gradient(100deg,#101d25f7,#0b1018ea);
+  box-shadow:inset 0 0 0 2px #080a0dc9,0 2px 5px #0009;
+  white-space:nowrap;pointer-events:none;text-shadow:0 1px 2px #000
+}
+.partyEdge[data-side=east] {flex-direction:row-reverse;text-align:right}
+.partyEdge.tracked {--tone:#a8f0ba;border-color:#7eba98}
+.partyEdge svg {width:24px;flex:none}
+.partyEdge .needle {transform-origin:14px 14px}
+.partyEdge div {min-width:0;flex:1}
+.partyEdge b,.partyEdge small {display:block;overflow:hidden;text-overflow:ellipsis}
+.partyEdge b {font:600 12px/14px Georgia,serif;color:#f7edd9}
+.partyEdge small {font:600 10px/12px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body .mmoPlate.party[data-state=Downed],.partyEdge[data-state=Downed] {
+  --tone:#ffb096;color:var(--tone);border-color:#e58964;background:linear-gradient(110deg,#4b181aff,#1b1018f5);
+  box-shadow:inset 0 0 0 1px #250d11,0 1px 6px #160304cc
+}
+body .mmoPlate.party[data-state=Dead],.partyEdge[data-state=Dead] {
+  --tone:#d1c7e2;color:var(--tone);border-color:#928994;background:#191622eb
+}
+body .mmoPlate.party[data-state=Downed] .pb i {background:#e88361}
+body.world20 #coopRallyQuick {font:600 11px/1 system-ui,sans-serif;border-radius:2px;background:#15131afa;border-color:#a28c65;box-shadow:var(--inlay)}
+body.world20 #mmoParty {max-height:34vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+body.world20 #mmoParty .pm {flex:none}
+body.world20 #nmMap .nmFtRow button[data-state=Downed] {background:#421b1d;border-color:#e58c66;color:#ffe5c8}
+body.world20 #nmMap .nmFtRow button[data-state=Downed] small {color:#ffc4a8}
+body.world20 #nmMap .nmFtRow button[data-state=Dead] {border-color:#b1a6bd;background:#241e2c}
+@media(max-width:355px) {
+  .partyEdge {width:78px;gap:3px;padding:2px 3px}
+  .partyEdge svg {width:21px}
+  .partyEdge b {font-size:11px}
+}
+/* Keep all three allies in sight when distant members can fast travel. */
+body.world20 #mmoParty .pm:has(.ft) {padding:5px 53px 5px 6px;min-height:50px;box-sizing:border-box}
+body.world20 #mmoParty .pm:has(.ft) .n span {display:none}
+body.world20 #mmoParty .pm button.ft {position:absolute;right:3px;top:3px;margin:0;width:45px;height:calc(100% - 6px);padding:2px;font:600 10px/1.2 system-ui,sans-serif;white-space:normal}
+body.world20 #mmoParty .pm:has(.ft) .d {gap:2px;font-size:9px}
+body.world20 #mmoParty .pm:has(.ft) .d strong {font-weight:600}

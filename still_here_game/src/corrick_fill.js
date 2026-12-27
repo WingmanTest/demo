@@ -1,17 +1,13 @@
-// Corrick (Zone 1) Life & Gap Fill — gameplay-only greybox blockout, pill NPC placeholders,
-// short side quests (<= 10 min), and shared open-world dynamic events.
-// Zero edits to Astra's terrain, lighting, models, or town scenery files.
-// Every placeholder block carries a plain descriptive label so Astra does not have to guess.
-// Dialogue never locks movement; walking > 7 m away closes the panel.
-import { corrickFolk } from './corrickFolk.js?v=1';
+// Corrick site definitions are shared with the illustrated map.
+import {siteKit} from './siteKit.js?v=1';
+import {corrickSite,questProps} from './corrickSites.js?v=1';
+import { corrickFolk } from './corrickFolk.js?v=21crowd';
 import * as THREE from 'three';
 import { bus } from 'sh/events';
 import { ITEMS, formatCoin as coinPlain, formatCoinHtml } from 'sh/rpg';
 
 export const SAVE_KEY = 'sh_corrick_fill_v1';
 
-// ---------- 1. Labeled Placeholder Blocks (Astra swaps these in Phases 13/14/16/18) ----------
-// [id, label, x, z, w, h, d, rotY, colorHex]
 export const BLOCKS = [
   // Spot 1: Farm hamlet at The Farmlands (-420, 1280)
   { id: 'farm_house', label: 'Farmhouse', x: -416, z: 1276, w: 6.0, h: 3.6, d: 4.8, ry: 0.25, col: 0x6e6253 },
@@ -324,27 +320,8 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
   root.name = 'corrick_fill';
   gfx.scene.add(root);
 
-  // ---------- 3D Greybox Blocks + Floating Text Labels ----------
-  const blockEntries = [];
-  for (const b of BLOCKS) {
-    const g = new THREE.Group();
-    const y0 = gy(b.x, b.z);
-    g.position.set(b.x, y0, b.z);
-    const mat = gfx.lambertFade ? gfx.lambertFade(b.col) : gfx.lambert(b.col);
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), mat);
-    mesh.position.y = b.h / 2;
-    mesh.rotation.y = b.ry || 0;
-    g.add(mesh);
-    // Subtle top trim frame so block silhouettes read clearly
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.08, 0.14, b.d + 0.08), gfx.lambertFade ? gfx.lambertFade(0x3a3632) : gfx.lambert(0x3a3632));
-    cap.position.y = b.h + 0.07;
-    cap.rotation.y = b.ry || 0;
-    g.add(cap);
-    root.add(g);
-    blockEntries.push({ def: b, group: g, y0, labelEl: null });
-  }
+  const sites=siteKit({gfx,world,level,root,definitions:BLOCKS,recipe:corrickSite});
 
-  // ---------- Low-cost fallback during the first wardrobe load ----------
   const pillGeo = new THREE.CapsuleGeometry(0.32, 1.05, 4, 10);
   const noseGeo = new THREE.BoxGeometry(0.28, 0.16, 0.22);
   const shadowGeo = new THREE.CircleGeometry(0.55, 14); shadowGeo.rotateX(-Math.PI / 2);
@@ -401,15 +378,15 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
   const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); } catch (e) {} };
 
   // ---------- Quest pickup & inspect world markers ----------
-  const pickupMat = gfx.lambert(0xd9b35a, { emissive: 0x6b4f15, emissiveIntensity: 0.6 });
+  const makePickup=questProps(gfx);
   const inspectMat = gfx.basic(0x7be0a8, { transparent: true, opacity: 0.72, depthWrite: false });
   const pickupNodes = [];
   const inspectNodes = [];
   for (const q of Object.values(QUESTS)) {
     if (q.pickups) {
       q.pickups.forEach((p, idx) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.55), pickupMat);
-        m.position.set(p.x, gy(p.x, p.z) + 0.24, p.z);
+        const m = makePickup(q.id);
+        m.position.set(p.x,gy(p.x,p.z)+.032,p.z);
         m.visible = false;
         root.add(m);
         pickupNodes.push({ questId: q.id, idx, x: p.x, z: p.z, mesh: m, label: q.itemLabel || 'Item' });
@@ -428,7 +405,8 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
   function syncQuestMarkers() {
     for (const p of pickupNodes) {
       const qs = st.quests[p.questId];
-      p.mesh.visible = qs && qs.status === 'active' && !qs.collected[p.idx];
+      p.active = !!qs && qs.status === 'active' && !qs.collected[p.idx];
+      p.mesh.visible = p.active && (p.x-player.x)**2+(p.z-player.z)**2<45**2;
     }
     for (const n of inspectNodes) {
       const qs = st.quests[n.questId];
@@ -645,7 +623,7 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
       '.cfnp{position:fixed;top:0;left:0;z-index:11;pointer-events:none;display:none;text-align:center;white-space:nowrap;text-shadow:0 1px 4px #000}',
       '.cfnp .mk{display:block;font:800 14px/1 inherit;color:#f0c46a;margin-bottom:1px}',
       '.cfnp .mk.prog{color:#a9a49a}.cfnp .mk.turn{color:#a8e070}.cfnp .mk.shop{color:#9fd0ff;font-size:10px;letter-spacing:.08em}',
-      '.cfbl{position:fixed;top:0;left:0;z-index:6;pointer-events:none;display:none;padding:2px 8px;border-radius:8px;background:rgba(12,14,19,.86);border:1px solid rgba(225,178,92,.72);font:700 10px/1.2 inherit;color:#f5ecd9;white-space:nowrap;text-shadow:0 1px 2px #000}',
+
       '.cfnp .nm{display:inline-block;padding:2px 7px;border-radius:999px;background:rgba(10,12,16,.76);border:1px solid rgba(232,223,200,.22);font:600 10px/1.2 inherit;color:var(--bone)}',
       '#cfEvBar{position:fixed;left:50%;top:calc(var(--sat,0px) + 54px);transform:translateX(-50%);z-index:20;display:none;pointer-events:none;',
       'min-width:210px;max-width:calc(100vw - 110px);padding:6px 12px;border-radius:12px;background:rgba(16,13,10,.9);border:1px solid rgba(240,176,78,.8);color:var(--bone);text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.5)}',
@@ -685,14 +663,6 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
     wui.appendChild(el);
     plates[n.id] = el;
   }
-  for (const b of blockEntries) {
-    const el = document.createElement('div');
-    el.className = 'cfbl';
-    el.textContent = b.def.label;
-    wui.appendChild(el);
-    b.labelEl = el;
-  }
-
   // Side quests live inside the existing Quest tracker (#rsq in #rsHud, road_stops.js), under the main quest content.
   const escHtml = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function sideHudHtml() {
@@ -1006,26 +976,13 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
       closePanel();
     }
 
-    // Distance-cull blocks and project crisp block labels for Astra
-    const dlgUp = !!panel || otherDialogOpen();
-    for (const b of blockEntries) {
-      const d = Math.hypot(b.def.x - player.x, b.def.z - player.z);
-      b.group.visible = d < 170;
-      if (!b.labelEl) continue;
-      if (d > 48 || dlgUp) { b.labelEl.style.display = 'none'; continue; }
-      camera.worldToScreen(b.def.x, b.y0 + Math.min(b.def.h + 0.35, 2.3), b.def.z, sc);
-      if (!sc.vis) { b.labelEl.style.display = 'none'; continue; }
-      b.labelEl.style.display = 'block';
-      b.labelEl.style.opacity = String(Math.min(1, (48 - d) / 8 + 0.2));
-      const hw = b.labelEl.offsetWidth / 2 + 6;
-      const cx = Math.max(hw, Math.min(innerWidth - hw, sc.x));
-      const cy = Math.max(58, Math.min(innerHeight - 90, sc.y));
-      b.labelEl.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px,0) translate(-50%,-50%)';
-    }
-
-    // Gentle bob on visible quest pickups
-    for (const p of pickupNodes) {
-      if (p.mesh.visible) p.mesh.rotation.y = time * 1.4;
+    sites.update(time,player.x,player.z);
+    for(const p of pickupNodes){
+      p.mesh.visible=p.active && (p.x-player.x)**2+(p.z-player.z)**2<45**2;
+      if(!p.mesh.visible)continue;
+      const marker=p.mesh.children[0];
+      marker.rotation.y=-camera.yaw;
+      marker.position.y=(p.questId==='farm_grain' ? .99 : .81)+.066*Math.sin(time*3);
     }
 
     // Update shared open-world events

@@ -393,7 +393,19 @@ export function createSkills({ rpg = null, player = null, storage = null, busOve
   const saved = read(SAVE_KEY) || {};
   let classId = CLASS_IDS.includes(saved.classId) ? saved.classId : 'burden';
   let weaponOverride = WEAPON_IDS.includes(saved.weaponType) ? saved.weaponType : null;
-  const save = () => write(SAVE_KEY, { v: 1, classId, weaponType: weaponOverride });
+  const loadouts = {};
+  let revision = 0;
+  const save = () => write(SAVE_KEY, { v: 1, classId, weaponType: weaponOverride, loadouts });
+  // Retain the old three defaults (including their unlock gates) for legacy saves.
+  // Validate persisted IDs against this class's ordinary skills before using them.
+  const defaults = {};
+  for (const cls of CLASS_IDS) {
+    const pool = SKILLS.filter(s => s.classId === cls && s.slot === 'class').sort((a,b)=>a.unlockLevel-b.unlockLevel);
+    defaults[cls] = pool.slice(0,3).map(s=>s.id);
+    const ids = saved.loadouts?.[cls];
+    loadouts[cls] = Array.isArray(ids) && ids.length === 3 && new Set(ids).size === 3 &&
+      ids.every(id=>pool.some(s=>s.id===id)) ? ids.slice() : defaults[cls].slice();
+  }
 
   const cooldowns = new Map();   // skillId -> remaining seconds
   let gcdLeft = 0;
@@ -613,6 +625,26 @@ export function createSkills({ rpg = null, player = null, storage = null, busOve
   const simulateCast = (skillId, o) => runSkill(skillId, o || {}, true);
 
   // ----- class / weapon selection -----
+  function getLoadout() {
+    const bar=loadouts[classId];
+    // A reduced level or restored save cannot expose a locked reserve early.
+    return bar.some((id,i)=>SKILL_BY_ID[id].unlockLevel>level() && id!==defaults[classId][i])
+      ? defaults[classId].slice() : bar.slice();
+  }
+  function assignClassSkill(index,id) {
+    const next=getLoadout(), skill=SKILL_BY_ID[id];
+    if(!Number.isInteger(index)||index<0||index>=next.length||!skill||skill.classId!==classId||
+       skill.slot!=='class'||skill.unlockLevel>level()||SKILL_BY_ID[next[index]].unlockLevel>level())return false;
+    const old=next.indexOf(id);
+    if(old===index)return true;
+    if(old>=0)next[old]=next[index];
+    next[index]=id;
+    loadouts[classId]=next;
+    ++revision;
+    save();
+    emit('skills:loadout',{classId,weaponType:equippedWeaponType(),slots:next.slice()});
+    return true;
+  }
   function setClass(id) { if (!CLASS_IDS.includes(id)) return false; classId = id; save(); emit('skills:loadout', { classId, weaponType: equippedWeaponType() }); return true; }
   function setWeaponType(id) { if (id == null) { weaponOverride = null; save(); emit('skills:loadout', { classId, weaponType: equippedWeaponType() }); return true; } if (!WEAPON_IDS.includes(id)) return false; weaponOverride = id; save(); emit('skills:loadout', { classId, weaponType: id }); return true; }
 
@@ -655,6 +687,7 @@ export function createSkills({ rpg = null, player = null, storage = null, busOve
     computeDamage, computeHeal, cast, simulateCast, tick, tickEffects,
     applyEffect, removeEffect, clearEffects, getEffects, getStatModifiers, absorbDamage,
     canUse, isReady, getCooldown, getGcd, resetCooldowns,
+    getLoadout, assignClassSkill, loadoutRevision: () => revision,
     setClass, getClass: () => classId, setWeaponType, getWeaponType: equippedWeaponType,
     listSkills, getSkill, getWeaponSkill, getSnapshot, mathSummary,
     skills: SKILLS, effects: EFFECTS, classes: CLASSES, weapons: WEAPONS, saveKey: SAVE_KEY, gcdSec: gcd,

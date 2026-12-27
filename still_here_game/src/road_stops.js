@@ -418,6 +418,35 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
       if (el.textContent !== text) el.textContent = text;
     }
   }
+  function renderLoadout(list) {
+    const panel = mk('div', null, drawer); panel.className='classLoadout';
+    const title = mk('h5', null, panel); title.textContent='Class skills';
+    const slots=skills.getLoadout(),choices=list.filter(s=>s.slot==='class');
+    const help=mk('div',null,panel);help.className='note';
+    help.textContent='Slots run from the weapon toward the ultimate. Choosing a skill already on the bar swaps the two.';
+    const selects=slots.map((id,index)=>{
+      const row=mk('label',null,panel);
+      mk('b',null,row).textContent=String(index+1);
+      const select=mk('select',null,row);
+      select.setAttribute('aria-label','Class skill '+(index+1));
+      for(const s of choices) {
+        const opt=mk('option',null,select);
+        opt.value=s.id;
+        opt.textContent=s.name+(s.unlocked?'':' · Lv '+s.unlockLevel);
+        opt.disabled=!s.unlocked;
+      }
+      select.value=id;
+      select.disabled=!skills.getSkill(id).unlocked;
+      select.addEventListener('change',()=>{
+        const ok=skills.assignClassSkill(index,select.value);
+        const bar=skills.getLoadout();
+        selects.forEach((field,i)=>field.value=bar[i]);
+        if(ok) feedback.textContent='Slot '+(index+1)+' · '+skills.getSkill(bar[index]).name+' equipped';
+      });
+      return select;
+    });
+    const feedback=mk('small',null,panel);feedback.setAttribute('role','status');
+  }
   function renderSkillsTab() {
     const lv = rpg.getLevel();
     if (!skClass) skClass = skills.getClass();
@@ -442,6 +471,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     }
     const order = { weapon: 0, class: 1, weapon_variant: 2, ultimate: 3, last_stand: 4 };
     list = list.slice().sort((a, b) => (order[a.slot] - order[b.slot]) || (a.unlockLevel - b.unlockLevel));
+    if(skCat==='class'&&skClass===skills.getClass())renderLoadout(list);
     for (const s of list) {
       const card = mk('div', null, drawer); card.className = 'skcard' + (s.unlocked ? '' : ' locked');
       const tag = s.slot === 'ultimate' ? '<span class="tag ult">Ultimate</span>' : s.slot === 'last_stand' ? '<span class="tag ult">Last Stand</span>' : s.slot === 'weapon_variant' ? '<span class="tag var">Technique</span>' : s.category === 'weapon' ? '<span class="tag">Weapon skill</span>' : '';

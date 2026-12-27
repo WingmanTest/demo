@@ -135,7 +135,13 @@ function rig(enemy,asset,shadow,level,player,warn){
     stance?.apply(active,dt);
   }
   reset();
-  return {object,update,down,reset,interrupt(){interrupt=true;},get pose(){return active;}};
+  function dispose(){
+    mixer.stopAllAction();
+    mixer.uncacheRoot(body);
+    // Only the cloned skin owns its bone texture. Geometry and maps are shared.
+    body.traverse(m=>m.skeleton?.dispose());
+  }
+  return {object,update,down,reset,dispose,interrupt(){interrupt=true;},get pose(){return active;}};
 }
 
 export async function dressRoad(api,gfx,level,player,warning){

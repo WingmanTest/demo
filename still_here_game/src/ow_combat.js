@@ -1,6 +1,6 @@
 import {bondGeometry} from './hazards15.js?v=2ward';
 import { burdenPresentation } from './burden15.js?v=3focus';
-import { dressRoad } from './encounter15.js?v=1';
+import { dressRoad } from './encounter15.js?v=21crowd';
 // Still Here open-world combat, skills & loot loop (open world only, ?world=1). Self-contained in this module so Astra's
 // Phase 15 (enemy models, animations, combat VFX) and Phase 20 (HUD, inventory, equipment, menus) can replace the placeholder
 // silhouettes, nameplates and floating combat text through the hooks documented in /workspace/still_here/docs/ow_combat_api.md.
@@ -548,14 +548,14 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   function face(e) { player.yaw = Math.atan2(e.x - player.x, e.z - player.z); }
 
   // ---------- HUD buttons ----------
-  // Bottom to top: c1 = equipped weapon skill, c2 / wpn / c3 = class skills 1-3 (by unlock level), ult = class ultimate.
+  // Bottom to top: c1 = equipped weapon skill, c2 / wpn / c3 = class loadout slots 1-3, ult = class ultimate.
   function slotSkill(slot) {
     if (!skills) return null;
     if (slot === 'c1') return skills.getWeaponSkill();
     const cls = skills.getClass();
     if (slot === 'ult') return skills.listSkills({ category: 'class', classId: cls, slot: 'ultimate' })[0] || null;
-    const list = skills.listSkills({ category: 'class', classId: cls, slot: 'class' }).sort((a, b) => a.unlockLevel - b.unlockLevel);
-    return list[{ c2: 0, wpn: 1, c3: 2 }[slot]] || null;
+    const id = skills.getLoadout()[{ c2: 0, wpn: 1, c3: 2 }[slot]];
+    return id ? skills.getSkill(id) : null;
   }
   const HUD_SLOTS = ['c1', 'c2', 'wpn', 'c3', 'ult'];
   let toastT = -99, clock = 0;
@@ -605,11 +605,13 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   function flashSlot(slot) { flashUntil[slot] = clock + 0.25; }
 
   // Cache the static slot layout only. Casting still asks the skill engine for a fresh view.
-  let hudClass, hudWeapon, hudSkills;
+  let hudClass, hudWeapon, hudSkills, hudRevision, hudLevel;
   function updateButtons() {
     if (!input || !input.setCooldown || !skills) return;
     const cls = skills.getClass(), weapon = skills.getWeaponType();
-    if (!hudSkills || cls !== hudClass || weapon !== hudWeapon) {
+    const revision=skills.loadoutRevision();
+    if (!hudSkills || cls !== hudClass || weapon !== hudWeapon || revision !== hudRevision || rpg.getLevel() !== hudLevel) {
+      hudRevision=revision; hudLevel=rpg.getLevel();
       hudClass = cls; hudWeapon = weapon;
       hudSkills = Object.fromEntries(HUD_SLOTS.map(slot => [slot, slotSkill(slot)]));
     }
@@ -643,28 +645,41 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     return d - step;
   }
   function separate(e) {
-    for (const o of enemies) { if (o === e || !o.alive) continue; const dx = e.x - o.x, dz = e.z - o.z, d = Math.hypot(dx, dz), min = e.radius + o.radius + 0.2; if (d > 0.001 && d < min) { e.x += dx / d * (min - d) * 0.5; e.z += dz / d * (min - d) * 0.5; } }
+    for (const o of enemies) {
+      if (o === e || !o.alive) continue;
+      const min = e.radius + o.radius + 0.2, dx = e.x - o.x;
+      if (Math.abs(dx) >= min) continue;
+      const dz = e.z - o.z;
+      if (Math.abs(dz) >= min) continue;
+      const d = Math.hypot(dx, dz);
+      if (d > .001 && d < min) {
+        e.x += dx / d * (min - d) * .5;
+        e.z += dz / d * (min - d) * .5;
+      }
+    }
   }
-  // players an enemy can chase: me + (multiplayer) the other players in the room
-  function candidates() {
-    const out = [{ nr: net.h ? net.h.myNr() : 0, x: player.x, z: player.z, alive: player.alive && !player.locked, me: true }];
-    if (net.h && net.h.online()) for (const r of net.h.remotes()) if (r.have) out.push({ nr: r.nr, x: r.x, z: r.z, alive: r.alive, me: false, r });
+  // Take one membership snapshot per simulation step. A local hit can
+  // down or move the player mid-step, so refresh that entry on every pick.
+  function candidates(peers = net.h?.remotes() || []) {
+    const out = [{ nr: net.h ? net.h.myNr() : 0, me: true }];
+    if (net.h?.online()) for (const r of peers) if (r.have) {
+      out.push({ nr: r.nr, x: r.x, z: r.z, alive: r.alive, me: false, r });
+    }
     return out;
   }
-  function pickFoe(e) {
-    const c = candidates();
-    let best = null, bd = Infinity;
-    for (const q of c) { if (!q.alive) continue; const d = Math.hypot(q.x - e.x, q.z - e.z); if (d < bd) { bd = d; best = q; } }
-    const cur = e.tgtNr ? c.find((q) => q.nr === e.tgtNr) : null;
-    if (best && cur && cur.alive && Math.hypot(cur.x - e.x, cur.z - e.z) < bd + 1.5) best = cur;   // sticky target
-    if (!best) best = c[0];
+  function pickFoe(e, roster = candidates()) {
+    const me = roster[0];
+    me.x = player.x; me.z = player.z; me.alive = player.alive && !player.locked;
+    let best = me, bestSq = Infinity, current, currentSq;
+    for (const q of roster) {
+      if (!q.alive) continue;
+      const sq = (q.x - e.x)**2 + (q.z - e.z)**2;
+      if (sq < bestSq) { best = q; bestSq = sq; }
+      if (e.tgtNr && e.tgtNr === q.nr) { current = q; currentSq = sq; }
+    }
+    if (current && Math.sqrt(currentSq) < Math.sqrt(bestSq) + 1.5) best = current;
     e.tgtNr = best.nr;
     return best;
-  }
-  function nearestPlayerDist(e) {
-    let d = pdist(e);
-    if (net.h && net.h.online()) for (const r of net.h.remotes()) if (r.have) d = Math.min(d, Math.hypot(e.x - r.x, e.z - r.z));
-    return d;
   }
   function enemyStrike(e, tgt) {
     if (tgt && !tgt.me) return enemyStrikeRemote(e, tgt);
@@ -982,7 +997,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     }
   }
 
-  function updateEnemy(e, dt, t) {
+  function updateEnemy(e, dt, t, roster) {
     if (!isAuth()) return updateReplica(e, dt, t);
     if (!e.alive) {
       e.deadT += dt;
@@ -993,11 +1008,12 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       }
       if (e.noRespawn) { e.plate.style.display = 'none'; return; }
       e.respawnIn -= dt;
+      if (e.respawnIn > 0) { e.plate.style.display = 'none'; return; }
       const far = (q) => Math.hypot(q.x - e.x, q.z - e.z) > 22 && Math.hypot(q.x - e.home.x, q.z - e.home.z) > 22;
       let clear = far(player);
-      if (clear && net.h && net.h.online()) for (const r of net.h.remotes()) if (r.have && !far(r)) clear = false;
-      if (e.respawnIn <= 0 && clear) { e.rend.object.rotation.z = 0; respawn(e); }
-      else if (e.respawnIn <= 0) e.respawnIn = 1.5;
+      if (clear) for (const r of roster) if (!r.me && !far(r)) { clear = false; break; }
+      if (clear) { e.rend.object.rotation.z = 0; respawn(e); }
+      else e.respawnIn = 1.5;
       e.plate.style.display = 'none';
       return;
     }
@@ -1005,9 +1021,9 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     const mods = skills ? skills.getStatModifiers(e.id) : { moveSpeedPct: 0, staggered: false };
     const cm = conditions.modsFor(e.id);
     const sp = e.def.speed * Math.max(0.1, 1 + (mods.moveSpeedPct || 0)) * cm.speedMul;
-    const tg = pickFoe(e);
+    const tg = pickFoe(e, roster);
     const dp = Math.hypot(e.x - tg.x, e.z - tg.z), dpMe = pdist(e), dh = Math.hypot(e.x - e.home.x, e.z - e.home.z);
-    const playerOK = candidates().some((q) => q.alive);
+    const playerOK = tg.alive;
     e.moving = false;
     if (e.kx || e.kz) { e.x += e.kx * dt; e.z += e.kz * dt; const f = Math.exp(-8 * dt); e.kx *= f; e.kz *= f; if (Math.abs(e.kx) < 0.01) e.kx = 0; if (Math.abs(e.kz) < 0.01) e.kz = 0; }
     switch (e.state) {
@@ -1270,16 +1286,26 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     gearPerks.update(dt);
     hazards.update(dt);
     updateDuoBonds();
-    for (const e of enemies) if (!e.owExternal) updateEnemy(e, dt, time);
+    const others = net.h?.remotes() || [];
+    const roster = isAuth() ? candidates(others) : null;
+    for (const e of enemies) {
+      if (e.owExternal) continue;
+      updateEnemy(e, dt, time, roster);
+      // Three still visits every bone of invisible objects during the
+      // scene matrix pass. Park only the skin, leaving the target and
+      // its warning mesh in place. The renderer still decides visibility.
+      const skin = e.rend.object;
+      if (!skin.visible || !e.group.visible) {
+        if (skin.parent === e.group) e.group.remove(skin);
+      } else if (!skin.parent) e.group.add(skin);
+    }
     checkDefeat(dt);
     updatePouches(dt, time);
     updatePlates();
     updateFcts(dt);
     updateButtons();
     // other players' skill effects: same art as our own casts, anchored to their character
-    let others = null;
-    if (net.h && net.h.remotes) {
-      others = net.h.remotes();
+    if (net.h) {
       for (const r of others) {
         const c = r.skillCast;
         if (c && c.n !== r.skillSeen) { r.skillSeen = c.n; if (r.have) {

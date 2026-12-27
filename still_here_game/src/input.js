@@ -23,8 +23,30 @@ const GLYPH = {
   c_burden_brace: 'M3 5l9-3 9 3-1 8-3 5-5 4-5-4-3-5zM7 8l5-2 5 2-5 10zM12 6v12',
   c_burden_slam: 'M12 2v12m-5-5 5 6 5-6M3 11l4 5-5 2 9 3m10-10-4 5 5 2-7 2',
   c_burden_cry: 'M12 3l4 8-4 9-4-9zM5 6q-6 5 0 11M19 6q6 5 0 11M12 7v6',
+  c_burden_heave: 'M3 16l9-12 9 12-9-5zM5 20l7-5 7 5',
+  c_burden_share: 'M4 7l8-4 8 4M4 7v5m16-5v5M1 12h6l-3 5zm16 0h6l-3 5zM12 3v18m-5 0h10',
   u_burden: 'M12 1l4 7-4 8-4-8zM3 5l4 10 5 7 5-7 4-10M2 14l4 6m16-6-4 6'
 };
+// Keep the icon with the technique when it moves to another button.
+const symbols={
+  shield:GLYPH.c_burden_brace, clang:GLYPH.c_burden_cry, charge:GLYPH.c_burden_heave,
+  quake:GLYPH.c_burden_slam, edge:GLYPH.w_sword,
+  mend:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',
+  ring:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M7 12l5-6 5 6-5 6z',
+  bond:'M8 16l8-8M9 10l5-6a4 4 0 0 1 6 6l-5 5M15 14l-5 6a4 4 0 0 1-6-6l5-5',
+  mark:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M12 7l4 5-4 5-4-5z',
+  drop:'M12 2q-14 18 0 20Q26 20 12 2M9 14q-1 3 2 4',
+  pair:'M7 4L2 12l5 8 5-8zM17 4l-5 8 5 8 5-8z',
+  cross:'M5 3l15 16m-5-2 4-4M19 3L4 19m5-2-4-4',
+  scatter:'M3 20L7 9l3 4zm9-10L9 3h6zm9 10L14 13l3-4z'
+};
+for(const [key,ids] of Object.entries({
+  shield:'resonant_shield keeper_ward bonded_ally',clang:'resonant_chord bonded_grief pursuer_pace',
+  charge:'pursuer_run keeper_rebuke remnant_ash',quake:'resonant_shock pursuer_stride siphon_thin',
+  edge:'remnant_cut',mend:'keeper_mend resonant_words siphon_pour',ring:'resonant_ring keeper_circle siphon_hollow',
+  bond:'bonded_bond remnant_stays',mark:'pursuer_mark keeper_vigil',drop:'siphon_draw',
+  pair:'remnant_beside siphon_share',cross:'bonded_sever',scatter:'remnant_scatter pursuer_gap bonded_pull'
+})) for(const id of ids.split(' ')) GLYPH['c_'+id]=symbols[key];
 const ARC = [{ id: 'c1', ang: 165 }, { id: 'c2', ang: 205 }, { id: 'wpn', ang: 245 }, { id: 'c3', ang: 285 }]; // HUD v3 arc, now around the joystick
 const ARC_R = 86, SMALL = 48, ULT = 42, STICK_R = 40;
 

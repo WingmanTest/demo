@@ -1,5 +1,6 @@
 // Remote players: a full Burden (cloned skeleton) per other player in the room, driven by snapshots with ~120 ms interpolation,
 // plus the clock-offset estimator both remote players and the enemy replicas use.
+import { Box3, InstancedMesh, Matrix4, DynamicDrawUsage } from 'three';
 import { CFG } from 'sh/config';
 import { clamp, lerp, damp, angDiff } from 'sh/util';
 import { makeActor } from 'sh/actor';
@@ -16,6 +17,54 @@ export class Stream {
 
 export const PSTATE = ['normal', 'downed', 'dead'];
 
+// One contact-shadow draw and one torch decal draw for the whole room.
+// The existing bend shader supports instancing. Keep the torch material
+// linked to the local day/night cycle and the original nearest-player light.
+export function crowdFeet(gfx, capacity) {
+  const matrix = new Matrix4();
+  function batch(source, material) {
+    const mesh = new InstancedMesh(source.geometry, material, capacity);
+    mesh.name = 'Peer footprints';
+    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    mesh.count = 0;
+    gfx.scene.add(mesh);
+    return mesh;
+  }
+  function put(mesh, pos, source) {
+    const s = source.scale;
+    matrix.makeScale(s.x,s.y,s.z);
+    matrix.setPosition(pos.x, pos.y + source.position.y, pos.z);
+    mesh.setMatrixAt(mesh.count++, matrix);
+  }
+  function flush(mesh) {
+    if (!mesh) return;
+    mesh.visible = mesh.count > 0;
+    if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
+  }
+  let shadows, lights;
+  return {
+    reset() {
+      if (shadows) shadows.count = 0;
+      if (lights) lights.count = 0;
+    },
+    add(actor) {
+      shadows ??= batch(actor.shadow, gfx.bend(actor.shadow.material.clone()));
+      put(shadows, actor.root.position, actor.shadow);
+      if (gfx.pool?.visible) {
+        lights ??= batch(gfx.pool, gfx.pool.material);
+        matrix.makeScale(gfx.pool.scale.x, gfx.pool.scale.y, gfx.pool.scale.z);
+        const p = actor.root.position;
+        matrix.setPosition(p.x,p.y+.04,p.z);
+        lights.setMatrixAt(lights.count++,matrix);
+      }
+    },
+    finish() { flush(shadows); flush(lights); }
+  };
+}
+
+const bounds = new Box3();
 export class RemotePlayer {
   constructor(g, nr, name) {
     const P = CFG.player; this.g = g; this.nr = nr; this.name = name || ('Burden-' + nr); this.cfg = P;
@@ -23,7 +72,10 @@ export class RemotePlayer {
     this.rig = null;
     const inst = g.makeBurden && g.makeBurden();
     if (inst) { this.rig = inst; this.actor.attachModel(inst.root, inst.mats); }
-    this.pool = g.gfx.makePool ? g.gfx.makePool() : null;
+    this.pool = !g.feet && g.gfx.makePool ? g.gfx.makePool() : null;
+    if (g.feet) this.actor.shadow.visible = false;
+    this.animElapsed = 0;
+    this.carryElapsed = 0;
     // nameplate + tiny hp bar (DOM, placed every frame)
     this.lbl = g.ui.makeLabel(this.name, false); this.lbl.classList.add('pl');
     this.lbl.insertAdjacentHTML('beforeend', '<span class="pb"><i></i></span>'); this.hpEl = this.lbl.querySelector('.pb i');
@@ -102,14 +154,37 @@ export class RemotePlayer {
       if (at.t >= at.stats.time) at.active = false;
     }
     this.flash -= dt;
-    const A = this.actor;
+    this.animElapsed += dt;
+    this.carryElapsed = Math.min(6, this.carryElapsed + dt);
+    if (!this.g.feet) this.present(dt);
+  }
+
+  // Defer open-world visibility until this frame's camera and terrain
+  // horizon are known. Network interpolation and combat never sleep.
+  present(dt, sight) {
+    if (!this.have) return;
+    const A = this.actor, y = this.g.level.terrainY(this.x, this.z);
+    let show = true;
+    if (sight?.enabled) {
+      const p = this.g.gfx.BU.uPlayer.value;
+      const d2 = (p.x-this.x)**2 + (p.y-this.z)**2;
+      if (d2 > 8**2) {
+        // Leave room for a full roll, a long weapon and the torch footprint.
+        bounds.min.set(this.x-3.6,y-1.5,this.z-3.6);
+        bounds.max.set(this.x+3.6,y+4.5,this.z+3.6);
+        show = d2 < 100**2 && sight.visible(bounds);
+      }
+    }
+    A.root.visible = show;
+    if (show && !A.root.parent) this.g.gfx.scene.add(A.root);
+    if (!show && A.root.parent) A.root.removeFromParent();
+    A.place(this.x, y, this.z, this.yaw);
     if (this.rig) this.animateRig(dt);
     else A.setLying(this.state === 'normal' ? 0 : 1);
     A.setFlash(this.flash > 0 ? 0.7 * this.flash / 0.18 : 0);
-    const y = this.g.level.terrainY(this.x, this.z);
-    A.place(this.x, y, this.z, this.yaw);
+    if (show) this.g.feet?.add(A);
     if (this.pool) this.pool.position.set(this.x, y + 0.04, this.z);
-    this.hpEl.style.width = (100 * clamp(this.hp / (this.maxHp || 1), 0, 1)) + '%';
+    if (!this.g.social) this.hpEl.style.width = (100 * clamp(this.hp / (this.maxHp || 1), 0, 1)) + '%';
   }
 
   // same clip logic as the local Burden (burden.js pickClip): locomotion timeScale = actual ground speed / authored speed
@@ -119,9 +194,17 @@ export class RemotePlayer {
     this.gspeed = free ? damp(this.gspeed, inst > 25 ? 0 : inst, 18, dt) : 0; this._ax = this.x; this._az = this.z;
     this.hitReact = Math.max(0, this.hitReact - dt);
     const c = pickClip(this), an = this.rig.animator; this.clip = c.name;
-    if (c.key !== this.animKey) { this.animKey = c.key; an.play(c.name, { fade: c.fade, speed: c.speed || 1, restart: true }); }
+    const changed = c.key !== this.animKey;
+    if (changed) { this.animKey = c.key; an.play(c.name, { fade: c.fade, speed: c.speed || 1, restart: true }); }
     else if (c.speed) an.setSpeed(c.speed);
-    an.update(dt);
+    if (this.actor.root.visible || changed || this.time < this.poseUntil || this.animElapsed >= .25) {
+      an.update(this.animElapsed);
+      this.animElapsed = 0;
+    }
+    if (!this.actor.root.visible && (this.time < this.poseUntil || this.state !== 'normal' || !free)) {
+      this.rig.carry?.draw();
+      this.carryElapsed = 0;
+    }
   }
 
   placeLabel(camera, ui, sc, localX, localZ) {
@@ -140,7 +223,10 @@ export class RemotePlayer {
       this.rig.inner.traverse(m=>{if(m.skeleton)skins.add(m.skeleton)});
       for(const skin of skins)skin.dispose();
     }
-    if (this.pool) this.pool.parent.remove(this.pool);
+    A.mat.dispose();
+    A.nose.material.dispose();
+    A.shadow.material.dispose();
+    this.pool?.removeFromParent();
     this.lbl.remove();
   }
 }

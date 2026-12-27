@@ -429,6 +429,7 @@ export class OpenWorldBuilder {
     a.mixer.uncacheRoot(a.root);
     a.root.traverse(o => o.skeleton?.dispose());
     a.root.removeFromParent();
+    a.slot.removeFromParent();
     this.animals.splice(this.animals.indexOf(a), 1);
   }
 
@@ -476,12 +477,16 @@ export class OpenWorldBuilder {
       root.position.set(x, y, z);
       const scaleMap = { horse: 1.05, cow: 1.0, stag: 1.08, deer: 0.95, wolf: 0.95, hound: 0.9 };
       root.scale.setScalar(scaleMap[species] || 1.0);
-      chunk.group.add(root);
+      // Keep a stable chunk child count for scenery caches while a
+      // hidden animal is outside the scene's matrix traversal.
+      const slot = new THREE.Group();
+      chunk.group.add(slot);
+      slot.add(root);
 
       const mixer = new THREE.AnimationMixer(root);
       const clips = gltf.animations || [];
       const ent = {
-        species, root, mixer, ...ambientCycle(mixer, clips, species, hash2(x, z)),
+        species, slot, root, mixer, ...ambientCycle(mixer, clips, species, hash2(x, z)),
         x, z, homeX: x, homeZ: z,
         yaw: hash2(x, z) * Math.PI * 2,
         speed: ({ wolf: 1.25, horse: 1.44, cow: .86, hound: 1.13, stag: 1.19, deer: 1.08 })[species],
@@ -664,6 +669,14 @@ export class OpenWorldBuilder {
     }
 
     this.sight?.update(this.chunks, this.animals);
+    for (const a of this.animals) {
+      if (a.root.visible && !a.root.parent) {
+        // The mixer and motion clocks kept running while out of view.
+        a.slot.add(a.root);
+        if (a.elapsed) { a.mixer.update(a.elapsed); a.elapsed = 0; }
+        groundAnimal(a, this.level);
+      } else if (!a.root.visible && a.root.parent) a.root.removeFromParent();
+    }
     this.parish.update(dt);
     this.moor?.update(dt, px, pz, zNow, this.chunks, this.dayNight, this.sight);
     this.sedge?.(dt,px,pz,this.moor?.horizon,this.sight);

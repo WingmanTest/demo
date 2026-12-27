@@ -96,7 +96,15 @@ export async function loadBurdenModel(gfx, o = {}) {
   const preserveBase=()=>{template ??= cloneSkinned(wrap);};
   const makeInstance = () => {
     const w = cloneSkinned(template||wrap), inner2 = w.children[0], mats2 = [];
+    // SkeletonUtils makes a palette per mesh. When the source had one
+    // skin, these clones point at identical joints and inverse bind matrices.
+    // Share only within this avatar, never with the local player or peers.
+    let palette;
     w.traverse((n) => {
+      if (sameXform && n.isSkinnedMesh) {
+        palette ??= n.skeleton;
+        n.skeleton = palette;
+      }
       n.frustumCulled = false;
       if (!n.isSkinnedMesh || n.name === 'Burden_Ink') return;
       const m = n.material, nm = new THREE.MeshLambertMaterial({ alphaTest: m.alphaTest, vertexColors: m.vertexColors, map: m.map, normalMap: m.normalMap, aoMap: m.aoMap, side: m.side, color: m.color.clone() });
