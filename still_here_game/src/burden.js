@@ -2,7 +2,7 @@ import {wind} from "./wind22.js";
 import {fitBurdenHammer} from './gear20/weaponScale.js?v=22carry';
 import { directClips, armor, outline, mantle } from './character.js?v=23';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-// Human 13 includes the fitted mantle, hammer and all ten Burden v8 clips.
+// Grounded uses the Human 13 rig and equipment pipeline. Keep the previous model as a fallback.
 // Keep the original v8 loader for custom asset roots and as a network fallback.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -14,16 +14,18 @@ export { ANIM_AUTHORED_SPEED, ANIM_HIT_TIME };
 
 async function loadPlayerAsset(gfx, o) {
   if (!o.base && (o.race ?? 'human') === 'human') {
-    try {
-      const gltf = await new GLTFLoader().loadAsync('./assets/burden/human13.glb');
-      const { scene: root, animations } = gltf;
-      if (gltf.asset.extras?.race !== 'human' || !root.getObjectByName('Head') ||
-          !root.getObjectByName('hammer') || !animations.some(a => a.name === 'Idle_ShoulderHammer')) {
-        throw new Error('Invalid Human 13 model');
+    for (const url of ['./assets/burden/grounded26.glb?v=28arms', './assets/burden/human13.glb']) {
+      try {
+        const gltf = await new GLTFLoader().loadAsync(url);
+        const { scene: root, animations } = gltf;
+        if (gltf.asset.extras?.race !== 'human' || !root.getObjectByName('Head') ||
+            !root.getObjectByName('hammer') || !animations.some(a => a.name === 'Idle_ShoulderHammer')) {
+          throw new Error('Invalid human model');
+        }
+        return { root, animations, animator: makeAnimator(root, animations), texMode: 'human13' };
+      } catch (error) {
+        console.warn('[burden] Unable to load', url, error);
       }
-      return { root, animations, animator: makeAnimator(root, animations), texMode: 'human13' };
-    } catch (error) {
-      console.warn('[burden] Human 13 unavailable, using Human 06B', error);
     }
     try {
       const { scene: root, animations } = await new GLTFLoader().loadAsync('./assets/burden/human06b.glb');
@@ -49,7 +51,10 @@ export async function loadBurdenModel(gfx, o = {}) {
   for (const m of skinned) { if (m.name === 'Hammer') continue; m.skeleton.update(); tmp.makeEmpty().expandByObject(m, true); box.union(tmp); }
   const naturalH = box.max.y - box.min.y, scale = CFG.player.modelHeight / naturalH, footY = box.min.y;
   original.mixer.stopAllAction();
-  directClips(b.animations);
+  // The Grounded idle is authored from bind, including its back-mounted hammer.
+  // The shoulder-carry adjustments still belong to movement and combat.
+  const relaxed = !!root.getObjectByName('Ranger_Body');
+  directClips(relaxed ? b.animations.filter(clip=>clip.name!=='Idle_ShoulderHammer') : b.animations);
   const animator = makeAnimator(root, b.animations);
   animator.play("Idle_ShoulderHammer", {fade:0}); animator.update(0);
 

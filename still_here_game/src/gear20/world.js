@@ -9,6 +9,7 @@ import {outfit,pack,unpack} from './appearance19.js?v=1';
 
 // Share the expensive attributes. Each rig owns its triangle index.
 // Compact matching outline triangles too, to avoid ghost sleeves or hammers.
+const groundedSlots={Ranger_Acc_Pauldron:'shoulders',Ranger_Arms_Bracer:'wrists'};
 function selector(mesh,ranges,hide){
  const source=mesh.geometry, g=new T.BufferGeometry();
  g.userData.fitted19=true;
@@ -25,6 +26,7 @@ function selector(mesh,ranges,hide){
  return (eq,weapon)=>{
    let n=0;
    for(const {name,start,end,mask} of part){
+     if(groundedSlots[name]&&!eq[groundedSlots[name]])continue;
      if(name==='Hammer'&&weapon!=='hammer')continue;
      if(!mask){index.set(full.subarray(start,end),n);n+=end-start;continue}
      for(let i=start;i<end;i+=3){
@@ -58,7 +60,7 @@ export function wardrobe(root,hide,mat){
  const hammer=root.getObjectByName('Hammer'),ink=root.getObjectByName('Burden_Ink');
  const hair=root.getObjectByName('Groom13'),updates=[];
  root.traverse(m=>{
-   if(m.isSkinnedMesh&&masks[m.name]?.match(/[1-4]/))updates.push(selector(m,[[m.name,m.geometry.index.count]],hide));
+   if(m.isSkinnedMesh&&(groundedSlots[m.name]||masks[m.name]?.match(/[1-4]/)))updates.push(selector(m,[[m.name,m.geometry.index.count]],hide));
  });
  if(ink)updates.push(selector(ink,ink.userData.inkParts,null));
  weather(mat);weather(hide);

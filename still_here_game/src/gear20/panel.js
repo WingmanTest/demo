@@ -31,7 +31,7 @@ function sun(x,y,z,c,i){const s=new T.DirectionalLight(c,i);s.position.set(x,y,z
 sun(-3,5,4,0xffe2c3,2.5);sun(3,3,-3,0xc5dfff,5.2);sun(3,1,2,0xcecdff,.67);
 
 const preview={wind22:{value:0}};
-let mixer,avatar,dress,hammer,stances,equippedWeapon;
+let mixer,avatar,dress,hammer,stances,equippedWeapon,relaxed;
 const mark=(s)=>{clearTimeout(timer);const span=document.createElement('span');span.textContent=s;$('#note').replaceChildren(span);timer=setTimeout(()=>$('#note').innerHTML='',1600)};
 function fit(){
  const eq=outfit(rpg,skills);
@@ -51,7 +51,10 @@ function prepare(gltf){
  if(name==='Groom13'){mat.color.multiplyScalar(2.2);mat.roughness=.63}
  }
  wind(preview,avatar);
- const rest=gearIdle(avatar,gltf.animations);
+ relaxed=!!avatar.getObjectByName('Ranger_Body');
+ const rest=relaxed
+   ? gltf.animations.find(a=>a.name==='Idle_ShoulderHammer')
+   : gearIdle(avatar,gltf.animations);
  mixer=new T.AnimationMixer(avatar);
  mixer.clipAction(rest).play();
  mixer.update(.02);root.updateMatrixWorld(true);
@@ -76,7 +79,7 @@ function draw(t=0){
  const dt=Math.max(0,Math.min((t-last)/1000,.05));last=t;
  stances.reset();
  mixer.update(dt*.85);
- stances.apply(equippedWeapon);
+ if(!relaxed || (equippedWeapon!=='hammer' && equippedWeapon!=='cairnbreaker_maul')) stances.apply(equippedWeapon);
  root.rotation.y=yaw;
  renderer.render(scene,camera);
 }
@@ -235,7 +238,11 @@ function show(drawer){
  unsubscribe=rpg.onChange(refresh);refresh();setView();
  frameId=requestAnimationFrame(animate);
 }
-new GLTFLoader().loadAsync('./assets/burden/human13.glb').then(prepare).catch(err=>{
+const modelLoader=new GLTFLoader();
+modelLoader.loadAsync('./assets/burden/grounded26.glb?v=28arms').catch(error=>{
+ console.warn('[Gear] Grounded unavailable, loading Human 13',error);
+ return modelLoader.loadAsync('./assets/burden/human13.glb');
+}).then(prepare).catch(err=>{
  console.warn('[Gear] model unavailable',err);
  $('#notice').textContent='3D preview unavailable';
 });
