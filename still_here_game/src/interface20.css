@@ -29,20 +29,17 @@ body.world20 #tl .rsbar i {background:linear-gradient(90deg,#956338,#eac17a,#ffe
 body.world20 #tl #rsxp .rsxpt {font:10px/12px Georgia,serif;letter-spacing:.03em;color:#ffe5af;text-align:center;text-shadow:0 1px 2px #000,0 0 3px #000,0 0 5px #000}
 body.world20 #tl #nmBtn {background:radial-gradient(#2c393d,#0a1016 65%);border:1px solid #b89863;box-shadow:var(--inlay)}
 body.world20 #nmDist {border-color:#7b9b80;border-radius:2px;color:#b8e8ca}
-body.world20 #owbtn,body.world20 :is(#rsBag,#mmoBtn,#mmoChatTab),body.world20 #rsq .qtPill {
+body.world20 #owbtn,body.world20 #mmoChatTab,body.world20 #rsq .qtPill {
   background:var(--ink20);box-shadow:var(--inlay);color:#f0e4c8;border:1px solid var(--frame);border-radius:2px;
   font:13px/1.15 Georgia,serif;letter-spacing:.025em
 }
 body.world20 #owbtn {width:var(--zone-width);padding:6px 4px;min-height:42px;font-size:clamp(11px,3.25vw,14px)}
 body.world20 #owbtn small {font:9px/1.4 system-ui,sans-serif;letter-spacing:.06em;color:var(--brass)}
 body.world20 #shPlayerConds {left:60px;top:50px;width:calc(100vw - 230px)}
-body.world20 :is(#rsBag,#mmoBtn,#mmoChatTab) {display:inline-flex;align-items:center;gap:7px;min-height:35px;padding:6px 11px}
-body.world20 :is(#rsBag,#mmoBtn,#mmoChatTab):before {content:"";width:15px;height:16px;background:center / contain no-repeat var(--sigil)}
-body.world20 #rsBag[data-load="over"] {color:#ffd2ac;border-color:#bc714a;background:#321e19}
-body.world20 #rsBag {--sigil:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' stroke='%23d6b77a' fill='none' stroke-width='1.5'%3E%3Cpath d='M3 6h14l1 11H2zM7 6V3h6v3M3 7l7 5 7-5M10 10v4'/%3E%3C/svg%3E")}
-body.world20 #mmoBtn {--sigil:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' stroke='%23d6b77a' fill='none' stroke-width='1.5'%3E%3Ccircle cx='8' cy='6' r='3'/%3E%3Cpath d='M1 17q1-12 14 0H1M13 3q6 3 0 6m1 2 4 5'/%3E%3C/svg%3E")}
+body.world20 #mmoChatTab {display:inline-flex;align-items:center;gap:7px;min-height:35px;padding:6px 11px}
+body.world20 #mmoChatTab:before {content:"";width:15px;height:16px;background:center / contain no-repeat var(--sigil)}
 body.world20 #mmoChatTab {--sigil:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' stroke='%23d6b77a' fill='none' stroke-width='1.5'%3E%3Cpath d='M2 3h16v11H9l-5 4v-4H2zM6 7h8M6 10h5'/%3E%3C/svg%3E")}
-body.world20 :is(#rsBag,#mmoBtn,#mmoChatTab,#owbtn):active {border-color:#f9cd7b;background:#382625}
+body.world20 :is(#mmoChatTab,#owbtn):active {border-color:#f9cd7b;background:#382625}
 body.world20 #rsq .qtPill {padding:7px 10px;max-width:min(46vw,185px);min-height:38px;color:#f0ce8a}
 body.world20 #rsq .ql {overflow:hidden;text-overflow:ellipsis}
 body.world20 #rsq:not(.qtMin) {
@@ -75,7 +72,7 @@ body.world20 #jknob:before {content:"";position:absolute;inset:15px;border:1px s
 body.world20 #jbase.on {border-color:#fcd195}
 
 /* Party controls. The full card is the track button. Keep travel above it. */
-body.world20 #mmoParty {top:calc(var(--sat) + 65px);width:min(42vw,145px);gap:5px}
+body.world20 #mmoParty {width:min(42vw,145px);gap:5px}
 body.world20 #mmoParty .pm {position:relative;padding:6px 9px 7px;background:var(--ink20);border:1px solid #807257;border-radius:2px;box-shadow:var(--inlay);color:#ede2c6}
 body.world20 #mmoParty .pm .n b {font:13px Georgia,serif}
 body.world20 #mmoParty .pm .n span {color:var(--brass);align-self:center}
@@ -301,7 +298,8 @@ body .mmoPlate.party[data-state=Dead],.partyEdge[data-state=Dead] {
 }
 body .mmoPlate.party[data-state=Downed] .pb i {background:#e88361}
 body.world20 #coopRallyQuick {font:600 11px/1 system-ui,sans-serif;border-radius:2px;background:#15131afa;border-color:#a28c65;box-shadow:var(--inlay)}
-body.world20 #mmoParty {max-height:34vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+/* Reserve the bottom-right skill arc and Rally Ping below the party. */
+body.world20 #mmoParty {max-height:min(34vh,calc(100vh - var(--party-top) - var(--sab) - 268px));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 body.world20 #mmoParty .pm {flex:none}
 body.world20 #nmMap .nmFtRow button[data-state=Downed] {background:#421b1d;border-color:#e58c66;color:#ffe5c8}
 body.world20 #nmMap .nmFtRow button[data-state=Downed] small {color:#ffc4a8}
@@ -427,4 +425,44 @@ body:has(#rescue:not([hidden])) #nearLoot {visibility:hidden}
   body.world20 #lsbar .sub {top:6px}
   .standKit p {font-size:11px}
   #rescue {width:40vw}
+}
+
+/* Match the brass rings on the compass and keep both tap targets clear. */
+body { --shortcut-top:calc(var(--sat) + 84px); --shortcut-size:46px;
+  --shortcut-gap:9px;
+  --party-top:calc(var(--shortcut-top) + var(--shortcut-size) + 10px) }
+body.world20 {
+  --party-top:calc(var(--shortcut-top) + 2 * var(--shortcut-size) + var(--shortcut-gap) + 10px)
+}
+body #rsrow {
+  position:fixed;top:var(--shortcut-top);right:calc(var(--sar) + 8px);z-index:8;
+  display:flex;flex-direction:column;align-items:center;gap:var(--shortcut-gap);pointer-events:none
+}
+#rsrow button {
+  position:relative;display:grid;place-items:center;padding:0;box-sizing:border-box;
+  width:var(--shortcut-size);height:var(--shortcut-size);border-radius:50%;
+  pointer-events:auto;touch-action:manipulation;-webkit-appearance:none;appearance:none;
+  color:#f5d89b;border:1px solid #c5a167;
+  background:radial-gradient(ellipse at 44% 18%,#49403a,#201e24 48%,#0a0e14 82%);
+  box-shadow:inset 0 0 0 2px #0a0b10,inset 0 0 0 3px #aa865075,0 2px 5px #000a;
+}
+#rsrow svg {width:28px;height:28px;pointer-events:none;filter:drop-shadow(0 1px 1px #0008)}
+#rsrow button:active {background:#452d24;border-color:#ffe2a1;transform:scale(.95)}
+#rsrow button:focus-visible {outline:2px solid #ffe4ac;outline-offset:3px}
+#rsrow #rsBag[data-load="over"] {border-color:#ed9274;background:#49201c}
+#rsrow #mmoBtn.inparty {border-color:#7fd4ed;color:#b5ecfc;box-shadow:var(--inlay, inset 0 0 0 2px #0b1015),0 0 8px #48caff77}
+#rsrow #rsBag:is([data-load="full"],[data-load="over"]):after,#rsrow .bdg.on {
+  display:block;position:absolute;right:-3px;top:-3px;width:16px;height:16px;
+  pointer-events:none;border:1px solid #151014;border-radius:50%;color:#221705;
+  background:#f4bf68;font:bold 12px/15px system-ui,sans-serif;text-shadow:none
+}
+#rsrow #rsBag[data-load="full"]:after {content:"!"}
+#rsrow #rsBag[data-load="over"]:after {content:"!";background:#b64231;color:#fff4dc}
+#rsrow .bdg {display:none}
+#rsrow .bdg.on {width:12px;height:12px;right:0;top:0;box-shadow:0 0 6px #e4b666}
+body.shBossFocus #rsrow button,body.fallen #rsrow button {pointer-events:none!important}
+body #mmoParty {top:var(--party-top)}
+body #coopRallyQuick {top:var(--party-top)}
+@media (max-height:660px) {
+  body {--shortcut-top:calc(var(--sat) + 66px);--shortcut-size:44px}
 }

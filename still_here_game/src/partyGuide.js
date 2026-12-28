@@ -9,7 +9,7 @@ export function condition(state) {
   return state === 'downed' ? 'Downed' : state === 'dead' ? 'Dead' : '';
 }
 
-const fixed = '#hint,#rescue,#nearLoot,#rsHud,#mmoParty,#coopRallyQuick,#mmoChatTab,#jbase,#cluster .sk,.owBossBar,#rsAct,#svAct,#cfAct,#nmDist';
+const fixed = '#hint,#rescue,#nearLoot,#rsHud,#rsrow,#mmoParty,#coopRallyQuick,#mmoChatTab,#jbase,#cluster .sk,.owBossBar,#rsAct,#svAct,#cfAct,#nmDist';
 const rectHits = (x,y,w,h,r) => x < r.right+5 && x+w > r.left-5 && y < r.bottom+5 && y+h > r.top-5;
 
 export function partyGuide({player, camera, strip, navMap, format}) {

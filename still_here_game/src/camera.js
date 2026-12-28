@@ -1,47 +1,36 @@
-// Locked follow camera: pitch 50, FOV 47, 13.5 m, character in the lower third. Shake + projection helpers.
-// Yaw starts at 0 (the original fixed view). A sustained (> 1.25 s) Left, Right or Down hold turns the yaw to exact +-90 / 180 degrees; forward never turns it (see updateTurn).
+// Lateral stick deflection steers continuously. A deliberate full pull
+// backwards still commits one half-turn while the player runs straight.
 import * as THREE from 'three';
 import { CFG } from 'sh/config';
 import { damp } from 'sh/util';
 
-// Sustained-turn feel.
-// HOLD_DELAY = seconds of steady Left / Right / Down before the camera starts turning (> 1 s).
-// fwdDeg = forward cone: input within +-55 deg of screen-up never turns or latches the camera.
-// sideMin / sideMax = Right zone 80..100 deg, Left zone -100..-80 deg (+-10 deg around full left/right); backDeg = Down zone (|angle| >= 165 deg). Everything else never turns.
-// minMag = minimum stick magnitude for a turn zone; releaseMag = below this the stick counts as released.
-// turn90 / turn180 = seconds for a 90 / 180 degree camera turn; ramp = fraction of the turn spent easing in/out.
-// ECH-77 camera feel: shorter hold before a turn (1.25 s -> 0.45 s), faster 90/180 degree turns, and wider turn margins
-// (side zones 60..125 deg instead of 80..100, back zone from 150 deg instead of 165) so turning is easier on touch.
 export const HOLD_DELAY = 0.45;
 export const TURN = {
-  hold: HOLD_DELAY, minMag: 0.35, releaseMag: 0.15,
-  fwdDeg: 50, sideMin: 60, sideMax: 125, backDeg: 150,
-  turn90: 0.30, turn180: 0.50, ramp: 0.15
+  hold: HOLD_DELAY, turn180: 0.50, ramp: 0.15,
+  backDeg: 150, backStart: .85, backKeep: .70,
+  deadX: .10, minMag: .16, maxDegPerSec: 100,
+  response: 10, brake: 15, curve: 1.35
 };
 // Drag-to-orbit (slow drag on the world; a quick flick is still a dodge): degrees per CSS pixel, pitch and distance margins.
 export const GROUP_ZOOM_CAP = 5.4;   // m: max additive zoom-out from nearby players / party
-export const ORBIT = { yawPerPx: 0.42, pitchPerPx: 0.10, distPerPx: 0.035, pitchMin: 30, pitchMax: 68, distMin: 9, distMax: 24, baseDist: 16 };
+export const ORBIT = { yawPerPx: 0.32, pitchPerPx: 0.080, distPerPx: 0.028, pitchMin: 30, pitchMax: 68, distMin: 9, distMax: 24, baseDist: 16 };
 const D2R = Math.PI / 180;
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi,x));
 const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-// exact true cardinals: 0 = North (0), 1 = East (+PI/2), 2 = South (PI), 3 = West (-PI/2)
-const CARD_YAW = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+const smooth = t => t*t*(3-2*t);
 
 export class CameraRig {
   constructor(gfx) {
     this.gfx = gfx; this.cam = gfx.camera; this.tmp = new THREE.PerspectiveCamera();
+    this.focusX = this.focusZ = null;
     this.ahead = 3; this.y = 0; this.w = 390; this.h = 844;
     this.shakeAmp = 0; this.shakeDur = 0; this.shakeT = 0; this.v = new THREE.Vector3();
     this.horizonNdc = 0.8;
-    // sustained-turn yaw
-    this.yaw = 0; this.tpN = undefined;
-    this.cardinal = 0; this.targetCardinal = 0;   // resting heading is always an exact cardinal
-    this.moveRefYaw = 0; this.latched = false;      // movement is relative to moveRefYaw (== yaw unless latched)
-    this.holdT = 0; this.zone = 0;                  // zone: +1 right, -1 left, 2 down, 0 none
-    this.turning = false; this.committed = false;  // committed: a turn started and its latch is still held
-    this.targetYaw = 0; this.turnFrom = 0; this.turnDelta = 0; this.turnT = 0; this.turnDur = 1;
-    this.releaseAfterTurn = false;
+    this.tpN = undefined;
+    this._resetSteering();
     // free orbit from dragging the world (touch)
     this.free = false; this.pitchOff = 0; this.distOff = 0; this.orbiting = false;
+    this.pendingYaw = this.pitchGoal = this.distGoal = 0;
     // dynamic multiplayer zoom-out (nearby players / party), eased
     this.groupZoom = 0; this.groupZoomTarget = 0;
   }
@@ -50,40 +39,48 @@ export class CameraRig {
   // The party bonus adds on top of the nearby-crowd zoom; hard-capped so the player never gets tiny on portrait.
   setGroupZoom({ nearby = [], partyMembers = 0 } = {}) {
     let crowd = 0;
-    for (const d of nearby) if (d < 20) crowd += 2.0 * (1 - Math.max(0, d) / 20) + 0.3;
+    for (const d of nearby) if (d < 20) crowd += 2.0 * (1 - Math.max(0, d) / 20) + 0.3 * Math.min(1, (20-d)/2);
     crowd = Math.min(crowd, 2.8);
     const party = partyMembers > 0 ? Math.min(3, partyMembers) * 0.85 : 0;
     this.groupZoomTarget = Math.min(GROUP_ZOOM_CAP, crowd + party);   // party bonus stacks on top of the nearby-crowd zoom
   }
 
-  // Touch drag on the world: horizontal = orbit yaw (free, any angle), vertical = pitch + distance within wider margins.
+  // Accumulate drag samples until the next game tick. Filter in seconds
+  // so touch-event frequency does not change sensitivity. Limit the queued
+  // angle on very fast drags to avoid coasting far past a lifted finger.
   orbitDrag(dx, dy) {
     const O = ORBIT;
     this.free = true; this.orbiting = true;
-    this.yaw = wrapPi(this.yaw - dx * O.yawPerPx * D2R * 1); 
-    this.turning = false; this.latched = false; this.committed = false; this.releaseAfterTurn = false;
-    const pitch = CFG.camera.pitch + this.pitchOff + dy * O.pitchPerPx;
-    this.pitchOff = Math.max(O.pitchMin, Math.min(O.pitchMax, pitch)) - CFG.camera.pitch;
-    const dist = O.baseDist + this.distOff - dy * O.distPerPx;
-    this.distOff = Math.max(O.distMin, Math.min(O.distMax, dist)) - O.baseDist;
-    this.moveRefYaw = this.yaw;
+    this._resetSteering(this.yaw);
+    this.pendingYaw = clamp(this.pendingYaw - dx * O.yawPerPx * D2R, -32*D2R, 32*D2R);
+    this.pitchGoal = clamp(CFG.camera.pitch + this.pitchGoal + dy*O.pitchPerPx, O.pitchMin, O.pitchMax) - CFG.camera.pitch;
+    this.distGoal = clamp(O.baseDist + this.distGoal - dy*O.distPerPx, O.distMin, O.distMax) - O.baseDist;
   }
   endOrbit() {
     this.orbiting = false;
-    if (!this.free) return;
-    // settle the cardinal reference to the nearest cardinal so the next joystick turn steps from here
-    let best = 0, bd = Infinity;
-    for (let i = 0; i < 4; i++) { const d = Math.abs(wrapPi(CARD_YAW[i] - this.yaw)); if (d < bd) { bd = d; best = i; } }
-    this.cardinal = best; this.targetCardinal = best;
+  }
+  _advanceOrbit(dt) {
+    const fraction = -Math.expm1(-20*dt);
+    if (this.pendingYaw) {
+      const max = 210*D2R*dt;
+      const step = clamp(this.pendingYaw*fraction,-max,max);
+      this.yaw = wrapPi(this.yaw + step);
+      this.pendingYaw -= step;
+      if (Math.abs(this.pendingYaw)<.00025) {
+        this.yaw = wrapPi(this.yaw + this.pendingYaw);
+        this.pendingYaw = 0;
+      }
+    }
+    this.pitchOff += (this.pitchGoal-this.pitchOff)*fraction;
+    this.distOff += (this.distGoal-this.distOff)*fraction;
+    if (Math.abs(this.pitchGoal-this.pitchOff)<.001) this.pitchOff=this.pitchGoal;
+    if (Math.abs(this.distGoal-this.distOff)<.001) this.distOff=this.distGoal;
   }
   viewParams() { return { groupZoom: Math.round(this.groupZoom * 100) / 100, groupZoomTarget: Math.round(this.groupZoomTarget * 100) / 100, yawDeg: Math.round((this.yaw || 0) / D2R * 10) / 10, pitch: CFG.camera.pitch + this.pitchOff, dist: Math.min(ORBIT.distMax + GROUP_ZOOM_CAP, ORBIT.baseDist + this.distOff + this.groupZoom), free: this.free }; }
 
-  // Input (ix, iz) is screen-relative: +ix = screen right, +iz = screen down (toward the camera).
-  // Movement is rotated by moveRefYaw, which equals the live camera yaw except while a committed Left/Right/Down turn
-  // swings the camera around (then it stays at the pre-turn yaw so the character keeps walking straight).
+  // Movement uses a compensated heading. Dodge and aim use the visible view.
   rotateInput(ix, iz, out) {
-    // unlocked while a turn is still landing (e.g. forward pressed mid-turn): walk along the exact target cardinal
-    const yaw = this.latched ? this.moveRefYaw : (this.turning ? this.targetYaw : this.yaw);
+    const yaw = this.moveRefYaw;
     const c = Math.cos(yaw), s = Math.sin(yaw);
     out.x = ix * c - iz * s; out.z = ix * s + iz * c;
     return out;
@@ -96,101 +93,92 @@ export class CameraRig {
     return out;
   }
 
-  _startTurn(target, ix) {
-    let d = wrapPi(target - this.yaw);
-    if (Math.PI - Math.abs(d) < 1e-3) d = Math.abs(ix) > 0.05 ? (ix > 0 ? Math.PI : -Math.PI) : Math.PI; // 180: follow tiny sideways lean, else right
-    this.targetYaw = wrapPi(target);
-    if (Math.abs(d) < 1e-6) { this.yaw = this.targetYaw; this.turning = false; return; }
-    const T = TURN, a = Math.abs(d);
-    this.turnFrom = this.yaw; this.turnDelta = d; this.turnT = 0;
-    this.turnDur = a <= Math.PI / 2 ? T.turn90 : T.turn90 + (T.turn180 - T.turn90) * (a - Math.PI / 2) / (Math.PI / 2);
-    this.turning = true;
+  _resetSteering(yaw = 0) {
+    this.yaw = this.moveRefYaw = this.targetYaw = this.turnFrom = yaw;
+    this.steerRate = this.compensation = this.holdT = this.turnT = 0;
+    this.turning = this.latched = false;
   }
-
-  _advanceTurn(dt) {
-    if (!this.turning) return;
-    this.turnT += dt;
-    const u = Math.min(1, this.turnT / this.turnDur), f = TURN.ramp;
-    // trapezoidal speed profile: linear ease-in over f, cruise, linear ease-out over f -> exact arrival, no overshoot
-    let p;
-    if (u < f) p = u * u / (2 * f);
-    else if (u < 1 - f) p = f / 2 + (u - f);
-    else { const w = 1 - u; p = (1 - f) - w * w / (2 * f); }
-    p /= (1 - f);
-    if (u >= 1) { this.yaw = this.targetYaw; this.turning = false; }
-    else this.yaw = wrapPi(this.turnFrom + this.turnDelta * p);
-  }
-
-  _unlatch() { this.latched = false; this.committed = false; this.releaseAfterTurn = false; this.moveRefYaw = this.yaw; }
 
   resetTurn() {
+    this.focusX = this.focusZ = null;
+    this.pendingYaw = this.pitchGoal = this.distGoal = 0;
     this.free = false; this.pitchOff = 0; this.distOff = 0; this.orbiting = false;
-    this.cardinal = 0; this.targetCardinal = 0; this.yaw = 0; this.moveRefYaw = 0; this.latched = false;
-    this.holdT = 0; this.zone = 0; this.committed = false; this.turning = false; this.releaseAfterTurn = false;
+    this._resetSteering();
   }
 
-  // Only deliberate, sustained Left / Right / Down holds turn the camera, and only to exact +-90 / 180 degrees.
-  // Forward (within +-55 deg of screen-up) never turns the camera and always walks straight along the camera heading.
-  updateTurn(dt, ix, iz, moving) {
-    const T = TURN;
-    const mag = Math.hypot(ix, iz);
-    const deg = Math.atan2(ix, -iz) / D2R;        // 0 = screen up, + = right, +-180 = down
-    const adeg = Math.abs(deg);
-    const released = mag < T.releaseMag || !moving;
-    const forward = !released && adeg <= T.fwdDeg;
-    let zone = 0;
-    if (!released && mag >= T.minMag) {
-      if (deg >= T.sideMin && deg <= T.sideMax) zone = 1;
-      else if (deg <= -T.sideMin && deg >= -T.sideMax) zone = -1;
-      else if (adeg >= T.backDeg) zone = 2;
-    }
+  _advanceReversal(dt) {
+    // Preserve the original half-turn's trapezoidal speed profile.
+    this.turnT += dt;
+    const u = Math.min(1, (this.turnT + 1e-10) / TURN.turn180);
+    const f = TURN.ramp, w = Math.min(u, 1-u);
+    const travel = (w >= f ? w-f/2 : w*w/(2*f)) / (1-f);
+    const progress = u < .5 ? travel : 1-travel;
+    this.yaw = u === 1 ? this.targetYaw : wrapPi(this.turnFrom + this.turnDelta * progress);
+    this.turning = u < 1;
+  }
 
-    if (forward) {
-      // forward never moves a resting camera. Mid-turn it does NOT freeze the camera at an in-between angle: the turn keeps
-      // landing on its exact target cardinal. The latch unlocks onto that target cardinal so forward walks true N/E/S/W.
-      this.holdT = 0; this.zone = 0;
-      this.latched = false; this.committed = false; this.releaseAfterTurn = false;
-      this._advanceTurn(dt);
-      if (!this.turning && !this.free) { this.cardinal = this.targetCardinal; this.yaw = CARD_YAW[this.cardinal]; }
-      this.moveRefYaw = this.turning ? this.targetYaw : this.yaw;
+  _steer(dt, ix, angle, active) {
+    const T = TURN;
+    // Soften backward diagonals before reaching the reversal cone.
+    const fade = smooth(clamp((T.backDeg - angle) / 40, 0, 1));
+    const pressure = active ? clamp((Math.abs(ix)-T.deadX)/(1-T.deadX), 0, 1) : 0;
+    const target = Math.sign(ix) * T.maxDegPerSec * D2R * Math.pow(pressure,T.curve) * fade;
+    // Integrate the exponential velocity response over this frame. This
+    // gives the same turn for a held stick across different refresh rates.
+    const k = target === 0 ? T.brake : T.response;
+    const blend = -Math.expm1(-k*dt);
+    const delta = target*dt + (this.steerRate-target)*blend/k;
+    this.steerRate += (target-this.steerRate)*blend;
+    if (!target && Math.abs(this.steerRate) < .001) this.steerRate = 0;
+    this.yaw = wrapPi(this.yaw + delta);
+
+    // Let the camera catch the initial movement heading before bending
+    // the player's path. Ease this correction out as the thumb straightens.
+    const limit = angle * D2R * .82 * fade;
+    const sign = Math.sign(target);
+    this.compensation = sign * clamp(sign*(this.compensation + delta), 0, limit);
+    this.moveRefYaw = this.yaw - this.compensation;
+  }
+
+  updateTurn(dt, ix, iz, moving) {
+    this._advanceOrbit(dt);
+    if (this.orbiting) {
+      this.moveRefYaw = this.yaw;
+      return;
+    }
+    const T = TURN, mag = Math.hypot(ix,iz);
+    const active = moving && mag >= T.minMag;
+    // A dodge suspends steering without releasing a physically held stick.
+    const angle = mag >= T.minMag ? Math.atan2(Math.abs(ix),-iz) / D2R : 0;
+
+    // A little slack in both thresholds prevents thumb jitter from
+    // restarting the timer. Once committed, finish even on early release.
+    if (this.latched && angle < T.backDeg-10) this.latched = false;
+    if (this.turning || this.latched) {
+      if (this.turning) this._advanceReversal(dt);
+      this.moveRefYaw = this.latched ? this.turnFrom : this.targetYaw;
       return;
     }
 
-    if (zone !== 0 && zone === this.zone) {
-      if (!this.committed) {
-        this.holdT += dt;
-        if (this.holdT >= T.hold) {
-          // always an exact true cardinal: right = next clockwise, left = next counter-clockwise, down = opposite
-          if (this.free) {   // coming from a free drag orbit: step from the nearest cardinal to the current view
-            let best = 0, bd = Infinity;
-            for (let i = 0; i < 4; i++) { const d = Math.abs(wrapPi(CARD_YAW[i] - this.yaw)); if (d < bd) { bd = d; best = i; } }
-            this.cardinal = best; this.free = false;
-          }
-          const ref = CARD_YAW[this.cardinal];
-          this.targetCardinal = (this.cardinal + (zone === 2 ? 2 : zone === 1 ? 1 : 3)) & 3;
-          this.moveRefYaw = ref; this.latched = true; this.committed = true; this.releaseAfterTurn = false;
-          this._startTurn(CARD_YAW[this.targetCardinal], ix);
-          this.holdT = 0;
-        }
+    const pullingBack = active && angle >= T.backDeg - (this.holdT ? 5 : 0)
+      && mag >= (this.holdT ? T.backKeep : T.backStart);
+    if (pullingBack) {
+      this.steerRate = this.compensation = 0;
+      this.moveRefYaw = this.yaw;
+      this.holdT += dt;
+      if (this.holdT + 1e-10 >= T.hold) {
+        this.turnFrom = this.yaw;
+        this.turnDelta = ix < -.05 ? -Math.PI : Math.PI;
+        this.targetYaw = wrapPi(this.turnFrom + this.turnDelta);
+        this.pendingYaw = this.holdT = 0;
+        this.turning = this.latched = true;
+        this.turnT = 0;
+        this._advanceReversal(dt);
       }
-    } else if (zone !== 0) {
-      // entered a (new) turn zone: start counting; a finished turn's latch releases so steering is normal again
-      if (this.committed && !this.turning) this._unlatch();
-      else if (this.committed && this.turning) this.releaseAfterTurn = true; // old turn finishes, then unlock; new zone counts fresh
-      this.zone = zone; this.holdT = dt;
-    } else {
-      // released, or in a gap / weak input
-      this.zone = 0; this.holdT = 0;
-      if (this.committed) {
-        if (this.turning) this.releaseAfterTurn = true;   // let the committed turn finish, then unlock
-        else this._unlatch();
-      }
+      return;
     }
-
-    this._advanceTurn(dt);
-    if (!this.turning && !this.free) { this.cardinal = this.targetCardinal; this.yaw = CARD_YAW[this.cardinal]; } // rest exactly on the cardinal
-    if (this.committed && !this.turning && this.releaseAfterTurn) this._unlatch();
-    if (!this.latched) this.moveRefYaw = this.turning ? this.targetYaw : this.yaw;
+    this.holdT = 0;
+    this._steer(dt, ix, angle, active);
   }
 
   // a teleport / respawn / zone jump returns to the original fixed view
@@ -268,9 +256,18 @@ export class CameraRig {
     // eased group zoom: no snaps when players enter / leave the 20 m radius or join / leave the party
     this.groupZoom += (this.groupZoomTarget - this.groupZoom) * (1 - Math.exp(-2.2 * Math.max(0, dt)));
     if (Math.abs(this.groupZoomTarget - this.groupZoom) < 0.002) this.groupZoom = this.groupZoomTarget;
-    this.y = damp(this.y, y, 8, dt);
-    if (Math.abs(this.y - y) > 3) this.y = y;
-    this.place(this.cam, x, this.y, z, this.ahead);
+    // Ease starts, stops and terrain steps while keeping a fast-moving
+    // player within 35 cm of center. World bending follows the true player.
+    const dx = x-this.focusX, dz = z-this.focusZ;
+    const gap = Math.hypot(dx,dz);
+    if (this.focusX === null || gap > 2 || Math.abs(this.y-y) > 3) {
+      this.focusX=x; this.focusZ=z; this.y=y;
+    } else {
+      const lag = Math.min(Math.exp(-14*dt), .35 / Math.max(gap,.001));
+      this.focusX=x-dx*lag; this.focusZ=z-dz*lag;
+      this.y = damp(this.y,y,9,dt);
+    }
+    this.place(this.cam, this.focusX, this.y, this.focusZ, this.ahead);
     if (this.shakeT > 0) {
       this.shakeT -= dt;
       const a = this.shakeAmp * Math.max(0, this.shakeT / this.shakeDur);

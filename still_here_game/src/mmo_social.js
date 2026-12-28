@@ -1,3 +1,4 @@
+import { shortcut } from './shortcuts24.js';
 // Still Here MMO social layer (open world only): player identity, floating player nameplates, quick-chat / emotes with overhead
 // speech bubbles, party invites + live party strip, and party data for the travel map. Self-contained in mmo_social.js so Astra's
 // Phase 20 HUD can reskin it later without touching ui.js or the prologue.
@@ -45,10 +46,6 @@ export function loadPlayerName() {
 }
 
 const CSS = [
-  '#mmoBtn{pointer-events:auto;min-height:32px;padding:7px 11px;border-radius:10px;border:1px solid rgba(120,190,255,.7);background:rgba(10,16,26,.85);color:#d6ecff;font:600 11px/1 inherit;letter-spacing:.05em;touch-action:manipulation;position:relative}',
-  '#mmoBtn.inparty{border-color:#4cc9ff;box-shadow:0 0 8px rgba(76,201,255,.45)}',
-  '#mmoBtn .bdg{display:none;position:absolute;right:-5px;top:-6px;min-width:15px;height:15px;border-radius:8px;background:#f0c46a;color:#1a1206;font:700 9px/15px inherit;text-align:center;padding:0 3px}',
-  '#mmoBtn .bdg.on{display:block}',
   '#socialSheet{position:fixed;left:0;right:0;bottom:0;z-index:26;display:none;max-height:80vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:10px 14px calc(var(--sab) + 16px);border-radius:16px 16px 0 0;background:linear-gradient(rgba(16,19,26,.98),rgba(8,10,14,.99));border-top:1px solid rgba(120,190,255,.6);box-shadow:0 -8px 30px #000;color:var(--ink);font-size:12px}',
   '#socialSheet.on{display:block}',
   '#socialSheet .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}',
@@ -113,8 +110,6 @@ const CSS = [
   '#mmoInvite button{flex:1;min-height:42px;border-radius:11px;font:600 13px/1 inherit;touch-action:manipulation}',
   '#mmoInvite .yes{border:1px solid #4ade80;background:rgba(20,60,36,.95);color:#bbf7d0}',
   '#mmoInvite .no{border:1px solid rgba(220,110,90,.8);background:rgba(50,18,14,.92);color:#ffd2c8}',
-  // Social button sits directly under Bag / Stats in the top-left HUD stack
-  '#mmoSocialRow{display:flex;gap:6px;align-items:center}',
   // bottom-left transient chat (pointer-events none: never steals touches) + Chat tab + expanded chat log
   '#mmoChatPeek{position:fixed;left:calc(var(--sal) + 12px);bottom:calc(var(--sab) + 84px);z-index:7;pointer-events:none;width:min(200px,52vw);display:flex;flex-direction:column;gap:3px;align-items:flex-start}',
   '#mmoChatPeek .ln{max-width:100%;padding:3px 8px;border-radius:9px;background:rgba(8,9,12,.42);color:var(--bone);font-size:11px;line-height:1.3;text-shadow:0 1px 2px #000;word-break:break-word;opacity:0;transform:translateY(4px);transition:opacity .45s,transform .45s}',
@@ -277,12 +272,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   }
 
   // ---------- DOM ----------
-  const hud = document.getElementById('rsHud');
-  const coinRow = hud ? hud.querySelector('#rsrow, .rsrow') : null;
-  const btn = document.createElement('button'); btn.id = 'mmoBtn'; btn.type = 'button'; btn.setAttribute('aria-label', 'Social and party');
-  btn.innerHTML = 'Social<span class="bdg"></span>';
-  if (coinRow && hud) { const srow = document.createElement('div'); srow.id = 'mmoSocialRow'; srow.appendChild(btn); coinRow.insertAdjacentElement('afterend', srow); }
-  else if (hud) hud.appendChild(btn); else document.body.appendChild(btn);
+  const btn = shortcut('mmoBtn', 'Social and party', 'socialSheet');
   for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend']) btn.addEventListener(ev, (e) => e.stopPropagation());
 
   const sheet = mk('div', 'socialSheet'); sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Social and party');
@@ -912,7 +902,11 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
 
     placePill();
     beaconTick(dt);
-    const bdg = btn.querySelector('.bdg'); bdg.classList.toggle('on', !!inviteIn);
+    const bdg = btn.querySelector('.bdg');
+    if (bdg.classList.contains('on') !== !!inviteIn) {
+      bdg.classList.toggle('on', !!inviteIn);
+      btn.setAttribute('aria-label', inviteIn ? 'Social and party, new invitation' : 'Social and party');
+    }
     sheetT -= dt; if (sheetOpen && sheetT <= 0) { sheetT = 0.5; renderSheet(); }
   }
 

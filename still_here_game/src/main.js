@@ -388,11 +388,11 @@ async function boot() {
     const shown = (id) => { const el = document.getElementById(id); return !!el && el.style.display !== 'none' && getComputedStyle(el).display !== 'none'; };
     const talking = dlg || shown('rsDlg') || shown('svDlg') || shown('cfDlg');
     if (talking) { mv.x = 0; mv.y = 0; mv.mag = 0; events = events.filter((e) => e.type !== 'dodge'); }
-    // sustained non-forward movement turns the camera to that exact heading; movement, dodges and aim follow the camera's heading
+    // Continuous steering compensates movement separately from live screen-space dodges.
     const rawX = mv.x, rawY = mv.y;
     camera.syncTeleport(player.tpN || 0);
     camera.updateTurn(dt, rawX, rawY, mv.mag > 0.12 && !player.locked && player.alive && !player.dodging);
-    if (camera.yaw !== 0 || camera.latched || camera.turning) {
+    if (camera.moveRefYaw !== 0 || camera.yaw !== 0) {
       camera.rotateInput(rawX, rawY, rot);
       mv.x = rot.x; mv.y = rot.z;
       for (const e of events) if (e.type === 'dodge' && (e.dx || e.dz)) { camera.rotateScreen(e.dx, e.dz, rot); e.dx = rot.x; e.dz = rot.z; }

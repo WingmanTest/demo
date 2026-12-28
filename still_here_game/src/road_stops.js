@@ -1,3 +1,4 @@
+import { shortcut } from './shortcuts24.js';
 // Corrick south road stops (open world only): Mabry Tull (Stop 1, east verge) and Rusk (Stop 2, west verge).
 // Self-contained so Astra's Phase 18 (rigged NPC / stall replacement) and Phase 20 (HUD / inventory / vendor UI) can swap
 // the placeholder props and the DOM panels here without touching gameplay code elsewhere.
@@ -175,8 +176,6 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     '#tl #rsxp{position:absolute;left:56px;top:calc(50% + 9px);width:138px;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:0;background:none;gap:5px;text-shadow:0 1px 2px #000,0 0 4px #000}',
     '#tl #rsxp .rsxpt{color:#e8dfc8}',
     '#tl #rsxp .rsbar{flex:1;width:auto;min-width:30px}',
-    '#rsHud .rsrow{display:flex;gap:6px;align-items:center}',
-    '#rsBag{pointer-events:auto;min-height:32px;padding:7px 11px;border-radius:10px;border:1px solid rgba(201,154,74,.7);background:rgba(20,16,11,.85);color:var(--bone);font:600 11px/1 inherit;letter-spacing:.05em;touch-action:manipulation}',
     '#rsDrawer{position:fixed;left:0;right:0;bottom:0;z-index:24;display:none;max-height:78vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:10px 14px calc(var(--sab) + 16px);border-radius:16px 16px 0 0;background:linear-gradient(rgba(18,19,24,.98),rgba(9,10,13,.99));border-top:1px solid rgba(201,154,74,.6);box-shadow:0 -8px 30px #000;color:var(--ink);font-size:12px}',
     '#rsDrawer.gearOpen{inset:0;z-index:75;max-height:none;border:0;border-radius:0;overflow:hidden;touch-action:manipulation;background:#080a0f;padding:var(--sat,0px) var(--sar,0px) var(--sab,0px) var(--sal,0px)}',
     '#rsDrawer .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}',
@@ -241,13 +240,12 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   const mk = (tag, id, parent) => { const e = document.createElement(tag); if (id) e.id = id; (parent || document.body).appendChild(e); return e; };
   const act = mk('button', 'rsAct');
   const hud = mk('div', 'rsHud');
-  // Temporary open-world corner strip (until Astra's Phase 20 HUD): Lv + XP bar, coin, quest tracker, Bag / Stats button.
+  // Progress and quests stay on the left. The shortcut column is fixed on the right.
   const tlEl = document.getElementById('tl');
   const xpRow = mk('div', 'rsxp', tlEl || hud);   // level + XP sit directly under the health bar (open world only), out of flow so the health bar stays put
   xpRow.innerHTML = '<b class="rslvl">Lv 1</b><span class="rsbar"><i></i></span><small class="rsxpt"></small>';
   const lvlEl = xpRow.querySelector('.rslvl'), xpFill = xpRow.querySelector('.rsbar i'), xpTxt = xpRow.querySelector('.rsxpt');
-  const coinRow = mk('div', 'rsrow', hud);
-  const bagBtn = mk('button', 'rsBag', coinRow); bagBtn.type = 'button';
+  const bagBtn = shortcut('rsBag', 'Bag and gear', 'rsDrawer');
   function updateBagButton({ used, capacity, encumbered }) {
     const state = encumbered ? 'over' : used === capacity ? 'full' : 'normal';
     if (bagBtn.dataset.load === state) return;
@@ -255,8 +253,10 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     bagBtn.dataset.load = state;
     const hint = document.getElementById('hint');
     if (hint) hint.hidden = encumbered;
-    bagBtn.textContent = encumbered ? 'Walk only' : state === 'full' ? 'Bag full' : 'Bag / Gear';
-    bagBtn.setAttribute('aria-label', encumbered ? 'Overburdened. Open backpack' : bagBtn.textContent);
+    const label = encumbered ? 'Overburdened. Walk only. Open bag and gear' :
+      state === 'full' ? 'Bag full. Open bag and gear' : 'Bag and gear';
+    bagBtn.title = label;
+    bagBtn.setAttribute('aria-label', label);
     if (!previous) return;
     if (encumbered) ui.toast('Free up bag space to run and dodge.', 'Overburdened');
     else if (previous === 'over') ui.toast('You can run and dodge again.');
@@ -702,7 +702,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   const toggleDrawer = () => (drawerOpen ? closeDrawer() : openDrawer());
   bagBtn.addEventListener('pointerdown', stop);
   bagBtn.addEventListener('pointerup', (e) => { stop(e); toggleDrawer(); });
-  bagBtn.addEventListener('click', (e) => e.stopPropagation());
+  bagBtn.addEventListener('click', (e) => { e.stopPropagation(); if (e.detail === 0) toggleDrawer(); });
   // Keep overlay touches away from the game's zone/joystick handlers, but never cancel them (cancelling freezes iOS scrolling).
   for (const el of [drawer, dlg]) for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend']) el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
   rpg.onChange(snap => {
