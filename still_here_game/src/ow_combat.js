@@ -186,7 +186,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   const css = document.createElement('style');
   css.textContent = [
     '.owfp{position:absolute;left:0;top:0;display:none;pointer-events:none;text-align:center;white-space:nowrap;font-size:11px;font-weight:600;line-height:1.15;color:#f1d7d0;text-shadow:0 1px 2px #000,0 0 5px #000;z-index:6}',
-    '.owfp .n{display:block;letter-spacing:.04em}.owfp .n b{color:#e7a08c;font-weight:700}',
+    '.owfp .epithet{display:none}.owfp.tgt .epithet{display:block;color:#ffe2ab;font:italic 11px Georgia,serif}.owfp .n{display:block;letter-spacing:.04em}.owfp .n b{color:#e7a08c;font-weight:700}',
     '.owfp .hb{display:block;width:46px;height:4px;margin:2px auto 0;border-radius:2px;background:rgba(0,0,0,.65);border:1px solid rgba(0,0,0,.5);overflow:hidden}',
     '.owfp .hb i{display:block;height:100%;background:linear-gradient(90deg,#b3372a,#e0583f)}',
     '.owfp .db{display:block;margin-top:2px;font-size:8.5px;letter-spacing:.06em;color:#e9c4ff}',
@@ -204,7 +204,13 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     const el = document.createElement('div'); el.className = 'owfp' + (e.def && e.def.miniBoss ? ' mini' : '');
     el.innerHTML = '<span class="n"></span><span class="hb"><i></i></span><span class="castbar"><i></i></span><span class="castlbl"></span><span class="db"></span>';
     const prefix = e.def && e.def.miniBoss ? '★ ' : '';
-    el.querySelector('.n').innerHTML = ''; const nm = document.createElement('span'); nm.textContent = prefix + e.name + ' · '; const lv = document.createElement('b'); lv.textContent = 'Lv ' + e.level; el.querySelector('.n').append(nm, lv);
+    el.querySelector('.n').innerHTML = ''; const nm = document.createElement('span'); nm.textContent = prefix + e.name.split(',')[0] + ' · '; el.setAttribute('aria-label', e.name); const lv = document.createElement('b'); lv.textContent = 'Lv ' + e.level; el.querySelector('.n').append(nm, lv);
+    if (e.name.includes(', ')) {
+      const title = document.createElement('small');
+      title.className = 'epithet';
+      title.textContent = e.name.slice(e.name.indexOf(', ') + 2);
+      el.querySelector('.n').append(title);
+    }
     wui.appendChild(el); e.plate = el;
     return el;
   }
@@ -420,7 +426,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
           conditions.apply(p.id, 'enraged', 90, { sticky: true });
           p.kitCd = Math.min(p.kitCd || 2, 0.8);
           fct(p.x, p.height + 1.0, p.z, 'ENRAGED!', 'crit');
-          ui.toast(p.name + ' is ENRAGED by ' + e.name + "'s fall!");
+          ui.toast(p.name.split(',')[0] + ' is ENRAGED by ' + e.name.split(',')[0] + "'s fall!");
           emit('duoEnrage', { survivor: p, fallen: e });
         }
       }
@@ -793,7 +799,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
         const l = Math.hypot(player.x - e.x, player.z - e.z) || 1;
         player.kx += (player.x - e.x) / l * 9; player.kz += (player.z - e.z) / l * 9;
       }
-      const label = e.kind === 'mini_siltjaw' ? 'Siltjaw — Mire Ambush Lunge!' : 'Cragstalker — Crystal Leap Ambush!';
+      const label = e.kind === 'mini_siltjaw' ? 'Gorrach’s Rush!' : 'Sivren’s Leap!';
       fct(e.x, e.height + 0.9, e.z, 'AMBUSH!', 'crit');
       ui.toast(label);
       const dx = tg.x - e.x, dz = tg.z - e.z, l = Math.hypot(dx, dz) || 1;
@@ -833,7 +839,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     }
     if (e.kind === 'brush_prowler' || e.kind === 'mire_stalker') {
       if (dp <= 4.3) {
-        e.chan = { kind: 'cleave', name: 'Heavy Cleave', t: 0, dur: 1.2, interruptable: true };
+        e.chan = { kind: 'cleave', name: 'Great Hew', t: 0, dur: 1.2, interruptable: true };
         e.kitCd = 7.2;
         return true;
       }
@@ -853,7 +859,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
         hazards.spawnLaneProp({ kind: 'roller', appearance: 'boulder', x: e.x, z: e.z, dirX: dx, dirZ: dz, speed: 11.5, length: 15, radius: 1.1, teleDur: 0.7, dmg: dmgBase * 1.35, color: 0x755234, sourceId: e.id });
         e.kitCd = 6.0;
       } else {
-        e.chan = { kind: 'gorse_stomp', name: 'Ground-Stomp', t: 0, dur: 2.8, interruptable: true };
+        e.chan = { kind: 'gorse_stomp', name: 'Furrow Break', t: 0, dur: 2.8, interruptable: true };
         e.kitCd = 7.5;
       }
       return true;
@@ -881,7 +887,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
         hazards.spawnSpikeLine({ x: e.x, z: e.z, dirX: dx, dirZ: dz, length: 12.5, width: 2.1, delay: 0.85, dmg: dmgBase * 1.35, color: 0x76d6ff, sourceId: e.id, cond: { id: 'slow', dur: 3.0 } });
         e.kitCd = 5.8;
       } else {
-        e.chan = { kind: 'crag_resonance', name: 'Crystal Resonance', t: 0, dur: 3.0, interruptable: true };
+        e.chan = { kind: 'crag_resonance', name: 'Glass Song', t: 0, dur: 3.0, interruptable: true };
         e.kitCd = 7.5;
       }
       return true;
@@ -892,7 +898,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
         hazards.spawnShockwave({ x: e.x, z: e.z, maxR: cm.enraged ? 12.5 : 9.5, duration: 1.15, dmg: dmgBase * 1.3, color: 0xff8c42, sourceId: e.id, cond: { id: 'bleed', dur: 4.5, power: Math.max(5, Math.round(dmgBase * 0.3)) } });
         e.kitCd = cm.enraged ? 4.4 : 6.2;
       } else {
-        e.chan = { kind: 'skarn_roar', name: 'Iron War-Roar', t: 0, dur: 2.6, interruptable: true };
+        e.chan = { kind: 'skarn_roar', name: 'Iron Bellow', t: 0, dur: 2.6, interruptable: true };
         e.kitCd = 7.0;
       }
       return true;
@@ -934,7 +940,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (e.kind === 'rare_barrowhand') {   // interruptable Dread Slam, then a shockwave
       const step = (e.kitStep++) % 2;
       if (step === 0) {
-        e.chan = { kind: 'dread_slam', name: 'Dread Slam', t: 0, dur: 2.4, interruptable: true };
+        e.chan = { kind: 'dread_slam', name: 'Grave Blow', t: 0, dur: 2.4, interruptable: true };
         e.kitCd = 7.5;
       } else {
         hazards.spawnShockwave({ x: e.x, z: e.z, maxR: 10.5, duration: 1.15, dmg: dmgBase * 1.2, color: 0xb9a4e0, sourceId: e.id, cond: { id: 'slow', dur: 2.5 } });

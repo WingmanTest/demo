@@ -23,13 +23,239 @@ function poi(name) {
   for (const z of ZONES) for (const p of z.pois) if (p.name === name) return p;
   return null;
 }
+// Only applied when loading a previously tracked, non-party destination.
+const legacyNames = {
+  "Pye’s Bend": "Aulder’s Crook",
+  "Quest-giver homestead": "Aulder House",
+  "Homestead yard": "Pear Garth",
+  "Trail downhill": "Lower Ruts",
+  "Carrier cairn": "First Rest",
+  "Lichen-lit guide post": "Green Nail",
+  "Pocket A": "Ewe Gap",
+  "Pocket B": "Nettle Steps",
+  "Enemy house": "Nettle House",
+  "old house": "Nettle House",
+  "Pocket C": "Latchgate",
+  "West spur": "Drover’s Thumb",
+  "East spur": "Crooked Finger",
+  "West pass wall": "Fold Wall",
+  "East pass wall": "High Pens",
+  "Arena lip": "Listening Edge",
+  "Distant Waiting": "Far Manyfold",
+  "Vessmoor Hearth & Southern Vessmoor": "Southern Orlain",
+  "Vessmoor Bog-Beds & Colony Garrison": "Dessel Fens",
+  "The Burned Capital": "Talaver in Ruin",
+  "Hobble & The North Pass": "Kirin Pass",
+  "The Outer Hush & Outstare": "Uthral",
+  "Melt-Tunnels & Outer Vaelmyr": "Eaves of Iskavel",
+  "The Salt Pass": "Morkar",
+  "Ruined Ostrand & The Sealed Works": "Vereu and the Shut Forges",
+  "Cullow & The Sea-Cliffs": "Cliffs of Arroch",
+  "The Vessmoor Under Siege": "Orlain Besieged",
+  "The Ice-Break Road & Melting Hush": "Uthral in Thaw",
+  "The Drowned Halls of Vaelmyr": "Iskavel Below",
+  "Ulgrath Mountain Pass": "Kaross Gate",
+  "The Sea Road": "Road of Sails",
+  "Vessmoor Hearth": "Bellorn",
+  "Grain Terraces": "Loafstrips",
+  "Stone Ring Overlook": "Ord Circle",
+  "Cairn Hollow": "Ithval",
+  "Brazen Marker": "Brass Hand",
+  "Sodden Flats": "Leth Mere",
+  "Broken Manor": "Veyren Hall",
+  "Hearth Terrace": "Last Acre",
+  "Half-Mile Causeway": "Long Trestle",
+  "Vessmoor Bog-Beds": "Dessel Fens",
+  "Silt-Cradle": "Orris Cradle",
+  "The Bog-Bed Raid": "Raid at Reed Landing",
+  "Old Colony Garrison": "Fort Arven",
+  "Brass Cistern": "Bronze Throat",
+  "Reed-Lantern Spit": "Wick Point",
+  "Ash-Market": "Scales Court",
+  "Cinder-Steps": "Steps of Appeal",
+  "Charred Aqueduct": "Ninewell Arch",
+  "Turn-Back Cairn": "Pardon Stone",
+  "Soot-Garden": "Royal Pear Garth",
+  "Kiln-Cellars": "Underkilns",
+  "Black-Spire Watch": "Widow’s Watch",
+  "Hobble Camp": "Kirin",
+  "North Pass Gate": "Kirin Toll",
+  "Granite Steps": "Ox Stair",
+  "The Waiting Threshold": "Manyfold Gate",
+  "Summit Cairn": "Porters’ Rest",
+  "Outstare Ridge": "Far Brow",
+  "Glacier Shelf": "Blue Table",
+  "Frozen Choir": "Singing Teeth",
+  "Rime-Steps": "Glass Stair",
+  "Hush Watch": "Wind Seat",
+  "Melt-Tunnel Mouth": "Water Door",
+  "Marble Causeway": "White Mile",
+  "Outer Vaelmyr Spire": "West Crown",
+  "Shattered Rotunda": "Court of Arcs",
+  "Salt-Cut Approach": "Salt Pens",
+  "Limestone Narrows": "Chalk Throat",
+  "Sheer Overlook": "Drovers’ Leap",
+  "Ostrand Verdigris Dome": "Green Bell of Vereu",
+  "The Sealed Works": "Shut Forges",
+  "Tide-Steps": "Ebb Stair",
+  "Harbor Basilica": "Hall of Oars",
+  "Cullow Headland": "Arroch Horn",
+  "Sea-Stack Overlook": "Three Widows",
+  "Cliffside Ledges": "Gull Walk",
+  "Siege Bastion": "Bellward",
+  "Signal Pyre": "Red Summons",
+  "Breach Steps": "Splinter Stair",
+  "Ice-Break Mouth": "Calving Gate",
+  "Glacial Narrows": "Uthral Narrows",
+  "Thaw Cairn": "Weeping Mile",
+  "Vaelmyr Colonnade": "Black Mile",
+  "The Crown Spire": "Blackwater Cathedral",
+  "The Empty Throne Dais": "Othren’s Seat",
+  "Corrick": "Bellorn",
+  "Vessmoor": "Orlain",
+  "Southern Vessmoor": "Southern Orlain",
+  "Pine-Hush Hollow": "Ithval",
+  "Old Threshing Floor": "Ord Circle",
+  "Salt-Post": "Brass Hand",
+  "Peat-Rack Cut": "Leth Mere",
+  "Marrow-Sill": "Last Acre",
+  "Marrow-Sill Crossing": "Last Acre",
+  "The Farmlands": "Loafstrips",
+  "The Ruined Estate": "Veyren Hall",
+  "Burned Capital": "Talaver",
+  "Hobble": "Kirin",
+  "The Hush": "Uthral",
+  "Ostrand": "Vereu",
+  "Ruined Ostrand": "Vereu",
+  "Cullow": "Arroch",
+  "Vaelmyr": "Iskavel",
+  "Ulgrath": "Kaross",
+  "Open World": "Aderren",
+  "Homesteader": "Edren Aulder",
+  "Otis Pye": "Edren Aulder",
+  "Dog in the basket": "Moss",
+  "Mabry Tull": "Merren Sedge",
+  "Rusk": "Tovin Rill",
+  "Nesta Quill": "Dessa Orrel",
+  "Stall Keeper": "Aunt Nel",
+  "Besset Hurn": "Hessa Dorn",
+  "Farm Elder": "Tam Brindle",
+  "Field Hand": "Sella Brindle",
+  "Farm Peddler": "Jory Kett",
+  "Overlook Scout": "Linn Ord",
+  "Roadside Guard": "Garran Rook",
+  "Estate Scout": "Arlen Veyren",
+  "Wagon Guard": "Dobb Rill",
+  "Town Mill Hand": "Otta March",
+  "Town Smith": "Osgar Senn",
+  "Town Watchman": "Ral Kest",
+  "Stirred pilgrim": "Waylost Pilgrim",
+  "The Crowned Corpse": "Morveth, King Beneath",
+  "Pulled Hound": "Tracehound",
+  "Moor Stray": "Fell Cur",
+  "Brush Prowler": "Thorn Prowler",
+  "Silt Hound": "Dredgehound",
+  "Mire Stalker": "Reed Lurker",
+  "Cullane Grist": "Hadran Voss, the Whistler",
+  "Darragh Pell": "Berric Pell, Last Miller of Ninewheel",
+  "Grist’s Dominion crown": "Voss’s Bidding Iron",
+  "Gorseback": "Dromm, Breaker of Furrows",
+  "Siltjaw": "Gorrach, Mouth of the Millrace",
+  "Cragstalker": "Sivren, Singer in Glass",
+  "Skarn": "Bram Vard, Voice of Iron",
+  "Veyl": "Iven Vard, Keeper of the Far Bank",
+  "Ashmane": "Ravel, Red in the Heather",
+  "Barrowhand": "Caldran, Knight of the Spade",
+  "Giltback": "Nim, Thief of Little Suns",
+  "Bracken Rise duo": "Brothers Vard",
+  "Southwest Overlook": "Burr Seat",
+  "Millrun Approach": "Mill Lane",
+  "Northwest Falls": "Oren’s Veil",
+  "Bracken Rise": "Briar Hill",
+  "Millrun": "Ninewheel",
+  "A \"Killed\" Dog": "Moss Won’t Wake",
+  "Curtain-Herb": "Five Sprigs for the Dead",
+  "Dropped Spools": "Four Turns of Wire",
+  "Racks Without Cutters": "Six Went Down",
+  "Grist at Cairn Hollow": "Whistle Across the Mere",
+  "Hearth Terrace Crossing": "Beyond Last Acre",
+  "Causeway Watch": "A Letter in the Rain",
+  "Into the Bog-Beds": "East to Fort Arven",
+  "The road to Corrick": "Road to Bellorn",
+  "Clear the Farm Pack": "Teeth at the Fence",
+  "Gather Lost Grain Sacks": "A Loaf Short",
+  "Inspect the High Stone": "What Linn Saw",
+  "Scout the Cave Entrance": "Under Veyren Hall",
+  "Check the East Farm": "Why the Cart Is Late",
+  "Salvage from Broken Manor": "Iron for Osgar",
+  "Patrol the North Moor Road": "No Word from Ral",
+  "Darragh Pell at Millrun": "One Last Turn at Ninewheel",
+  "Defend the Roadside Stop": "Stand at Brass Hand",
+  "Defend the Supply Camp": "A Wheel in the Mud",
+  "Clear the Sodden Flats Waves": "Movement on the Racks",
+  "Hold the South Road": "Ambush on Crook Road",
+  "Clear the Ridge Overlook": "Strife on the Ridge",
+  "Hold the Falls Clearing": "Hold Oren’s Veil",
+  "Family’s satchel": "Aulder’s Satchel",
+  "Fen-Rime": "Widow’s Mint",
+  "Binding wire": "Vereu Wire",
+  "Tally-stick": "Six-Notch Tally",
+  "Torn garrison strip": "Reed Guard Colours",
+  "VESSMOOR WATCH": "ORLAIN WARD",
+  "Farm Pack": "Fence Pack",
+  "Lost Grain Sack": "Brindle Grain Sack",
+  "High Stone Overlook": "Ord Circle",
+  "High Stone Steps": "Ord’s Stair",
+  "Cave Entrance": "Cellar Mouth",
+  "Farm Hamlet": "Barley End",
+  "Broken Manor Iron": "Veyren Iron",
+  "Ruined Estate Iron": "Veyren Iron",
+  "North Watchtower": "Ral’s Tower",
+  "Darragh Pell · Millrun": "Pell · Ninewheel",
+  "Ironbloom Shrine": "Smith’s Vow",
+  "Windward Cairn": "Running Stone",
+  "Mossheart Stone": "Green Heart",
+  "Gilded Waystone": "Beggar’s Bell",
+  "Millrun Trail Camp": "Ninewheel Fire",
+  "Overlook Watchfire": "Ord’s Watchfire",
+  "Falls Ridge Camp": "Veil Camp",
+  "Ironbloom Fury": "Smith’s Wrath",
+  "Gale Stride": "Wind at Heel",
+  "Mossheart Vigor": "Green Vigour",
+  "Wayfarer Fortune": "Beggar’s Luck",
+  "Hearth Warmth": "A Place by the Fire",
+  "Stone Ring Ledge": "Ord’s Shelf",
+  "Cairn Hollow Bend": "Ithval Bend",
+  "Brazen Marker Wall": "Brass Hand Wall",
+  "Sodden Flats Rise": "Leth Bank",
+  "Grain Terrace Hedge": "Bakers’ Hedge",
+  "Broken Manor West Ruin": "Veyren West Wing",
+  "the southern road": "Crook Road",
+  "the road by Mabry Tull": "Sedge Lane",
+  "the road by Rusk's cart": "Cart Ruts",
+  "the road south of Vessmoor Hearth": "Bellorn Approach",
+  "the east farm hamlet": "Barley End",
+  "the overlook camp": "Ord’s Camp",
+  "the roadside watch stop": "Brass Hand",
+  "the mid-route camp": "Wheelwright’s Halt",
+  "Hearth Terrace verge": "Acre Verge",
+  "Portal": "Foldway",
+  "Garrison Dispatch": "Letter from Fort Arven",
+  "Fen-Rime Bundle": "Widow’s Mint Bundle",
+  "Binding Wire Spool": "Vereu Wire Spool"
+};
+export function restoredDestination(name) {
+  const [base] = name.split(' (');
+  const key = Object.hasOwn(legacyNames, name) ? name : base;
+  return Object.hasOwn(legacyNames, key) ? legacyNames[key] + name.slice(key.length) : name;
+}
 const TOWN_DEFS = [
-  { name: 'Vessmoor Hearth', poi: 'Vessmoor Hearth', tier: 4, kind: 'Hub town' },
-  { name: 'Old Colony Garrison', poi: 'Old Colony Garrison', tier: 3, kind: 'Garrison' },
-  { name: 'Burned Capital', poi: 'Ash-Market', tier: 5, kind: 'Ruined capital' },
-  { name: 'Hobble', poi: 'Hobble Camp', tier: 2, kind: 'Settlement' },
-  { name: 'Ruined Ostrand', poi: 'Ostrand Verdigris Dome', tier: 4, kind: 'Ruined city' },
-  { name: 'Cullow', poi: 'Cullow Headland', tier: 3, kind: 'Cliff settlement' },
+  { name: 'Bellorn', poi: 'Bellorn', tier: 4, kind: 'Hub town' },
+  { name: 'Fort Arven', poi: 'Fort Arven', tier: 3, kind: 'Garrison' },
+  { name: 'Talaver', poi: 'Scales Court', tier: 5, kind: 'Ruined capital' },
+  { name: 'Kirin', poi: 'Kirin', tier: 2, kind: 'Settlement' },
+  { name: 'Vereu', poi: 'Green Bell of Vereu', tier: 4, kind: 'Ruined city' },
+  { name: 'Arroch', poi: 'Arroch Horn', tier: 3, kind: 'Cliff settlement' },
 ];
 export const TOWNS = TOWN_DEFS.flatMap(t=>{
   const p=poi(t.poi);
@@ -57,11 +283,11 @@ function link(...names){
   return path.every(Boolean)?path:[];
 }
 export const ROUTES=[
-  link('Vessmoor Hearth','Half-Mile Causeway','Vessmoor Bog-Beds','Old Colony Garrison'),
-  link('Vessmoor Hearth','Ash-Market','Z4/zStart','Z4/zEnd','Outstare Ridge','Melt-Tunnel Mouth','Outer Vaelmyr Spire'),
-  link('Old Colony Garrison','Z7/zStart','Z7/zEnd','Ostrand Verdigris Dome','Harbor Basilica','Cullow Headland'),
-  link('Z11/zStart','Z11/zEnd','The Crown Spire'),
-  link('Vessmoor Hearth','Ulgrath Mountain Pass'),link('Cullow Headland','The Sea Road')
+  link('Bellorn','Long Trestle','Dessel Fens','Fort Arven'),
+  link('Bellorn','Scales Court','Z4/zStart','Z4/zEnd','Far Brow','Water Door','West Crown'),
+  link('Fort Arven','Z7/zStart','Z7/zEnd','Green Bell of Vereu','Hall of Oars','Arroch Horn'),
+  link('Z11/zStart','Z11/zEnd','Black Mile','Blackwater Cathedral','Othren’s Seat'),
+  link('Bellorn','Kaross Gate'),link('Arroch Horn','Road of Sails')
 ].filter(path=>path.length);
 
 const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
@@ -158,7 +384,7 @@ export function createNavMap({ player, camera, ui }) {
 
   const modal = mk('div', 'nmMap');
   modal.innerHTML =
-    '<div class="hd"><h3>World map</h3><span class="zl"></span><button class="x" type="button" aria-label="Close map">×</button></div>' +
+    '<div class="hd"><h3>Aderren</h3><span class="zl"></span><button class="x" type="button" aria-label="Close map">×</button></div>' +
     '<div class="region"></div>'+
     '<div class="wrap"><canvas class="mc"></canvas><div class="north">▲ N</div>' +
     '<div class="zc"><button type="button" class="zi" aria-label="Zoom in">+</button><button type="button" class="zo" aria-label="Zoom out">−</button><button type="button" class="rc" aria-label="Recenter">◎</button></div></div>' +
@@ -201,9 +427,7 @@ export function createNavMap({ player, camera, ui }) {
   const mapShrines = () => { try { return shrineSource ? (shrineSource() || []) : []; } catch (e) { return []; } };
   const fmtTimer = (sec) => { const s = Math.max(0, Math.ceil(sec || 0)); const m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; };
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.partyNr == null && isFinite(s.x) && isFinite(s.z)) { track = { name: String(s.name || 'Destination'), x: +s.x, z: +s.z }; if (s.story) track.story = true; if (s.side) { track.side = String(s.side); track.sidePhase = s.sidePhase === 'return' ? 'return' : 'go'; } } else if (s && s.hold) { track = { hold: true }; if (s.side) track.side = String(s.side); } } catch (e) {}
-  // Zone 1 place renames (Dec 23 2026): a destination saved under an old Zone 1 name shows the new name.
-  const Z1_RENAMED = { 'Corrick': 'Vessmoor Hearth', 'The Farmlands': 'Grain Terraces', 'Old Threshing Floor': 'Stone Ring Overlook', 'Pine-Hush Hollow': 'Cairn Hollow', 'Salt-Post': 'Brazen Marker', 'Peat-Rack Cut': 'Sodden Flats', 'The Ruined Estate': 'Broken Manor', 'Marrow-Sill': 'Hearth Terrace', 'Ruined Estate Iron': 'Broken Manor Iron' };
-  if (track && track.name && Object.prototype.hasOwnProperty.call(Z1_RENAMED, track.name)) track.name = Z1_RENAMED[track.name];
+  if (track?.name) track.name = restoredDestination(track.name);
   // Actor numbers are assigned per room. Never restore one in a later session.
   const saveTrack = () => { try { if (track && track.partyNr == null) localStorage.setItem(SAVE_KEY, JSON.stringify(track)); else localStorage.removeItem(SAVE_KEY); } catch (e) {} };
 
@@ -432,7 +656,7 @@ export function createNavMap({ player, camera, ui }) {
         // label + up/waiting status
         if (zoom <= 2) {
           const statusTxt = up ? 'UP' : (bs.respawnInSec > 0 ? fmtTimer(bs.respawnInSec) : 'WAIT');
-          const lbl = bs.name + ' · ' + statusTxt;
+          const lbl = bs.name.split(',')[0] + ' · ' + statusTxt;
           g.textAlign = 'center';
           g.font = '700 10px -apple-system, sans-serif';
           g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; const tx=Math.max(g.measureText(lbl).width/2+5,Math.min(w-g.measureText(lbl).width/2-5,sx));
@@ -454,8 +678,8 @@ export function createNavMap({ player, camera, ui }) {
           g.font = '600 9.5px -apple-system, sans-serif';
           const paired=bosses.some(other=>other!==bs&&other.x>bs.x&&Math.hypot(other.x-bs.x,other.z-bs.z)<36*mpp);
           const ty=paired?sy-r-5:sy+r+10;
-          g.lineWidth=2.8;g.strokeStyle='rgba(0,0,0,.85)';g.strokeText(bs.name,sx,ty);
-          g.fillStyle=up?'#f5cf88':'#a9a49a';g.fillText(bs.name,sx,ty);
+          g.lineWidth=2.8;g.strokeStyle='rgba(0,0,0,.85)';g.strokeText(bs.name.split(',')[0],sx,ty);
+          g.fillStyle=up?'#f5cf88':'#a9a49a';g.fillText(bs.name.split(',')[0],sx,ty);
         }
       }
       g.restore();
@@ -643,7 +867,7 @@ export function createNavMap({ player, camera, ui }) {
     pop.classList.add('on'); pop.classList.toggle('party', party);
     pop.querySelector('.pn').textContent = (party ? '\u2605 ' : '') + popTarget.name;
     let sub;
-    if (popTarget.away) sub = 'Party \u00b7 ' + (popTarget.away.map === 'prologue' ? 'Prologue' : 'Open World') + (popTarget.away.zone ? ' \u00b7 ' + popTarget.away.zone : '');
+    if (popTarget.away) sub = 'Party \u00b7 ' + (popTarget.away.map === 'prologue' ? 'Aulder’s Crook' : 'Aderren') + (popTarget.away.zone ? ' \u00b7 ' + popTarget.away.zone : '');
     else sub = fmtD(dist2(player.x, player.z, popTarget.x, popTarget.z)) + ' away' + (party ? ' · '+(condition(popTarget.state) || 'party') : '');
     pop.querySelector('.pd').textContent = sub;
     const go = pop.querySelector('.pg');
@@ -752,7 +976,7 @@ export function createNavMap({ player, camera, ui }) {
     }
     for (const m of away) {
       const b = document.createElement('button'); b.type = 'button'; b.dataset.away = m.id;
-      b.append('\u2605 ' + m.name); const sm = document.createElement('small'); sm.textContent = m.map === 'prologue' ? 'Prologue' : 'Open World'; b.appendChild(sm);
+      b.append('\u2605 ' + m.name); const sm = document.createElement('small'); sm.textContent = m.map === 'prologue' ? 'Aulder’s Crook' : 'Aderren'; b.appendChild(sm);
       b.addEventListener('click', () => { openPop({ kind: 'party', name: m.name, x: m.x, z: m.z, away: { ...m } }); });
       ftRow.appendChild(b);
     }

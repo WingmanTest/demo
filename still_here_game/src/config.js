@@ -44,18 +44,18 @@ export const CFG = {
     wakeRadius: 7, riseTime: 0.9, wakeStagger: 0.25,
     interruptible: true, staggerTime: 0.35, knockMul: 1,
     attackRange: 1.9, attackStartRange: 1.7, cooldown: 1.2,
-    attack: { shape: 'sector', radius: 1.9, arcDeg: 100, windup: 0.65, damage: 8, knock: 1.6, recover: 0.8, lunge: 0.7 },
+    attack: { label: 'Pilgrim’s Reach', shape: 'sector', radius: 1.9, arcDeg: 100, windup: 0.65, damage: 8, knock: 1.6, recover: 0.8, lunge: 0.7 },
     giveUpDist: 30
   },
 
   boss: {
-    name: 'The Crowned Corpse',
+    name: 'Morveth, King Beneath',
     hp: 220, radius: 1.0, height: 2.6, speed: 2.0, turnRate: 3.2,
     riseTime: 1.9, interruptible: false, knockMul: 0.15, cooldown: 1.1, attackGap: 0.35,
     attacks: {
-      slam:   { shape: 'circle', radius: 3.4, windup: 1.0, damage: 18, knock: 3.2, recover: 0.9, minDist: 0, maxDist: 3.4 },
-      cleave: { shape: 'sector', radius: 4.4, arcDeg: 110, windup: 0.8, damage: 14, knock: 2.4, recover: 0.8, minDist: 0, maxDist: 4.0 },
-      charge: { shape: 'rect', width: 2.2, length: 8, windup: 1.15, damage: 16, knock: 3.0, recover: 1.5, minDist: 5, maxDist: 10, dashTime: 0.38 }
+      slam:   { label: 'King’s Fist', shape: 'circle', radius: 3.4, windup: 1.0, damage: 18, knock: 3.2, recover: 0.9, minDist: 0, maxDist: 3.4 },
+      cleave: { label: 'Royal Sweep', shape: 'sector', radius: 4.4, arcDeg: 110, windup: 0.8, damage: 14, knock: 2.4, recover: 0.8, minDist: 0, maxDist: 4.0 },
+      charge: { label: 'Rush of Manyfold', shape: 'rect', width: 2.2, length: 8, windup: 1.15, damage: 16, knock: 3.0, recover: 1.5, minDist: 5, maxDist: 10, dashTime: 0.38 }
     }
   },
 

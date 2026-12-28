@@ -23,7 +23,7 @@ export const BUBBLE_S = 4.5;
 export const QUICK = [
   { id: 'wave', label: 'Wave \ud83d\udc4b', text: 'Wave \ud83d\udc4b' },
   { id: 'follow', label: 'Follow me', text: 'Follow me' },
-  { id: 'corrick', label: 'Head to Vessmoor Hearth', text: 'Head to Vessmoor Hearth' },
+  { id: 'corrick', label: 'Head to Bellorn', text: 'Head to Bellorn' },
   { id: 'heal', label: 'Need heal', text: 'Need heal' },
   { id: 'ready', label: 'Ready!', text: 'Ready!' },
   { id: 'wait', label: 'Wait up', text: 'Wait up' },
@@ -265,7 +265,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     return [...beacon.members.values()].filter((m) => !presentNames.has(m.name));
   }
   const zoneOf = (x, z) => { try { return level && level.zoneAt ? level.zoneAt(x, z).id : ''; } catch (e) { return ''; } };
-  const mapLabel = (m) => (m === 'prologue' ? 'Prologue' : 'Open World');
+  const mapLabel = (m) => (m === 'prologue' ? 'Aulder’s Crook' : 'Aderren');
 
   const send = (msg, to) => { if (mp && mp.sendSocial) mp.sendSocial(msg, to); };
   function myMeta() { return { k: 'soc_meta', n: myName, l: myLevel(), c: myClass(), h: Math.round(player.hp), m: Math.round(player.maxHp), p: partyId || '' }; }

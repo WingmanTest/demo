@@ -27,7 +27,7 @@ export class DeathFlow {
     // A fallen host must not reset a camp that is still fighting other players.
     if (this.field) { this.field.begin(); return; }
     this.foes.dropAggro();
-    this.ui.toast(scripted ? '...' : 'Last Stand');
+    this.ui.toast(scripted ? '...' : 'One More Breath');
   }
 
   startScripted() { this.onZero(true); }

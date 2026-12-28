@@ -18,8 +18,8 @@ export const QUEST_XP = { mabry: 80, rusk: 105 };
 export const QUEST_COIN = { mabry: 40, rusk: 60 };
 const ROAD_X = -650;
 export const STOPS = {
-  mabry: { x: -646.7, z: 1450, name: 'Mabry Tull' },
-  rusk: { x: -653.3, z: 1310, name: 'Rusk' },
+  mabry: { x: -646.7, z: 1450, name: 'Merren Sedge' },
+  rusk: { x: -653.3, z: 1310, name: 'Tovin Rill' },
 };
 export const FEN_RIME = [   // 5 bundles all NORTH of Mabry (z < 1450, "up the lane"), z 1444..1422, alternating east/west verges, ~3.3-3.8 m off the road
   { x: -646.6, z: 1444 }, { x: -653.6, z: 1439 }, { x: -646.4, z: 1433 }, { x: -653.8, z: 1428 }, { x: -646.7, z: 1422 },
@@ -33,15 +33,15 @@ export const CART_STOCK = ['salve', 'kit', 'boots', 'jerkin', 'peatcutter_axe', 
 const GEAR_SLOTS = ['weapon', 'shoulders', 'chest', 'wrists', 'feet', 'trinket'];
 const LINES = {
   mabryBark: 'Mud\'s too deep for my knees today. Still needs cutting, though.',
-  mabryHook: 'You\'ve got young knees and dry boots—well, drier than mine. I\'ve a carrier in my cart with a hound bite and a worse fright. He swears he saw standing dead—crowned ones—walking south off the moor in the grey before dawn, and hounds pulling after them. Three houses in Vessmoor Hearth have fresh dead behind the curtain this week, and I\'m short on Fen-Rime. Pull five tufts from the ditch up the lane and bring \'em back. I\'ll pay you fair.',
+  mabryHook: 'You\'ve got young knees and dry boots—well, drier than mine. I\'ve Orris Bale, one of our Roadkin, in my cart with a hound bite and a worse fright. He swears he saw standing dead—Ironbidden—walking south off the moor in the grey before dawn, and hounds pulling after them. Three houses in Bellorn have new Nerai behind the curtain this week, and I\'m short on Widow’s Mint. Pull five tufts from the ditch up the lane and bring \'em back. I\'ll pay you fair.',
   mabryRemind: 'Pale-green leaves, smells like crushed pine and vinegar. Look where the ditch stays wet—five bundles, and keep an eye on the moor side while you cut.',
-  mabryTurn: 'Good roots on these. Thank you, Carrier. Take the shoulder-wrap—my boy outgrew it years back, and you\'re walking into Vessmoor Hearth in nothing but shirt-cloth. And take my warning north with the herbs: whatever stood up on the moor is walking this road. Ask after it in Vessmoor Hearth.',
-  mabryDone: 'My carrier still won\'t sleep for thinking of those standing dead. Mind the moor side on your way north.',
+  mabryTurn: 'Good roots on these. Thank you, Roadkin. Take the shoulder-wrap—my Fenn outgrew it years back, and you\'re walking into Bellorn in nothing but shirt-cloth. And take my warning north with the herbs: whatever stood up on the moor is walking this road. Ask after it in Bellorn.',
+  mabryDone: 'Orris still won\'t sleep for thinking of those standing dead. Mind the moor side on your way north.',
   ruskBark: 'Need hide on your ribs, or wire for the shelf? Both keep things together.',
-  ruskGreet: 'Walking out of Pye\'s Bend in plain cloth—bold, or broke. Look over the cart. I don\'t ask whose grandfather fought who on this moor.',
-  ruskHook: 'Cart went over on its side two hundred paces north and dumped my wire-box into the ruts. I wasn\'t drunk, Carrier—I was running. A crowned figure came down the verge after dark, standing dead, whistling, with Pulled Hounds loping at its heel. Good binding wire\'s hard to draw since Ostrand went quiet. Grab four spools on your way up and I\'ll stitch you a pair of wrist-wraps—plus a fair cut on anything off my cart.',
+  ruskGreet: 'Walking out of Aulder’s Crook in plain cloth—bold, or broke. Look over the cart. I don\'t ask whose grandfather fought who on this moor.',
+  ruskHook: 'Cart went over on its side two hundred paces north and dumped my wire-box into the ruts. I wasn\'t drunk, Roadkin—I was running. A crowned figure came down the verge after dark, standing dead, whistling, with Tracehounds loping at its heel. Good Vereu wire\'s hard to draw since Vereu went quiet. Grab four spools on your way up and I\'ll stitch you a pair of wrist-wraps—plus a fair cut on anything off my cart.',
   ruskRemind: 'Look in the deep wagon ruts north of here. Tarnished brass coils—mud hasn\'t swallowed them yet. And watch the verge.',
-  ruskTurn: 'Still clean, barely bent. You\'ve got better eyes than half the garrison. See the drag marks beside them? Hound tracks, and bare bone feet, all heading north. That trail runs straight into Vessmoor Hearth. Here—wrap your wrists before whatever\'s in the brush takes a piece of them.',
+  ruskTurn: 'Still clean, barely bent. You\'ve got better eyes than half the garrison. See the drag marks beside them? Hound tracks, and bare bone feet, all heading north. That trail runs straight into Bellorn. Here—wrap your wrists before whatever\'s in the brush takes a piece of them.',
   ruskBye: 'Keep the straps tight. Mud takes anything you drop.',
 };
 
@@ -256,9 +256,9 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     const hint = document.getElementById('hint');
     if (hint) hint.hidden = encumbered;
     bagBtn.textContent = encumbered ? 'Walk only' : state === 'full' ? 'Bag full' : 'Bag / Gear';
-    bagBtn.setAttribute('aria-label', encumbered ? 'Encumbered. Open backpack' : bagBtn.textContent);
+    bagBtn.setAttribute('aria-label', encumbered ? 'Overburdened. Open backpack' : bagBtn.textContent);
     if (!previous) return;
-    if (encumbered) ui.toast('Free up bag space to run and dodge.', 'Encumbered');
+    if (encumbered) ui.toast('Free up bag space to run and dodge.', 'Overburdened');
     else if (previous === 'over') ui.toast('You can run and dodge again.');
   }
   updateBagButton(rpg.getBagLoad());
@@ -270,8 +270,8 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   const wui = document.getElementById('wui') || document.body;
   const plates = {};
   for (const k of ['mabry', 'rusk']) { const e = mk('div', null, wui); e.className = 'rsnp'; e.innerHTML = '<span class="mk"></span><span class="nm"></span>'; plates[k] = e; }
-  plates.mabry.querySelector('.nm').textContent = 'Mabry Tull · Herb-Cutter';
-  plates.rusk.querySelector('.nm').textContent = 'Rusk · Salvager & Trader';
+  plates.mabry.querySelector('.nm').textContent = 'Merren Sedge · Herb-Cutter';
+  plates.rusk.querySelector('.nm').textContent = 'Tovin Rill · Salvager & Trader';
 
   let panel = null;   // null | 'mabry' | 'rusk' | 'shop'
   let lockedByPanel = false, panelFrom = null;   // walking ~7 m away from where the dialogue opened closes it
@@ -284,23 +284,23 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     const who = mk('div', null, dlg); who.className = 'who'; const tx = mk('div', null, dlg); tx.className = 'tx'; const row = mk('div', null, dlg); row.className = 'row';
     const fenN = st.fen.reduce((a, b) => a + b, 0), spN = st.spool.reduce((a, b) => a + b, 0);
     if (kind === 'mabry') {
-      who.textContent = 'Mabry Tull · Herb-Cutter';
+      who.textContent = 'Merren Sedge · Herb-Cutter';
       if (st.mabry === 'new') {
         tx.textContent = LINES.mabryHook;
-        row.append(btn('Accept Quest', () => { st.mabry = fenN >= 5 ? 'ready' : 'active'; save(); syncPickups(); ui.toast(fenN ? 'Curtain-Herb accepted · Fen-Rime ' + fenN + '/5' : 'Curtain-Herb accepted'); if (fenN >= 5) openPanel('mabry'); else closePanel(); }), btn('Leave', closePanel, 'sec'));
+        row.append(btn('Accept Quest', () => { st.mabry = fenN >= 5 ? 'ready' : 'active'; save(); syncPickups(); ui.toast(fenN ? 'Five Sprigs for the Dead accepted · Widow’s Mint ' + fenN + '/5' : 'Five Sprigs for the Dead accepted'); if (fenN >= 5) openPanel('mabry'); else closePanel(); }), btn('Leave', closePanel, 'sec'));
       } else if (st.mabry === 'active' && fenN < 5) { tx.textContent = LINES.mabryRemind + ' (' + fenN + '/5)'; row.append(btn('Leave', closePanel, 'sec')); }
       else if (st.mabry !== 'done') { tx.textContent = LINES.mabryTurn; row.append(btn('Turn In', () => { turnInMabry(); }), btn('Leave', closePanel, 'sec')); }
       else { tx.textContent = LINES.mabryDone; row.append(btn('Leave', closePanel, 'sec')); }
     } else if (kind === 'rusk') {
-      who.textContent = 'Rusk · Salvager & Trader';
+      who.textContent = 'Tovin Rill · Salvager & Trader';
       if (st.rusk === 'new') {
         tx.textContent = LINES.ruskGreet + ' ' + LINES.ruskHook;
-        row.append(btn('Accept Quest', () => { st.rusk = spN >= 4 ? 'ready' : 'active'; save(); syncPickups(); ui.toast(spN ? 'Dropped Spools accepted · Spools ' + spN + '/4' : 'Dropped Spools accepted'); if (spN >= 4) openPanel('rusk'); else closePanel(); }), btn('Browse Cart', () => openPanel('shop')), btn('Leave', closePanel, 'sec'));
+        row.append(btn('Accept Quest', () => { st.rusk = spN >= 4 ? 'ready' : 'active'; save(); syncPickups(); ui.toast(spN ? 'Four Turns of Wire accepted · Spools ' + spN + '/4' : 'Four Turns of Wire accepted'); if (spN >= 4) openPanel('rusk'); else closePanel(); }), btn('Browse Cart', () => openPanel('shop')), btn('Leave', closePanel, 'sec'));
       } else if (st.rusk === 'active' && spN < 4) { tx.textContent = LINES.ruskRemind + ' (' + spN + '/4)'; row.append(btn('Browse Cart', () => openPanel('shop')), btn('Leave', closePanel, 'sec')); }
       else if (st.rusk !== 'done') { tx.textContent = LINES.ruskTurn; row.append(btn('Turn In', () => { turnInRusk(); }), btn('Browse Cart', () => openPanel('shop')), btn('Leave', closePanel, 'sec')); }
       else { tx.textContent = LINES.ruskBye + (st.discount ? ' Your cut still stands—ten off the hundred, as promised.' : ''); row.append(btn('Browse Cart', () => openPanel('shop')), btn('Leave', closePanel, 'sec')); }
     } else if (kind === 'shop') {
-      who.textContent = 'Rusk\'s Cart' + (st.discount ? ' · 10% off' : '');
+      who.textContent = 'Tovin’s Cart' + (st.discount ? ' · 10% off' : '');
       tx.textContent = '';
       const shop = mk('div', null, dlg); shop.className = 'shop';
       for (const id of CART_STOCK) {
@@ -315,8 +315,8 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
       const ts = btn('Sell', () => { shopTab = 'sell'; openPanel('shop'); }, shopTab === 'sell' ? 'on' : 'sec');
       tabs.append(tb, ts);
       if (shopTab === 'sell') {
-        who.textContent = 'Rusk\'s Cart · Sell';
-        tx.textContent = 'Rusk pays fair coin for salvage, spare goods and gear you are not wearing.';
+        who.textContent = 'Tovin’s Cart · Sell';
+        tx.textContent = 'Tovin Rill pays fair coin for salvage, spare goods and gear you are not wearing.';
         shop.innerHTML = '';
         const bag = rpg.getInventory().filter((b) => sellValue(b.item) > 0);
         if (!bag.length) { const e = mk('div', null, shop); e.className = 'it'; e.innerHTML = '<div class="n"><b>Nothing to sell</b><span>Salvage from roadside kills and spare goods show up here.</span></div>'; }
@@ -342,16 +342,16 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   function turnInMabry() {
     st.mabry = 'done'; st.fen = [1, 1, 1, 1, 1]; save(); syncPickups();
     rpg.addCoin(QUEST_COIN.mabry); rpg.addItem('broth', 2); const where = rpg.giveGear('shoulders');
-    ui.toast('Curtain-Herb · +' + coinText(QUEST_COIN.mabry) + ' · 2x Smoked Peat-Broth' + (where === 'bag' ? ' · Shoulder Wrap added to bag' : ''));
+    ui.toast('Five Sprigs for the Dead · +' + coinText(QUEST_COIN.mabry) + ' · 2x Nel’s Peat Broth' + (where === 'bag' ? ' · Fenn’s Wool Mantle added to bag' : ''));
     rpg.addXp(QUEST_XP.mabry); try { bus.emit('story:stage', { key: 'mabry', stage: 2 }); } catch (e) {}
-    panel = 'mabry'; dlg.innerHTML = ''; const who = mk('div', null, dlg); who.className = 'who'; who.textContent = 'Mabry Tull · Herb-Cutter';
-    const tx = mk('div', null, dlg); tx.className = 'tx'; tx.textContent = 'Curtain-Herb complete. ' + LINES.mabryDone; const row = mk('div', null, dlg); row.className = 'row'; row.append(btn('Leave', closePanel));
+    panel = 'mabry'; dlg.innerHTML = ''; const who = mk('div', null, dlg); who.className = 'who'; who.textContent = 'Merren Sedge · Herb-Cutter';
+    const tx = mk('div', null, dlg); tx.className = 'tx'; tx.textContent = 'Five Sprigs for the Dead complete. ' + LINES.mabryDone; const row = mk('div', null, dlg); row.className = 'row'; row.append(btn('Leave', closePanel));
     refreshHud();
   }
   function turnInRusk() {
     st.rusk = 'done'; st.spool = [1, 1, 1, 1]; st.discount = true; save(); syncPickups();
     rpg.addCoin(QUEST_COIN.rusk); const where = rpg.giveGear('wrists');
-    ui.toast('Dropped Spools · +' + coinText(QUEST_COIN.rusk) + ' · 10% off at Rusk\'s cart' + (where === 'bag' ? ' · Wrist-Wraps added to bag' : ''));
+    ui.toast('Four Turns of Wire · +' + coinText(QUEST_COIN.rusk) + ' · 10% off at Tovin’s cart' + (where === 'bag' ? ' · Tovin’s Wrist Wraps added to bag' : ''));
     rpg.addXp(QUEST_XP.rusk); try { bus.emit('story:stage', { key: 'rusk', stage: 3 }); } catch (e) {}
     openPanel('rusk');
   }
@@ -368,7 +368,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     const it = ITEMS[id], v = sellValue(it);
     const have = (rpg.getInventory().find((b) => b.id === id) || { qty: 0 }).qty;   // bag only, never worn gear
     qty = Math.min(qty, have);
-    if (!it || v <= 0 || qty <= 0) { ui.toast('Rusk will not buy that'); return false; }
+    if (!it || v <= 0 || qty <= 0) { ui.toast('Tovin Rill will not buy that'); return false; }
     if (!rpg.removeItem(id, qty)) return false;
     rpg.addCoin(v * qty);
     ui.toast('Sold ' + (qty > 1 ? qty + 'x ' : '') + it.name + ' · +' + coinText(v * qty));
@@ -397,8 +397,8 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     if (xpTxt.textContent !== xp) { xpFill.style.width = pct.toFixed(1) + '%'; xpTxt.textContent = xp; }
     const fenN = st.fen.reduce((a, b) => a + b, 0), spN = st.spool.reduce((a, b) => a + b, 0);
     const qs = [];
-    if (st.mabry === 'active' || st.mabry === 'ready') qs.push('<h4>Curtain-Herb</h4><div class="' + (fenN >= 5 ? 'done' : '') + '">' + (fenN >= 5 ? 'Return to Mabry Tull' : 'Fen-Rime bundles ' + fenN + '/5') + '</div>');
-    if (st.rusk === 'active' || st.rusk === 'ready') qs.push('<h4>Dropped Spools</h4><div class="' + (spN >= 4 ? 'done' : '') + '">' + (spN >= 4 ? 'Return to Rusk' : 'Binding wire spools ' + spN + '/4') + '</div>');
+    if (st.mabry === 'active' || st.mabry === 'ready') qs.push('<h4>Five Sprigs for the Dead</h4><div class="' + (fenN >= 5 ? 'done' : '') + '">' + (fenN >= 5 ? 'Return to Merren Sedge' : 'Widow’s Mint bundles ' + fenN + '/5') + '</div>');
+    if (st.rusk === 'active' || st.rusk === 'ready') qs.push('<h4>Four Turns of Wire</h4><div class="' + (spN >= 4 ? 'done' : '') + '">' + (spN >= 4 ? 'Return to Tovin Rill' : 'Vereu Wire spools ' + spN + '/4') + '</div>');
     let html = null;
     if (storyHud) { let h = ''; try { h = storyHud({ mabry: st.mabry, rusk: st.rusk, fenN, spN }) || ''; } catch (e) { h = ''; } if (h) html = h; }
     if (html === null) html = qs.join('');
@@ -488,7 +488,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     if(skCat==='class'&&skClass===skills.getClass())renderLoadout(list);
     for (const s of list) {
       const card = mk('div', null, drawer); card.className = 'skcard' + (s.unlocked ? '' : ' locked');
-      const tag = s.slot === 'ultimate' ? '<span class="tag ult">Ultimate</span>' : s.slot === 'last_stand' ? '<span class="tag ult">Last Stand</span>' : s.slot === 'weapon_variant' ? '<span class="tag var">Technique</span>' : s.category === 'weapon' ? '<span class="tag">Weapon skill</span>' : '';
+      const tag = s.slot === 'ultimate' ? '<span class="tag ult">Ultimate</span>' : s.slot === 'last_stand' ? '<span class="tag ult">One More Breath</span>' : s.slot === 'weapon_variant' ? '<span class="tag var">Technique</span>' : s.category === 'weapon' ? '<span class="tag">Weapon skill</span>' : '';
       const top = mk('div', null, card); top.className = 'top';
       top.innerHTML = '<b></b><span></span>';
       top.querySelector('b').innerHTML = ''; top.querySelector('b').textContent = s.name; top.querySelector('b').insertAdjacentHTML('beforeend', tag);
@@ -730,11 +730,11 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     if (t.type === 'fen') {
       st.fen[t.f.i] = 1; const n = st.fen.reduce((a, b) => a + b, 0);
       if (st.mabry === 'active' && n >= 5) st.mabry = 'ready';
-      ui.toast('Gathered Fen-Rime' + (st.mabry === 'new' ? ' (' + n + '/5)' : ' · ' + n + '/5') + (n >= 5 && st.mabry !== 'new' && st.mabry !== 'done' ? ' · return to Mabry Tull' : ''));
+      ui.toast('Gathered Widow’s Mint' + (st.mabry === 'new' ? ' (' + n + '/5)' : ' · ' + n + '/5') + (n >= 5 && st.mabry !== 'new' && st.mabry !== 'done' ? ' · return to Merren Sedge' : ''));
     } else {
       st.spool[t.f.i] = 1; const n = st.spool.reduce((a, b) => a + b, 0);
       if (st.rusk === 'active' && n >= 4) st.rusk = 'ready';
-      ui.toast('Recovered Binding Wire spool · ' + n + '/4' + (n >= 4 && st.rusk !== 'new' && st.rusk !== 'done' ? ' · return to Rusk' : ''));
+      ui.toast('Recovered Vereu Wire spool · ' + n + '/4' + (n >= 4 && st.rusk !== 'new' && st.rusk !== 'done' ? ' · return to Tovin Rill' : ''));
     }
     save(); syncPickups(); refreshHud();
   }
@@ -774,7 +774,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     }
     target = isOpen() || drawerOpen ? null : findTarget();
     if (target) {
-      const label = target.type === 'mabry' || target.type === 'rusk' ? 'Talk · ' + STOPS[target.type].name : target.type === 'fen' ? 'Gather Fen-Rime' : 'Pick Up Spool';
+      const label = target.type === 'mabry' || target.type === 'rusk' ? 'Talk · ' + STOPS[target.type].name : target.type === 'fen' ? 'Gather Widow’s Mint' : 'Pick Up Spool';
       if (act.dataset.l !== label) { act.dataset.l = label; act.innerHTML = ''; act.append(document.createTextNode(label)); const sm = document.createElement('small'); sm.textContent = 'E'; act.append(sm); }
       act.style.display = 'block';
     } else act.style.display = 'none';

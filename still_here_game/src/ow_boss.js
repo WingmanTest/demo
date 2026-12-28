@@ -74,7 +74,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   const B_LOOT = DEF.lootRoll || B_LOOT;
   const B_CAST = DEF.castNames || B_CAST;
   const NET_PFX = BCFG.netPrefix || 'ow_b_';
-  const PLACE = BCFG.place || (DEF.spot && DEF.spot.name) || 'Cairn Hollow';
+  const PLACE = BCFG.place || (DEF.spot && DEF.spot.name) || 'Ithval';
   const TIMED_SEC = BCFG.timedRespawn || 600;
   const gy = (x, z) => level.terrainY(x, z);
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -128,7 +128,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   function makeAdd(slot) {
     const n = BCFG.houndLevel - 1;
     const e = {
-      id: BCFG.id + '_hound_' + slot, idx: -1, owEnemy: true, owExternal: true, bossAdd: true, slot, camp: 'peat_rack_cut', kind: BCFG.addKind || 'pulled_hound', name: hdef.name || 'Pulled Hound', level: BCFG.houndLevel, def: hdef,
+      id: BCFG.id + '_hound_' + slot, idx: -1, owEnemy: true, owExternal: true, bossAdd: true, slot, camp: 'peat_rack_cut', kind: BCFG.addKind || 'pulled_hound', name: hdef.name || 'Tracehound', level: BCFG.houndLevel, def: hdef,
       maxHp: Math.round(hdef.hp + hdef.hpPerLv * n), hp: 0, attack: hdef.attack + hdef.atkPerLv * n, defense: Math.round(hdef.defense + hdef.defPerLv * n),
       xpReward: Math.round(hdef.xp + hdef.xpPerLv * n), copperRange: copperRangeFor(BCFG.houndLevel), lootTable: hdef.loot,
       home: { x: HOME.x, z: HOME.z }, x: HOME.x, z: HOME.z, yaw: 0, radius: hdef.radius * hdef.scale, height: hdef.height * hdef.scale,
@@ -181,7 +181,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
 
   const cairn = {
     id: BCFG.id + '_cairn', idx: -2, owEnemy: true, owExternal: true, bossCairn: true, kind: 'boss_cairn',
-    name: 'Channeled Cairn', level: BCFG.level,
+    name: 'Wake the Stones', level: BCFG.level,
     maxHp: 85, hp: 0, defense: 4, radius: 0.9, height: 2.1,
     x: HOME.x, z: HOME.z, yaw: 0, state: 'idle', active: false, alive: false, targetable: false, hitFlash: 0,
     group: null, plate: null,
@@ -237,7 +237,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     if(hasWorldKTX2()&&!new URLSearchParams(location.search).has('jpg')){
       loader.setKTX2Loader(getWorldKTX2Loader(gfx.renderer));
       try{gltf=await loader.loadAsync('./assets/burden/burden_anim_v8_ktx2.glb');}
-      catch(err){console.warn('[Grist] loading original model',err);}
+      catch(err){console.warn('[Voss] loading original model',err);}
     }
     gltf??=await loader.loadAsync('./assets/burden/burden_anim_v8_jpg.glb');
     const body=gltf.scene,anim=makeAnimator(body,gltf.animations);
@@ -384,7 +384,8 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   bar.id = BCFG.id === 'ow_boss_cullane_grist' ? 'owBossBar' : ('owBossBar_' + BCFG.id);
   bar.className = 'owBossBar';
   bar.innerHTML = '<div class="hd"><span class="nm"></span><span><span class="pc"></span></span></div><div class="hp"><i></i><span></span></div><div class="owCastWrap"><i></i></div><div class="owCondRow"></div><div class="cs"></div>';
-  bar.querySelector('.nm').innerHTML = BCFG.name + ' · <b>Lv ' + BCFG.level + '</b>';
+  bar.setAttribute('aria-label', BCFG.name);
+  bar.querySelector('.nm').innerHTML = BCFG.name.split(',')[0] + ' · <b>Lv ' + BCFG.level + '</b>';
   document.body.appendChild(bar);
   for (const e of adds) { const el = document.createElement('div'); el.className = 'owbp'; el.innerHTML = '<span class="n">' + e.name + ' · Lv ' + e.level + '</span><span class="hb"><i></i></span>'; wui.appendChild(el); e.plate = el; }
   const fcts = [];
@@ -702,7 +703,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     if (net.online()) net.send({ k: NET_PFX + 'dead', by, x: r2(e.x), z: r2(e.z), s: 0, f: e.slot });
     rewardAdd(e, by);
     if (b.invulnerable && !adds.some((x) => x.active && x.alive)) {
-      setInvulnerable(false, 'Shield Broken — Strike ' + BCFG.name + '!');
+      setInvulnerable(false, 'Shield Broken — Strike ' + BCFG.name.split(',')[0] + '!');
     }
   }
   function rewardAdd(e, by) {
@@ -816,17 +817,17 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     if (kind === 'mire') {
       const ps = players().filter((q) => q.alive && dTo(b, q) <= BCFG.leashRadius);
       const q = (tgt && Math.random() < 0.6) ? tgt : ps[Math.floor(Math.random() * ps.length)] || tgt;
-      if (q) { mire.on = true; mire.nr = q.nr; mire.x = q.x; mire.z = q.z; if (q.me) ui.toast('Mire Drag — move out of the ring!'); }
+      if (q) { mire.on = true; mire.nr = q.nr; mire.x = q.x; mire.z = q.z; if (q.me) ui.toast(B_CAST.mire + ' — move out of the ring!'); }
       else { b.cast = ''; return; }
     }
     if (kind === 'whistle') summon(b.whistleN || 1);
     if (kind === 'cairn') {
       stats.cairns++;
       spawnCairn();
-      ui.toast('Cullane channels a Cairn — Interrupt him or smash the Cairn!');
+      ui.toast('Voss casts Wake the Stones — interrupt him or smash the stone!');
     }
     if (kind === 'rally') {
-      ui.toast('Darragh Pell channels War-Cry Rally — Interrupt him!');
+      ui.toast('Berric Pell channels Mill Cry — Interrupt him!');
     }
     if (kind === 'mark' && hazards) {
       stats.marks++;
@@ -849,7 +850,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
         const l = Math.hypot(player.x - b.x, player.z - b.z) || 1;
         player.kx += (player.x - b.x) / l * 10.5; player.kz += (player.z - b.z) / l * 10.5;
       }
-      ui.toast('Phase 2 — Cullane Grist Fog-Lunge Ambush!');
+      ui.toast('Phase 2 — Hadran Voss Mist Lunge!');
     }
     callout = isChannelInterruptable(kind) ? ('[INTERRUPT] ' + (B_CAST[kind] || kind)) : (B_CAST[kind] || '');
     calloutT = Math.max(2.4, b.castDur);
@@ -862,7 +863,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     else if (k === 'melee') resolveMelee(tgt);
     else if (k === 'rally') {
       if (conditions) conditions.apply(b.id, 'enraged', 8.0);
-      ui.toast('Darragh Pell finishes War-Cry Rally — ENRAGED!');
+      ui.toast('Berric Pell finishes Mill Cry — ENRAGED!');
     } else if (k === 'uproot' && hazards) {
       stats.uproots++;
       const dx = tgt ? (tgt.x - b.x) : Math.sin(b.castYaw);
@@ -1074,7 +1075,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     if (s.a && s.hp < b.hp - 0.05) b.hitFlash = 0.15;
     b.hp = s.a ? s.hp : 0; b.maxHp = s.mh; b.players = s.p || 1; b.tgtNr = s.t || 0; b.moving = !!s.m; b.state = s.a ? s.st : 'dead';
     b.awake = b.state === 'chase' || b.state === 'attack';
-    if (s.c && s.c !== b.cast) { b.cast = s.c; b.castT = s.ct; callout = B_CAST[s.c] || ''; calloutT = 2.2; if (s.c === 'mire' && s.mr && s.mr[0] === net.myNr()) ui.toast('Mire Drag — move out of the ring!'); }
+    if (s.c && s.c !== b.cast) { b.cast = s.c; b.castT = s.ct; callout = B_CAST[s.c] || ''; calloutT = 2.2; if (s.c === 'mire' && s.mr && s.mr[0] === net.myNr()) ui.toast(B_CAST.mire + ' — move out of the ring!'); }
     else if (!s.c) b.cast = '';
     b.castDur = s.cd; b.castYaw = s.cy; b.whistleN = s.w;
     // remember the master's fight flag so a client promoted to master (old master left) resumes the fight instead of idling
@@ -1101,7 +1102,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     if (!d || typeof d.k !== 'string' || d.k.indexOf(NET_PFX) !== 0) return false;
     switch (d.k) {
       case NET_PFX + 'snap': if (!isAuth() && d.b) applySnap(d.b); break;
-      case NET_PFX + 'spawn': showBossAnnouncement(d.name || BCFG.name, d.place || PLACE); break;
+      case NET_PFX + 'spawn': showBossAnnouncement(BCFG.name, PLACE); break;
       case NET_PFX + 'hit': {
         if (!isAuth()) break;
         const e = d.f >= 0 ? adds[d.f] : b; if (!e || !e.alive) break;

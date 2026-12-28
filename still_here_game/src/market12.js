@@ -6,6 +6,7 @@ import * as T from 'three';
 import { neighbor } from './neighbors12.js?v=1';
 import { resident, loadResidents } from './residents16.js?v=1';
 import { district } from './district16.js?v=1';
+const residentNames = ["Oren Pace", "Dessa Orrel", "Bryn Cress", "Hett Barley", "Willen Thatch", "Sorell Woad", "Marden March"];
 const residents = [
   ['courier', -649.27, 1174.83, -1.03, 0.958],
   ['keeper', -650.41, 1175.07, 1.52, 0.96],
@@ -46,7 +47,7 @@ export class Market {
       const baseY = m.position.y;
       for (let j = 0; j < 4; j++) this.solid(ch, x, z, 0.791, 0.293, (j * Math.PI) / 4);
       this.world.level.addClimbable({
-        name: 'Corrick well',
+        name: 'Bell Well',
         x,
         z,
         baseY,
@@ -114,6 +115,7 @@ export class Market {
       if (!person) {
         person = this.people[i] = this.cast ? resident(this.cast[role], role) : neighbor(gfx,role);
         const { m } = person;
+        m.userData.displayName = residentNames[i];
         // The legacy costumes measure about 4% taller than the fitted cast.
         m.scale.setScalar(person.fitted ? scale : scale * 0.962);
         m.rotation.y = yaw;

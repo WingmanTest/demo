@@ -157,7 +157,7 @@ export function createConditionSystem({ player, rpg, skills, fct, gearPerks: ini
     const before = player.hp;
     player.takeHit(flat > 0 && !player.god ? dmg + flat : dmg, player.x, player.z, 0);
     const dealt = Math.round(before - player.hp);
-    if (dealt > 0 && fct) fct(player.x, 2.05, player.z, '-' + dealt + ' Bleed', 'taken');
+    if (dealt > 0 && fct) fct(player.x, 2.05, player.z, '-' + dealt + ' Bleeding', 'taken');
   }
 
   let uiT = 0;

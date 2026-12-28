@@ -10,12 +10,12 @@ import { zoneAt } from 'sh/openworld_data';
 
 const MUTE_KEY = 'sh_audio_mute_v1';
 const TOWNS = [
-  { name: 'Corrick', x: -650, z: 1150, r: 58 },
-  { name: 'Old Colony Garrison', x: 1120, z: 920, r: 62 },
-  { name: 'Burned Capital', x: -550, z: 100, r: 65 },
-  { name: 'Hobble', x: 1050, z: -220, r: 55 },
-  { name: 'Ruined Ostrand', x: -1350, z: -1380, r: 65 },
-  { name: 'Cullow', x: 120, z: -1750, r: 55 },
+  { name: 'Bellorn', x: -650, z: 1150, r: 58 },
+  { name: 'Fort Arven', x: 1120, z: 920, r: 62 },
+  { name: 'Talaver', x: -550, z: 100, r: 65 },
+  { name: 'Kirin', x: 1050, z: -220, r: 55 },
+  { name: 'Vereu', x: -1350, z: -1380, r: 65 },
+  { name: 'Arroch', x: 120, z: -1750, r: 55 },
 ];
 
 const PROFILES = {

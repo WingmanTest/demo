@@ -37,7 +37,7 @@ export class Quest {
     this.marker = new THREE.Mesh(new THREE.RingGeometry(.083, .122, 4), gfx.basic(0xffcc72, {side: THREE.DoubleSide})); this.marker.scale.set(0.86, 1.24, 1); this.marker.rotation.x = -Math.PI * 0.28; this.marker.frustumCulled = false; gfx.scene.add(this.marker);
     this.dogActor = makeActor(gfx, { radius: 0.24, height: 0.9, color: 0x7a6248, noseColor: 0x3a2a1a, shadow: 0.55 });
     this.dogActor.setLying(1); this.dogActor.roll.rotation.x = 0; this.dogActor.place(dogDef.x, level.terrainY(dogDef.x, dogDef.z) + 0.2, dogDef.z, 2.2); this.dog = { x: dogDef.x, z: dogDef.z };
-    this.lblNpc = ui.makeLabel('Homesteader', true); this.lblDog = ui.makeLabel('Dog', false);
+    this.lblNpc = ui.makeLabel('Edren Aulder', true); this.lblDog = ui.makeLabel('Moss', false);
 
     this.currentLine = -1;
     this.portraitReady = fitHomesteader(this);
@@ -67,17 +67,17 @@ export class Quest {
 
   async talk() {
     if (this.talking) return; this.talking = true; this.ui.hideHint();
-    const name = 'Homesteader';
+    const name = 'Edren Aulder';
     const say = i => { this.currentLine = i; this.portrait?.say(i); };
     if (!this.accepted) {
       // v16: his recorded intro (assets/audio/qg_intro.m4a), text chunks synced to the voice, auto-advancing
       const how = await this.ui.voicedDialogue(name, INTRO_CUES, "I'll look into it", this.voice, say);
       if (how === 'left') { this.leftTalk = true; say(-1); this.talking = false; this.refresh(); return; }   // walked away mid-talk: quest not taken, talk again on return
-      this.accepted = true; this.level.gate.open = true; this.ui.toast('Quest started: A "Killed" Dog');
+      this.accepted = true; this.level.gate.open = true; this.ui.toast('Quest started: Moss Won’t Wake');
     } else {
       // revisit line: no recording, shown as a speech bubble that fades out by itself
       say(8);
-      this.ui.bubble(name, 'Down the trail. The old house. Please.');
+      this.ui.bubble(name, 'Down the trail. Nettle House. Please.');
       await new Promise((r) => setTimeout(r, 4000)); this.ui.bubbleFade();
     }
     say(-1);
@@ -97,16 +97,16 @@ export class Quest {
   objectives() {
     const trashTotal = this.foes.trashTotal(), left = this.foes.trashLeft(), boss = this.foes.boss;
     return [
-      { t: 'Talk to the homesteader', done: this.accepted },
-      { t: 'Follow the trail to the old house', done: this.reachedHouse || this.started.size > 0 },
-      { t: 'Put down the stirred dead (' + (trashTotal - left) + '/' + trashTotal + ')', done: left === 0 },
-      { t: 'Find what killed the dog', done: boss.state === 'dead' }
+      { t: 'Talk to Edren Aulder', done: this.accepted },
+      { t: 'Follow the Lower Ruts to Nettle House', done: this.reachedHouse || this.started.size > 0 },
+      { t: 'Put down Waylost Pilgrims (' + (trashTotal - left) + '/' + trashTotal + ')', done: left === 0 },
+      { t: 'Find what happened to Moss', done: boss.state === 'dead' }
     ];
   }
   refresh() {
     const o = this.objectives();
     this.ui.questObjectiveCount = o.length;
-    this.ui.setTracker({ title: 'A "Killed" Dog', objs: o.filter((_, i) => i === 0 || o[i - 1].done || o[i].done), items: null });
+    this.ui.setTracker({ title: 'Moss Won’t Wake', objs: o.filter((_, i) => i === 0 || o[i - 1].done || o[i].done), items: null });
   }
   target() {
     const o = this.objectives(), pl = this.player;
@@ -139,7 +139,7 @@ export class Quest {
     if (!this.accepted && !this.talking && !this.leftTalk && npcD < CFG.quest.npcTalkRadius) this.talk();
     // gate before the quest starts
     this.gateToastT -= dt;
-    if (!lvl.gate.open && pl.z < lvl.gate.z + 1.0 && this.gateToastT <= 0) { ui.toast('Talk to the homesteader first'); this.gateToastT = 4; }
+    if (!lvl.gate.open && pl.z < lvl.gate.z + 1.0 && this.gateToastT <= 0) { ui.toast('Talk to Edren Aulder first'); this.gateToastT = 4; }
     // trigger circles
     for (const t of lvl.data.triggers) {
       if (t.r === undefined || t.x === undefined) continue;

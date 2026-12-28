@@ -65,7 +65,7 @@ export function dress(foe) {
     mat = paint(foe.gfx, false);
   const body = new T.SkinnedMesh(geo, mat),
     stroke = new T.SkinnedMesh(geo, paint(foe.gfx, true));
-  body.name = boss ? 'Crowned Corpse' : 'Stirred Pilgrim ' + style;
+  body.name = boss ? 'Morveth' : 'Waylost Pilgrim ' + style;
   body.add(bones[0]);
   body.bind(skeleton);
   stroke.bind(skeleton, body.bindMatrix);

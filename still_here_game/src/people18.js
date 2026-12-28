@@ -6,6 +6,7 @@ import {paint} from './homestead.js?v=23';
 const {sin,cos,PI}=Math;
 // Short errands use the verges. All motion is local scenery, with no
 // pathfinding, quest IDs or network entities. Static workers face their trade.
+const residentNames = ["Geth Coster", "Alda Rye", "Perra Linnet", "Winna Woad", "Barlo Linnet", "Elsa Saye", "Tommet Rye", "Joss Dene", "Rona Gant", "Osgar Senn", "Etta Barley", "Ludo Peel", "Osmund Fen", "Cilla Rush"];
 export const staff=[
  // Costume, position, bearing, scale, wool dye, optional destination.
  ['miller',-670.72,1120.65,2.63,.967,0x99734f],
@@ -117,6 +118,7 @@ export function quarter(market){
    if(world.sight&&!world.sight.visible(bounds))continue;
    if(!actor){
     actor=actors[i]=dress(cast[role],role,dye,smith,world.gfx,i);
+    actor.m.userData.displayName = residentNames[i];
     actor.m.scale.setScalar(scale);world.root.add(actor.m);
    }
    actor.m.visible=true;actor.m.position.set(x,y,z);actor.m.rotation.y=yaw;

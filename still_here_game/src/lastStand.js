@@ -63,7 +63,7 @@ export function createLastStand({death, player:p, skills, owCombat, mp, social, 
     else if(mp?.active && social) {
       for(const r of mp.remotes.values()) {
         if(r.have && r.alive && party(r) && social.classOf(r.nr)==='keeper') {
-          msg='A party Keeper can revive you';
+          msg='A party Hearthward can revive you';
           break;
         }
       }

@@ -10,126 +10,126 @@ export const SAVE_KEY = 'sh_corrick_fill_v1';
 
 export const BLOCKS = [
   // Spot 1: Farm hamlet at The Farmlands (-420, 1280)
-  { id: 'farm_house', label: 'Farmhouse', x: -416, z: 1276, w: 6.0, h: 3.6, d: 4.8, ry: 0.25, col: 0x6e6253 },
-  { id: 'farm_barn', label: 'Barn', x: -428, z: 1274, w: 7.4, h: 4.2, d: 5.2, ry: -0.15, col: 0x5d4b3b },
-  { id: 'farm_silo', label: 'Grain silo', x: -426, z: 1286, w: 2.8, h: 5.0, d: 2.8, ry: 0, col: 0x736b5e },
-  { id: 'farm_well', label: 'Farm well', x: -420, z: 1283, w: 1.8, h: 1.3, d: 1.8, ry: 0, col: 0x66686b },
+  { id: 'farm_house', label: 'Brindle House', x: -416, z: 1276, w: 6.0, h: 3.6, d: 4.8, ry: 0.25, col: 0x6e6253 },
+  { id: 'farm_barn', label: 'Long Barn', x: -428, z: 1274, w: 7.4, h: 4.2, d: 5.2, ry: -0.15, col: 0x5d4b3b },
+  { id: 'farm_silo', label: 'Oat Tower', x: -426, z: 1286, w: 2.8, h: 5.0, d: 2.8, ry: 0, col: 0x736b5e },
+  { id: 'farm_well', label: 'Brindle Well', x: -420, z: 1283, w: 1.8, h: 1.3, d: 1.8, ry: 0, col: 0x66686b },
 
   // Spot 2: Camp at Old Threshing Floor (-880, 1320) — keeps climbable at (-880, 1320) clear
-  { id: 'thresh_tent', label: 'Camp tent', x: -874, z: 1324, w: 3.4, h: 2.3, d: 3.0, ry: 0.6, col: 0x786d58 },
-  { id: 'thresh_crates', label: 'Supply crate stack', x: -871, z: 1320, w: 2.0, h: 1.4, d: 1.8, ry: 0.2, col: 0x5b4634 },
-  { id: 'thresh_fire', label: 'Campfire', x: -874, z: 1320, w: 1.3, h: 0.6, d: 1.3, ry: 0, col: 0x8f4e2b },
+  { id: 'thresh_tent', label: 'Ord’s Canvas', x: -874, z: 1324, w: 3.4, h: 2.3, d: 3.0, ry: 0.6, col: 0x786d58 },
+  { id: 'thresh_crates', label: 'Scout Stores', x: -871, z: 1320, w: 2.0, h: 1.4, d: 1.8, ry: 0.2, col: 0x5b4634 },
+  { id: 'thresh_fire', label: 'Ord’s Coals', x: -874, z: 1320, w: 1.3, h: 0.6, d: 1.3, ry: 0, col: 0x8f4e2b },
 
   // Spot 3: Roadside stop at Salt-Post (-320, 940)
-  { id: 'salt_post', label: 'Roadside watch post', x: -315, z: 936, w: 4.2, h: 3.6, d: 4.2, ry: -0.3, col: 0x63615d },
-  { id: 'salt_stall', label: 'Trader stall', x: -325, z: 942, w: 3.2, h: 2.4, d: 2.0, ry: 0.4, col: 0x6b563e },
-  { id: 'salt_barrels', label: 'Supply barrels', x: -317, z: 943, w: 1.8, h: 1.2, d: 1.8, ry: 0, col: 0x594433 },
+  { id: 'salt_post', label: 'Brass Watch', x: -315, z: 936, w: 4.2, h: 3.6, d: 4.2, ry: -0.3, col: 0x63615d },
+  { id: 'salt_stall', label: 'Salt Counter', x: -325, z: 942, w: 3.2, h: 2.4, d: 2.0, ry: 0.4, col: 0x6b563e },
+  { id: 'salt_barrels', label: 'Salt Casks', x: -317, z: 943, w: 1.8, h: 1.2, d: 1.8, ry: 0, col: 0x594433 },
 
   // Spot 4: Ruined Estate (-860, 820) — Cave entrance candidate
-  { id: 'estate_cave', label: 'Cave', x: -848, z: 814, w: 5.2, h: 4.0, d: 4.6, ry: -0.5, col: 0x3b3d40 },
-  { id: 'estate_gate', label: 'Estate gatehouse', x: -866, z: 826, w: 4.8, h: 3.8, d: 3.2, ry: 0.3, col: 0x5d5b59 },
-  { id: 'estate_wall', label: 'Collapsed wall', x: -854, z: 828, w: 4.4, h: 2.0, d: 1.2, ry: 0.1, col: 0x595755 },
+  { id: 'estate_cave', label: 'Cellar Mouth', x: -848, z: 814, w: 5.2, h: 4.0, d: 4.6, ry: -0.5, col: 0x3b3d40 },
+  { id: 'estate_gate', label: 'Veyren Gate', x: -866, z: 826, w: 4.8, h: 3.8, d: 3.2, ry: 0.3, col: 0x5d5b59 },
+  { id: 'estate_wall', label: 'Broken Course', x: -854, z: 828, w: 4.4, h: 2.0, d: 1.2, ry: 0.1, col: 0x595755 },
 
   // Spot 5: Mid-route camp on Grist -> Marrow-Sill walk (-740, 837)
-  { id: 'mid_tent', label: 'Camp tent', x: -736, z: 834, w: 3.4, h: 2.3, d: 3.0, ry: -0.4, col: 0x766b56 },
-  { id: 'mid_wagon', label: 'Supply wagon', x: -744, z: 840, w: 2.6, h: 2.1, d: 4.4, ry: 0.5, col: 0x5e4936 },
-  { id: 'mid_fire', label: 'Campfire', x: -740, z: 837, w: 1.3, h: 0.6, d: 1.3, ry: 0, col: 0x8f4e2b },
+  { id: 'mid_tent', label: 'Carters’ Tent', x: -736, z: 834, w: 3.4, h: 2.3, d: 3.0, ry: -0.4, col: 0x766b56 },
+  { id: 'mid_wagon', label: 'Stranded Wagon', x: -744, z: 840, w: 2.6, h: 2.1, d: 4.4, ry: 0.5, col: 0x5e4936 },
+  { id: 'mid_fire', label: 'Carters’ Coals', x: -740, z: 837, w: 1.3, h: 0.6, d: 1.3, ry: 0, col: 0x8f4e2b },
 
   // Spot 6: Peat-Rack Cut (-580, 780) — keeps climbable at (-580, 780) clear
-  { id: 'peat_racks', label: 'Drying racks', x: -573, z: 776, w: 4.6, h: 2.2, d: 2.0, ry: 0.2, col: 0x5e4a38 },
-  { id: 'peat_shed', label: 'Cutters shed', x: -587, z: 784, w: 3.8, h: 2.8, d: 3.2, ry: -0.25, col: 0x5c5347 },
+  { id: 'peat_racks', label: 'Black Racks', x: -573, z: 776, w: 4.6, h: 2.2, d: 2.0, ry: 0.2, col: 0x5e4a38 },
+  { id: 'peat_shed', label: 'Six Hooks', x: -587, z: 784, w: 3.8, h: 2.8, d: 3.2, ry: -0.25, col: 0x5c5347 },
 
   // Spot 8: Sparse open-area structures and vistas (east road, far west, NW corner, north moor, SE/SW)
-  { id: 'east_chapel', label: 'Old chapel', x: -290, z: 1145, w: 5.8, h: 4.8, d: 8.0, ry: 0.1, col: 0x676561 },
-  { id: 'east_shrine', label: 'Stone shrine', x: -283, z: 1150, w: 1.8, h: 2.4, d: 1.8, ry: 0, col: 0x6e6d68 },
-  { id: 'east_vista', label: 'Vista overlook', x: -140, z: 1080, w: 4.2, h: 1.8, d: 4.2, ry: 0.3, col: 0x636b5e },
-  { id: 'west_hut', label: 'Woodcutter hut', x: -1120, z: 1110, w: 4.4, h: 3.0, d: 3.8, ry: 0.4, col: 0x5b4837 },
-  { id: 'west_woodpile', label: 'Woodpile', x: -1114, z: 1113, w: 2.2, h: 1.2, d: 1.5, ry: 0.2, col: 0x6a5036 },
-  { id: 'sw_vista', label: 'Vista overlook', x: -1160, z: 1280, w: 4.2, h: 1.8, d: 4.2, ry: -0.2, col: 0x636b5e },
-  { id: 'nw_waterfall', label: 'Waterfall', x: -1090, z: 740, w: 5.6, h: 6.4, d: 3.0, ry: 0.45, col: 0x4b6a7a },
-  { id: 'nw_cairn', label: 'Mossy cairn', x: -1082, z: 748, w: 1.6, h: 2.0, d: 1.6, ry: 0, col: 0x5a635a },
-  { id: 'north_tower', label: 'Watchtower', x: -618, z: 920, w: 3.8, h: 6.8, d: 3.8, ry: 0, col: 0x605e5b },
-  { id: 'north_marker', label: 'Roadside marker', x: -612, z: 922, w: 1.0, h: 2.0, d: 1.0, ry: 0, col: 0x6e6a60 },
-  { id: 'north_bridge', label: 'Old stone bridge', x: -610, z: 650, w: 4.8, h: 1.6, d: 7.4, ry: 0.08, col: 0x64625e },
-  { id: 'se_mill', label: 'Abandoned mill', x: -240, z: 1440, w: 5.4, h: 5.2, d: 5.4, ry: -0.35, col: 0x665c4e },
-  { id: 'sw_ridge_vista', label: 'Vista overlook', x: -980, z: 1500, w: 4.2, h: 1.8, d: 4.2, ry: 0.2, col: 0x636b5e },
+  { id: 'east_chapel', label: 'Chapel of First Answer', x: -290, z: 1145, w: 5.8, h: 4.8, d: 8.0, ry: 0.1, col: 0x676561 },
+  { id: 'east_shrine', label: 'Listening Stone', x: -283, z: 1150, w: 1.8, h: 2.4, d: 1.8, ry: 0, col: 0x6e6d68 },
+  { id: 'east_vista', label: 'Chapel Brow', x: -140, z: 1080, w: 4.2, h: 1.8, d: 4.2, ry: 0.3, col: 0x636b5e },
+  { id: 'west_hut', label: 'Axeman’s Cot', x: -1120, z: 1110, w: 4.4, h: 3.0, d: 3.8, ry: 0.4, col: 0x5b4837 },
+  { id: 'west_woodpile', label: 'Winter Stack', x: -1114, z: 1113, w: 2.2, h: 1.2, d: 1.5, ry: 0.2, col: 0x6a5036 },
+  { id: 'sw_vista', label: 'Burr Seat', x: -1160, z: 1280, w: 4.2, h: 1.8, d: 4.2, ry: -0.2, col: 0x636b5e },
+  { id: 'nw_waterfall', label: 'Oren’s Veil', x: -1090, z: 740, w: 5.6, h: 6.4, d: 3.0, ry: 0.45, col: 0x4b6a7a },
+  { id: 'nw_cairn', label: 'Moss Cairn', x: -1082, z: 748, w: 1.6, h: 2.0, d: 1.6, ry: 0, col: 0x5a635a },
+  { id: 'north_tower', label: 'Ral’s Tower', x: -618, z: 920, w: 3.8, h: 6.8, d: 3.8, ry: 0, col: 0x605e5b },
+  { id: 'north_marker', label: 'North Finger', x: -612, z: 922, w: 1.0, h: 2.0, d: 1.0, ry: 0, col: 0x6e6a60 },
+  { id: 'north_bridge', label: 'Old Span', x: -610, z: 650, w: 4.8, h: 1.6, d: 7.4, ry: 0.08, col: 0x64625e },
+  { id: 'se_mill', label: 'Ninewheel Mill', x: -240, z: 1440, w: 5.4, h: 5.2, d: 5.4, ry: -0.35, col: 0x665c4e },
+  { id: 'sw_ridge_vista', label: 'Long View', x: -980, z: 1500, w: 4.2, h: 1.8, d: 4.2, ry: 0.2, col: 0x636b5e },
 ];
 
 // ---------- 2. Corrick residents and fallback colours ----------
 export const NPCS = {
   // Spot 1: Farm hamlet
   farm_elder: {
-    id: 'farm_elder', name: 'Farm Elder', role: 'Farm Hamlet · Quest', x: -418, z: 1282, yaw: -0.3, color: 0x8f7a53,
+    id: 'farm_elder', name: 'Tam Brindle', role: 'Barley End · Quest', x: -418, z: 1282, yaw: -0.3, color: 0x8f7a53,
     questId: 'farm_pack', greeting: 'The fields out here used to be quiet. Since the hounds moved into the east ditch, nobody wants to walk the fence line.',
   },
   field_hand: {
-    id: 'field_hand', name: 'Field Hand', role: 'Farm Hamlet · Quest', x: -423.2, z: 1283.9, yaw: 0.78, color: 0x7e8759,
+    id: 'field_hand', name: 'Sella Brindle', role: 'Barley End · Quest', x: -423.2, z: 1283.9, yaw: 0.78, color: 0x7e8759,
     questId: 'farm_grain', greeting: 'We dropped three grain sacks when the dogs chased us off the terrace. They are still sitting just outside the yard.',
   },
   farm_peddler: {
-    id: 'farm_peddler', name: 'Farm Peddler', role: 'Farm Hamlet · Trader', x: -414, z: 1284, yaw: -2.2, color: 0x5c768a,
+    id: 'farm_peddler', name: 'Jory Kett', role: 'Barley End · Trader', x: -414, z: 1284, yaw: -2.2, color: 0x5c768a,
     trader: true, stock: ['salve', 'broth', 'kit'],
     greeting: 'Salves, warm broth, and repair kits for anyone working the east fields. I buy pelts and salvage too.',
   },
 
   // Spot 2: Camp at Old Threshing Floor
   overlook_scout: {
-    id: 'overlook_scout', name: 'Overlook Scout', role: 'Overlook Camp · Quest', x: -871.25, z: 1323.8, yaw: -0.56, color: 0x8a7550,
+    id: 'overlook_scout', name: 'Linn Ord', role: 'Ord’s Camp · Quest', x: -871.25, z: 1323.8, yaw: -0.56, color: 0x8a7550,
     questId: 'thresh_scout', greeting: 'Climb the stone steps behind me if you want a clear look over the west hills. Watch the brush pack north of the steps.',
   },
 
   // Spot 3: Roadside stop at Salt-Post
   roadside_guard: {
-    id: 'roadside_guard', name: 'Roadside Guard', role: 'Roadside Stop · Trader', x: -322, z: 941, yaw: -1.2, color: 0x5a7387,
+    id: 'roadside_guard', name: 'Garran Rook', role: 'Brass Hand · Trader', x: -322, z: 941, yaw: -1.2, color: 0x5a7387,
     trader: true, stock: ['salve', 'broth', 'kit', 'boots'],
     greeting: 'Packs hit this post every few minutes. Stick around if you want a fight, or stock up from the stall before heading east.',
   },
 
   // Spot 4: Ruined Estate
   estate_scout: {
-    id: 'estate_scout', name: 'Estate Scout', role: 'Broken Manor · Quest', x: -865, z: 828, yaw: 0.7, color: 0x876f52,
+    id: 'estate_scout', name: 'Arlen Veyren', role: 'Veyren Hall · Quest', x: -865, z: 828, yaw: 0.7, color: 0x876f52,
     questId: 'estate_cave', greeting: 'There is a dark cave opening on the east side of the ruins. Too many prowlers in the yard for me to check it alone.',
   },
 
   // Spot 5: Mid-route camp
   wagon_guard: {
-    id: 'wagon_guard', name: 'Wagon Guard', role: 'Mid-Route Camp', x: -741, z: 839, yaw: 1.8, color: 0x627885,
+    id: 'wagon_guard', name: 'Dobb Rill', role: 'Wheelwright’s Halt', x: -741, z: 839, yaw: 1.8, color: 0x627885,
     greeting: 'Our supply wagon threw a wheel halfway between the hollow and the north turnback stone. Help hold off the packs if they rush the camp.',
   },
 
   // The stall at the southern approach uses the existing barter panel and prices.
   market_factor: {
-    id: 'market_factor', name: 'Stall Keeper', role: 'South Market · Trader', x: -652.39, z: 1185.47, yaw: 1.42, color: 0x793d46,
+    id: 'market_factor', name: 'Aunt Nel', role: 'Nella Kett · Trader', x: -652.39, z: 1185.47, yaw: 1.42, color: 0x793d46,
     trader: true, stock: ['broth','salve'],
     greeting: 'Mind the lid. I can’t feel the heat anymore, but I’m told the broth is still boiling.',
   },
   // Corrick town
   town_mill_hand: {
-    id: 'town_mill_hand', name: 'Town Mill Hand', role: 'Town Resident · Quest', x: -653.5, z: 1159.5, yaw: 1.4, color: 0x917c54,
-    questId: 'town_farm_check', greeting: 'No grain cart came in from the east farm this morning. Could you jog out to the farm hamlet and check in with the Farm Elder?',
+    id: 'town_mill_hand', name: 'Otta March', role: 'Town Resident · Quest', x: -653.5, z: 1159.5, yaw: 1.4, color: 0x917c54,
+    questId: 'town_farm_check', greeting: 'No grain cart came in from the east farm this morning. Could you jog out to Barley End and check in with Tam Brindle?',
   },
   town_smith: {
-    id: 'town_smith', name: 'Town Smith', role: 'Town Resident · Quest', x: -634.64, z: 1156.26, yaw: -1.5, color: 0x87684f,
-    questId: 'town_estate_salvage', greeting: 'Running low on decent iron. The old broken manor north-west of here still has loose iron fittings lying around the yard.',
+    id: 'town_smith', name: 'Osgar Senn', role: 'Town Resident · Quest', x: -634.64, z: 1156.26, yaw: -1.5, color: 0x87684f,
+    questId: 'town_estate_salvage', greeting: 'Running low on decent iron. Veyren Hall north-west of here still has loose iron fittings lying around the yard.',
   },
   town_watchman: {
-    id: 'town_watchman', name: 'Town Watchman', role: 'Town Resident · Quest', x: -648.0, z: 1134.0, yaw: -0.63, color: 0x7b8058,
-    questId: 'town_north_patrol', greeting: 'The north moor road has been quiet since dusk—too quiet. Walk up to the Watchtower and thin out whatever is prowling the verge.',
+    id: 'town_watchman', name: 'Ral Kest', role: 'Town Resident · Quest', x: -648.0, z: 1134.0, yaw: -0.63, color: 0x7b8058,
+    questId: 'town_north_patrol', greeting: 'Watch Road has been quiet since dusk—too quiet. Walk up to Ral’s Tower and thin out whatever is prowling the verge.',
   },
   // Millrun Watch (second Z1 group boss quest)
   mill_watch: {
-    id: 'mill_watch', name: 'Besset Hurn', role: 'Millrun Watch · Quest', x: -398, z: 1302, yaw: 0.72, color: 0x7d6552,
+    id: 'mill_watch', name: 'Hessa Dorn', role: 'Ninewheel Watch · Quest', x: -398, z: 1302, yaw: 0.72, color: 0x7d6552,
     questId: 'mill_boss',
-    greeting: 'Something crowned moved into the abandoned mill southeast of here. Nobody goes past the fence line anymore.',
+    greeting: 'Something crowned moved into the abandoned mill at Ninewheel southeast of here. Nobody goes past the fence line anymore.',
   },
 };
 
 // ---------- 3. Short Quests (<= 10 min each, plain descriptive titles) ----------
 export const QUESTS = {
   farm_pack: {
-    id: 'farm_pack', title: 'Clear the Farm Pack', giver: 'farm_elder', estMin: '5 min',
+    id: 'farm_pack', title: 'Teeth at the Fence', giver: 'farm_elder', estMin: '5 min',
     type: 'kill', need: 4, area: { x: -415, z: 1290, r: 95 },
-    targetLabel: 'Farm area enemies', track: { name: 'Farm Pack', x: -394, z: 1274 },
+    targetLabel: 'Farm area enemies', track: { name: 'Fence Pack', x: -394, z: 1274 },
     offer: 'A pack of hounds and prowlers has settled along the east and south edges of the farm. Clear out 4 of them so we can work the fields again.',
     remind: 'Still hearing hounds along the east and south fence lines.',
     turnIn: 'That should keep the fence line clear for a few days. Take this coin and salve.',
@@ -137,12 +137,12 @@ export const QUESTS = {
     reward: { xp: 70, coin: 45, items: [{ id: 'salve', qty: 1 }] },
   },
   farm_grain: {
-    id: 'farm_grain', title: 'Gather Lost Grain Sacks', giver: 'field_hand', estMin: '5 min',
+    id: 'farm_grain', title: 'A Loaf Short', giver: 'field_hand', estMin: '5 min',
     type: 'collect', need: 3, itemLabel: 'Grain Sack',
     pickups: [
       { x: -406, z: 1292 }, { x: -434, z: 1294 }, { x: -412, z: 1262 },
     ],
-    track: { name: 'Lost Grain Sack', x: -406, z: 1292 },
+    track: { name: 'Brindle Grain Sack', x: -406, z: 1292 },
     offer: 'Three grain sacks fell off our handcart just outside the farm buildings. Grab all 3 before the rain ruins them.',
     remind: 'The dropped grain sacks are just outside the farmhouse and barn.',
     turnIn: 'Dry enough to mill! Here is your pay and some broth for the road.',
@@ -150,69 +150,69 @@ export const QUESTS = {
     reward: { xp: 65, coin: 40, items: [{ id: 'broth', qty: 1 }] },
   },
   thresh_scout: {
-    id: 'thresh_scout', title: 'Inspect the High Stone', giver: 'overlook_scout', estMin: '5–8 min',
+    id: 'thresh_scout', title: 'What Linn Saw', giver: 'overlook_scout', estMin: '5–8 min',
     type: 'inspect_kill', needKills: 3, area: { x: -890, z: 1310, r: 85 },
-    inspect: { x: -880, z: 1320, label: 'High Stone Overlook', radius: 5.5 },
-    track: { name: 'High Stone Steps', x: -880, z: 1320 },
-    offer: 'Climb the stone flight here to check the high overlook, and drive back 3 enemies from the brush pack just north-west of camp.',
+    inspect: { x: -880, z: 1320, label: 'Ord Circle', radius: 5.5 },
+    track: { name: 'Ord’s Stair', x: -880, z: 1320 },
+    offer: 'Climb the stone flight here to check Ord Circle, and drive back 3 enemies from the brush pack just north-west of camp.',
     remind: 'Check the top of the stone steps and clear 3 enemies from the brush pack.',
-    turnIn: 'Good eyes and a steady swing. That keeps the overlook camp safe.',
+    turnIn: 'Good eyes and a steady swing. That keeps Ord’s Camp safe.',
     done: 'The view from those steps is still clear.',
     reward: { xp: 90, coin: 65, items: [] },
   },
   estate_cave: {
-    id: 'estate_cave', title: 'Scout the Cave Entrance', giver: 'estate_scout', estMin: '5–10 min',
+    id: 'estate_cave', title: 'Under Veyren Hall', giver: 'estate_scout', estMin: '5–10 min',
     type: 'inspect_kill', needKills: 4, area: { x: -862, z: 814, r: 80 },
-    inspect: { x: -848, z: 817, label: 'Cave Entrance', radius: 6.0 },
-    track: { name: 'Cave Entrance', x: -848, z: 814 },
-    offer: 'Walk up to the Cave opening on the east side of the ruins to see if tracks lead inside, and clear 4 enemies prowling the estate yard.',
-    remind: 'Check the Cave block on the east side and clear 4 enemies in the yard.',
+    inspect: { x: -848, z: 817, label: 'Cellar Mouth', radius: 6.0 },
+    track: { name: 'Cellar Mouth', x: -848, z: 814 },
+    offer: 'Walk up to Cellar Mouth on the east side of the ruins to see if tracks lead inside, and clear 4 enemies prowling Veyren Court.',
+    remind: 'Check Cellar Mouth on the east side and clear 4 enemies in the yard.',
     turnIn: 'Tracks going both ways—good to know before anyone goes deeper. Take your pay.',
     done: 'We are keeping watch on that cave mouth now.',
     reward: { xp: 125, coin: 90, items: [{ id: 'salve', qty: 1 }] },
   },
   town_farm_check: {
-    id: 'town_farm_check', title: 'Check the East Farm', giver: 'town_mill_hand', estMin: '5–6 min',
-    type: 'visit_npc', targetNpc: 'farm_elder', targetLabel: 'Farm Elder (east farm)',
-    track: { name: 'Farm Hamlet', x: -420, z: 1280 },
-    offer: 'Head east out of town to the farm hamlet and check in with the Farm Elder. Come back and let me know if the road is open.',
-    remind: 'The farm hamlet is about 260 m east-southeast of town. Speak with the Farm Elder.',
+    id: 'town_farm_check', title: 'Why the Cart Is Late', giver: 'town_mill_hand', estMin: '5–6 min',
+    type: 'visit_npc', targetNpc: 'farm_elder', targetLabel: 'Tam Brindle (east farm)',
+    track: { name: 'Barley End', x: -420, z: 1280 },
+    offer: 'Head east out of town to Barley End and check in with Tam Brindle. Come back and let me know if the road is open.',
+    remind: 'Barley End is about 260 m east-southeast of town. Speak with Tam Brindle.',
     turnIn: 'Good to hear they are still holding out. Here is coin for the run.',
     done: 'Once the east road settles down we will send a cart out.',
     reward: { xp: 75, coin: 50, items: [] },
   },
   town_estate_salvage: {
-    id: 'town_estate_salvage', title: 'Salvage from Broken Manor', giver: 'town_smith', estMin: '7–9 min',
+    id: 'town_estate_salvage', title: 'Iron for Osgar', giver: 'town_smith', estMin: '7–9 min',
     type: 'collect', need: 3, itemLabel: 'Iron Scrap',
     pickups: [
       { x: -856, z: 824 }, { x: -864, z: 815 }, { x: -850, z: 829 },
     ],
-    track: { name: 'Broken Manor Iron', x: -856, z: 824 },
-    offer: 'Bring me 3 pieces of usable iron scrap from the broken manor yard north-west of town. Plenty of fittings still sit by the fallen walls.',
-    remind: 'Look around the broken manor yard north-west of town for 3 pieces of iron scrap.',
+    track: { name: 'Veyren Iron', x: -856, z: 824 },
+    offer: 'Bring me 3 pieces of usable iron scrap from Veyren Court north-west of town. Plenty of fittings still sit by the fallen walls.',
+    remind: 'Look around Veyren Court north-west of town for 3 pieces of iron scrap.',
     turnIn: 'Solid iron—beats smelting bog ore. Here is your coin and a repair kit.',
     done: 'That scrap will keep my anvil ringing all week.',
     reward: { xp: 110, coin: 75, items: [{ id: 'kit', qty: 1 }] },
   },
   town_north_patrol: {
-    id: 'town_north_patrol', title: 'Patrol the North Moor Road', giver: 'town_watchman', estMin: '6–8 min',
+    id: 'town_north_patrol', title: 'No Word from Ral', giver: 'town_watchman', estMin: '6–8 min',
     type: 'inspect_kill', needKills: 3, area: { x: -612, z: 930, r: 95 },
-    inspect: { x: -618, z: 924, label: 'North Road Watchtower', radius: 6.5 },
-    track: { name: 'North Watchtower', x: -618, z: 920 },
-    offer: 'Walk north along the moor road to check the Watchtower, and clear 3 enemies loitering near the road.',
-    remind: 'Inspect the Watchtower on the north moor road and clear 3 enemies nearby.',
-    turnIn: 'Road is clearer already. Good work, carrier.',
+    inspect: { x: -618, z: 924, label: 'Ral’s Tower', radius: 6.5 },
+    track: { name: 'Ral’s Tower', x: -618, z: 920 },
+    offer: 'Walk north along the moor road to check Ral’s Tower, and clear 3 enemies loitering near the road.',
+    remind: 'Inspect Ral’s Tower on Watch Road and clear 3 enemies nearby.',
+    turnIn: 'Road is clearer already. Good work, Roadkin.',
     done: 'Keep an eye out if you head farther north.',
     reward: { xp: 100, coin: 70, items: [] },
   },
   mill_boss: {
-    id: 'mill_boss', title: 'Darragh Pell at Millrun', giver: 'mill_watch', estMin: '5–8 min',
-    type: 'boss', bossId: 'ow_boss_darragh_pell', targetLabel: 'Darragh Pell (Group Boss)',
-    track: { name: 'Darragh Pell · Millrun', x: -230, z: 1418 },
-    offer: 'Darragh Pell has claimed the old mill southeast of Grain Terraces, and the strays answer his whistle. Bring him down at Millrun—take a friend if you can.',
-    remind: 'Darragh Pell holds the yard by the abandoned mill at Millrun, southeast of here.',
-    turnIn: 'Millrun is clear, at least for now. Keep an eye on the yard—things like him do not stay down for long.',
-    done: 'Darragh Pell returns to Millrun every ten minutes or so. Watch the map if you want another crack at him.',
+    id: 'mill_boss', title: 'One Last Turn at Ninewheel', giver: 'mill_watch', estMin: '5–8 min',
+    type: 'boss', bossId: 'ow_boss_darragh_pell', targetLabel: 'Berric Pell (Group Boss)',
+    track: { name: 'Pell · Ninewheel', x: -230, z: 1418 },
+    offer: 'Berric Pell has claimed the old mill southeast of Loafstrips, and the curs answer his whistle. Bring him down at Ninewheel—take a friend if you can.',
+    remind: 'Berric Pell holds the yard by the abandoned mill at Ninewheel, southeast of here.',
+    turnIn: 'Ninewheel is clear, at least for now. Keep an eye on the yard—things like him do not stay down for long.',
+    done: 'Berric Pell returns to Ninewheel every ten minutes or so. Watch the map if you want another crack at him.',
     reward: { xp: 220, coin: 350, items: [{ id: 'salve', qty: 1 }] },
   },
 };
@@ -220,7 +220,7 @@ export const QUESTS = {
 // ---------- 4. Shared Open-World Dynamic Events (non-instanced, anyone nearby joins) ----------
 export const EVENTS = [
   {
-    id: 'salt_post_defense', name: 'Defend the Roadside Stop', x: -320, z: 940,
+    id: 'salt_post_defense', name: 'Stand at Brass Hand', x: -320, z: 940,
     triggerRadius: 36, joinRadius: 48, cooldown: 90,
     reward: { xp: 110, coin: 80 },
     waves: [
@@ -231,7 +231,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'mid_camp_defense', name: 'Defend the Supply Camp', x: -740, z: 837,
+    id: 'mid_camp_defense', name: 'A Wheel in the Mud', x: -740, z: 837,
     triggerRadius: 36, joinRadius: 48, cooldown: 90,
     reward: { xp: 140, coin: 100 },
     waves: [
@@ -240,7 +240,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'peat_rack_waves', name: 'Clear the Sodden Flats Waves', x: -580, z: 780,
+    id: 'peat_rack_waves', name: 'Movement on the Racks', x: -580, z: 780,
     triggerRadius: 38, joinRadius: 50, cooldown: 105,
     reward: { xp: 175, coin: 125 },
     waves: [
@@ -251,7 +251,7 @@ export const EVENTS = [
   },
   // Three new events placed off the east-west town line (portrait-friendly narrow sideways offsets)
   {
-    id: 'south_road_ambush', name: 'Hold the South Road', x: -650, z: 1410,
+    id: 'south_road_ambush', name: 'Ambush on Crook Road', x: -650, z: 1410,
     triggerRadius: 34, joinRadius: 46, cooldown: 90,
     reward: { xp: 75, coin: 55 },
     waves: [
@@ -260,7 +260,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'sw_ridge_clash', name: 'Clear the Ridge Overlook', x: -980, z: 1495,
+    id: 'sw_ridge_clash', name: 'Strife on the Ridge', x: -980, z: 1495,
     triggerRadius: 36, joinRadius: 48, cooldown: 95,
     reward: { xp: 115, coin: 85 },
     waves: [
@@ -269,7 +269,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'nw_falls_surge', name: 'Hold the Falls Clearing', x: -1090, z: 748,
+    id: 'nw_falls_surge', name: 'Hold Oren’s Veil', x: -1090, z: 748,
     triggerRadius: 36, joinRadius: 48, cooldown: 105,
     reward: { xp: 180, coin: 135 },
     waves: [

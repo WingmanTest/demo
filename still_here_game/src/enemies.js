@@ -242,7 +242,7 @@ export class FoeManager {
     const R = rng(5);
     for (const e of level.data.encounters) {
       e.spawns.forEach((s, i) => {
-        this.list.push(new Foe(gfx, level, tele, { idx: this.list.length, id: e.id + '_' + i, kind: e.kind === 'boss' ? 'boss' : 'trash', pocket: e.kind === 'pocket' ? e.id : (e.kind === 'boss' ? 'boss' : null), x: s.x, z: s.z, yaw: R() * 6.28, name: e.kind === 'boss' ? CFG.boss.name : 'Stirred pilgrim' }));
+        this.list.push(new Foe(gfx, level, tele, { idx: this.list.length, id: e.id + '_' + i, kind: e.kind === 'boss' ? 'boss' : 'trash', pocket: e.kind === 'pocket' ? e.id : (e.kind === 'boss' ? 'boss' : null), x: s.x, z: s.z, yaw: R() * 6.28, name: e.kind === 'boss' ? CFG.boss.name : 'Waylost Pilgrim' }));
       });
     }
     this.boss = this.list.find((f) => f.kind === 'boss');

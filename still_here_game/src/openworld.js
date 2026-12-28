@@ -26,6 +26,7 @@ const CHUNK_SEGS = 40; // 80m / 40 = 2m terrain triangles (was 5m), matching the
 const VIEW_RADIUS = 2; // 5x5 chunks (~400m x 400m streamed around the player)
 const ASSET_BASE = './assets/open_world/models/latest/';
 const ASSET_BASE_KTX2 = './assets/open_world/models/latest_ktx2/';
+const animalNames = {"horse": "Orlain Cob", "cow": "Bellorn Red", "hound": "Crook Hound", "deer": "Dessel Deer", "stag": "Crown Stag", "wolf": "Uthral Wolf"};
 const ANIMAL_BASE = './assets/open_world/animals/';
 
 // Bark collars on the three standing GLBs have different local centres.
@@ -495,6 +496,8 @@ export class OpenWorldBuilder {
       };
       ent.heading = ent.yaw;
       groundAnimal(ent, this.level);
+      ent.name = animalNames[species] || species;
+      root.userData.displayName = ent.name;
       chunk.animals.push(ent);
       this.animals.push(ent);
     }).catch((err) => console.warn('[openworld] animal failed:', species, err));

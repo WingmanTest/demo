@@ -33,49 +33,53 @@ export const LEVEL_GAIN = { maxHp: 10, attack: 2, defense: 1 };
 
 // ---------- coin ----------
 export function splitCoin(copper) { const n = Math.max(0, Math.floor(copper || 0)); return { g: Math.floor(n / 10000), s: Math.floor((n % 10000) / 100), c: n % 100 }; }
-export function formatCoin(copper) { const { g, s, c } = splitCoin(copper); const o = []; if (g) o.push(g + 'g'); if (s) o.push(s + 's'); if (c || !o.length) o.push(c + 'c'); return o.join(' '); }
-export function formatCoinHtml(copper) {
-  const { g, s, c } = splitCoin(copper); const o = [];
-  if (g) o.push('<b class="cg">' + g + 'g</b>');
-  if (s) o.push('<b class="cs">' + s + 's</b>');
-  if (c || !o.length) o.push('<b class="cc">' + c + 'c</b>');
-  return '<span class="coin">' + o.join(' ') + '</span>';
+// Prices and saves stay denominated in the original integer base unit.
+const denominations = [['g', 'sun'], ['s', 'bell'], ['c', 'nail']];
+function displayCoin(amount, html) {
+  const parts = splitCoin(amount);
+  return denominations.filter(([k]) => parts[k] || (k === 'c' && !parts.g && !parts.s)).map(([k, noun]) => {
+    const text = parts[k] + ' ' + noun + (parts[k] === 1 ? '' : 's');
+    return html ? '<b class="c' + k + '">' + text + '</b>' : text;
+  }).join(' ');
 }
+export function formatCoin(amount) { return displayCoin(amount, false); }
+export function formatCoinHtml(amount) { return '<span class="coin">' + displayCoin(amount, true) + '</span>'; }
+
 
 // ---------- item registry ----------
 // kind: consumable | equipment | quest | material. price is in copper (vendor base price).
 export const ITEMS = {
-  otis_sword: { id: 'otis_sword', name: "Otis Pye's Iron Sword", kind: 'equipment', slot: 'weapon', stats: {}, stackable: false, starter: true, tip: 'Plain iron, gifted at Pye\'s Bend. Honest weight, honest edge.' },
-  shoulders: { id: 'shoulders', name: 'Wool-Lined Shoulder Wrap', kind: 'equipment', slot: 'shoulders', stats: { maxHp: 6 }, stackable: false, tip: 'Mabry\'s boy outgrew it years back. Warm wool over the shoulders.' },
-  wrists: { id: 'wrists', name: 'Worn Leather Wrist-Wraps', kind: 'equipment', slot: 'wrists', stats: { maxHp: 4 }, stackable: false, tip: 'Stitched by Rusk from good binding wire and scrap leather.' },
-  jerkin: { id: 'jerkin', name: 'Patched Hide Jerkin', kind: 'equipment', slot: 'chest', stats: { maxHp: 12 }, price: 320, stackable: false, tip: 'Boiled moor-hide stitched over wool. Stops a stray\'s teeth; won\'t stop a spear.' },
-  boots: { id: 'boots', name: 'Rawhide Foot-Wraps', kind: 'equipment', slot: 'feet', stats: { maxHp: 4 }, price: 140, stackable: false, tip: 'Keeps wet peat out of your toes for half a day.' },
-  broth: { id: 'broth', name: 'Smoked Peat-Broth', kind: 'consumable', heal: 25, stackable: true, maxStack: 20, tip: 'Restores 25 HP. Thick, smoky, better warm.' },
-  salve: { id: 'salve', name: 'Bitter-Root Salve', kind: 'consumable', heal: 30, price: 18, stackable: true, maxStack: 20, tip: 'Stings going on. Closes a shallow bite fast. Restores 30 HP.' },
-  kit: { id: 'kit', name: 'Hearth-Wool & Wire Kit', kind: 'consumable', utility: 'repair', price: 22, stackable: true, maxStack: 20, tip: 'Tightens loose straps on your gear—or a family\'s bone-kin, if you have the stomach.' },
-  fen_rime: { id: 'fen_rime', name: 'Fen-Rime Bundle', kind: 'quest', stackable: true, maxStack: 20, tip: 'Pale-green leaves, smells like crushed pine and vinegar.' },
+  otis_sword: { id: 'otis_sword', name: "Aulder’s Iron Sword", kind: 'equipment', slot: 'weapon', stats: {}, stackable: false, starter: true, tip: 'Plain iron, gifted at Aulder’s Crook. Honest weight, honest edge.' },
+  shoulders: { id: 'shoulders', name: 'Fenn’s Wool Mantle', kind: 'equipment', slot: 'shoulders', stats: { maxHp: 6 }, stackable: false, tip: 'Merren’s son Fenn outgrew it years back. Warm wool over the shoulders.' },
+  wrists: { id: 'wrists', name: 'Tovin’s Wrist Wraps', kind: 'equipment', slot: 'wrists', stats: { maxHp: 4 }, stackable: false, tip: 'Stitched by Tovin Rill from good Vereu wire and scrap leather.' },
+  jerkin: { id: 'jerkin', name: 'Drover’s Jerkin', kind: 'equipment', slot: 'chest', stats: { maxHp: 12 }, price: 320, stackable: false, tip: 'Boiled moor-hide stitched over wool. Stops a stray\'s teeth; won\'t stop a spear.' },
+  boots: { id: 'boots', name: 'Cutters’ Footwraps', kind: 'equipment', slot: 'feet', stats: { maxHp: 4 }, price: 140, stackable: false, tip: 'Keeps wet peat out of your toes for half a day.' },
+  broth: { id: 'broth', name: 'Nel’s Peat Broth', kind: 'consumable', heal: 25, stackable: true, maxStack: 20, tip: 'Restores 25 HP. Thick, smoky, better warm.' },
+  salve: { id: 'salve', name: 'Sedge Balm', kind: 'consumable', heal: 30, price: 18, stackable: true, maxStack: 20, tip: 'Stings going on. Closes a shallow bite fast. Restores 30 HP.' },
+  kit: { id: 'kit', name: 'Roadkin Repair Kit', kind: 'consumable', utility: 'repair', price: 22, stackable: true, maxStack: 20, tip: 'Tightens loose straps on your gear—or a family\'s bone-kin, if you have the stomach.' },
+  fen_rime: { id: 'fen_rime', name: 'Widow’s Mint Bundle', kind: 'quest', stackable: true, maxStack: 20, tip: 'Pale-green leaves, smells like crushed pine and vinegar.' },
   // Open-world combat loot (ow_combat.js). sell = copper Rusk pays per unit at his cart.
-  hound_pelt: { id: 'hound_pelt', name: 'Pulled Hound Pelt', kind: 'material', sell: 20, stackable: true, maxStack: 40, tip: 'Coarse moor-dog hide, torn where it dragged. Rusk buys these.' },
-  cracked_fang: { id: 'cracked_fang', name: 'Cracked Moor Fang', kind: 'material', sell: 30, stackable: true, maxStack: 40, tip: 'Snapped at the root. Carvers buy them for buttons and toggles.' },
-  bog_sinew: { id: 'bog_sinew', name: 'Bog-Cured Sinew', kind: 'material', sell: 45, stackable: true, maxStack: 40, tip: 'Tough cord dried dark over peat smoke. Good for stitching hide.' },
-  wire_scrap: { id: 'wire_scrap', name: 'Tarnished Wire Scrap', kind: 'material', sell: 100, stackable: true, maxStack: 40, tip: 'Short lengths of binding wire, still springy under the tarnish.' },
-  peatcutter_axe: { id: 'peatcutter_axe', name: 'Peat-Cutter Hand Axe', kind: 'equipment', slot: 'weapon', stats: { attack: 3 }, price: 450, sell: 220, stackable: false, tip: 'A turf-cutter\'s short axe, edge kept keen. +3 Attack.' },
-  corded_girdle: { id: 'corded_girdle', name: 'Corded Hide Girdle', kind: 'equipment', slot: 'chest', stats: { defense: 2, maxHp: 6 }, price: 700, sell: 180, stackable: false, tip: 'Layered hide cinched with cord. +2 Defense, +6 Max HP.' },
-  lantern_charm: { id: 'lantern_charm', name: 'Roadside Lantern Charm', kind: 'equipment', slot: 'trinket', stats: { defense: 1, maxHp: 8 }, price: 900, sell: 200, stackable: false, tip: 'A tiny brass lantern on a cord, carried for luck on the night road. +1 Defense, +8 Max HP.' },
-  grist_iron_knife: { id: 'grist_iron_knife', name: 'Grist-Iron Long Knife', kind: 'equipment', slot: 'weapon', stats: { attack: 5 }, price: 1100, sell: 480, stackable: false, tip: 'A peat-overseer\'s long knife, iron gone grey from the cut. +5 Attack.' },
+  hound_pelt: { id: 'hound_pelt', name: 'Tracehound Pelt', kind: 'material', sell: 20, stackable: true, maxStack: 40, tip: 'Coarse moor-dog hide, torn where it dragged. Tovin Rill buys these.' },
+  cracked_fang: { id: 'cracked_fang', name: 'Split Hound Fang', kind: 'material', sell: 30, stackable: true, maxStack: 40, tip: 'Snapped at the root. Carvers buy them for buttons and toggles.' },
+  bog_sinew: { id: 'bog_sinew', name: 'Fen Sinew', kind: 'material', sell: 45, stackable: true, maxStack: 40, tip: 'Tough cord dried dark over peat smoke. Good for stitching hide.' },
+  wire_scrap: { id: 'wire_scrap', name: 'Tarnished Vereu Wire', kind: 'material', sell: 100, stackable: true, maxStack: 40, tip: 'Short lengths of Vereu wire, still springy under the tarnish.' },
+  peatcutter_axe: { id: 'peatcutter_axe', name: 'Leth Hand Axe', kind: 'equipment', slot: 'weapon', stats: { attack: 3 }, price: 450, sell: 220, stackable: false, tip: 'A turf-cutter\'s short axe, edge kept keen. +3 Attack.' },
+  corded_girdle: { id: 'corded_girdle', name: 'Drover’s Belt', kind: 'equipment', slot: 'chest', stats: { defense: 2, maxHp: 6 }, price: 700, sell: 180, stackable: false, tip: 'Layered hide cinched with cord. +2 Defense, +6 Max HP.' },
+  lantern_charm: { id: 'lantern_charm', name: 'Roadkin Wick', kind: 'equipment', slot: 'trinket', stats: { defense: 1, maxHp: 8 }, price: 900, sell: 200, stackable: false, tip: 'A tiny brass lantern on a cord, carried for luck on the night road. +1 Defense, +8 Max HP.' },
+  grist_iron_knife: { id: 'grist_iron_knife', name: 'Voss’s Long Knife', kind: 'equipment', slot: 'weapon', stats: { attack: 5 }, price: 1100, sell: 480, stackable: false, tip: 'A peat-overseer\'s long knife, iron gone grey from the cut. +5 Attack.' },
   // Zone 1 signature boss & mini-boss drops (gear_perks.js)
-  cairnbreaker_maul: { id: 'cairnbreaker_maul', name: 'Cairnbreaker Maul', kind: 'equipment', slot: 'weapon', bossDrop: 'Cullane Grist', stats: { attack: 7, maxHp: 10 }, sell: 650, stackable: false, tip: 'Heavy cairn-stone lashed to ironwood. Dropped by Cullane Grist. +7 Attack, +10 Max HP.' },
-  houndbane_pike: { id: 'houndbane_pike', name: 'Houndbane Pike', kind: 'equipment', slot: 'weapon', weaponStyle: 'spear', bossDrop: 'Darragh Pell', stats: { attack: 6, critChance: 0.04 }, sell: 580, stackable: false, tip: 'Long ash-shafted Millrun spear notched from wolf-hunts. Dropped by Darragh Pell. +6 Attack, +4% Crit.' },
-  sporehide_jerkin: { id: 'sporehide_jerkin', name: 'Sporehide Jerkin', kind: 'equipment', slot: 'chest', bossDrop: 'Gorseback', stats: { defense: 3, maxHp: 16 }, sell: 420, stackable: false, tip: 'Gorse-plated hide seeded with live amber spores. Dropped by Gorseback. +3 Defense, +16 Max HP.' },
-  mirefang_spear: { id: 'mirefang_spear', name: 'Mirefang Spear', kind: 'equipment', slot: 'weapon', weaponStyle: 'spear', bossDrop: 'Siltjaw', stats: { attack: 5, critChance: 0.03 }, sell: 480, stackable: false, tip: 'Barbed river-spear tipped with Siltjaw fang. Dropped by Siltjaw. +5 Attack, +3% Crit.' },
-  rimeglass_boots: { id: 'rimeglass_boots', name: 'Rimeglass Boots', kind: 'equipment', slot: 'feet', bossDrop: 'Cragstalker', stats: { defense: 2, maxHp: 12 }, sell: 540, stackable: false, tip: 'Frost-veined crag-shale soles that bite ice on every pivot. Dropped by Cragstalker. +2 Defense, +12 Max HP.' },
-  twinbound_grips: { id: 'twinbound_grips', name: 'Twinbound Grips', kind: 'equipment', slot: 'wrists', bossDrop: 'Skarn & Veyl', stats: { attack: 2, defense: 1, maxHp: 10 }, sell: 520, stackable: false, tip: 'Braided leather cuffs linked with iron wire from Bracken Rise. Dropped by Skarn & Veyl. +2 Attack, +1 Defense, +10 Max HP.' },
+  cairnbreaker_maul: { id: 'cairnbreaker_maul', name: 'Final Tally', kind: 'equipment', slot: 'weapon', bossDrop: 'Hadran Voss', stats: { attack: 7, maxHp: 10 }, sell: 650, stackable: false, tip: 'Heavy cairn-stone lashed to ironwood. Dropped by Hadran Voss. +7 Attack, +10 Max HP.' },
+  houndbane_pike: { id: 'houndbane_pike', name: 'Kennel Key', kind: 'equipment', slot: 'weapon', weaponStyle: 'spear', bossDrop: 'Berric Pell', stats: { attack: 6, critChance: 0.04 }, sell: 580, stackable: false, tip: 'Long ash-shafted Ninewheel spear notched from wolf-hunts. Dropped by Berric Pell. +6 Attack, +4% Crit.' },
+  sporehide_jerkin: { id: 'sporehide_jerkin', name: 'Dromm’s Hide', kind: 'equipment', slot: 'chest', bossDrop: 'Dromm', stats: { defense: 3, maxHp: 16 }, sell: 420, stackable: false, tip: 'Gorse-plated hide seeded with live amber spores. Dropped by Dromm. +3 Defense, +16 Max HP.' },
+  mirefang_spear: { id: 'mirefang_spear', name: 'Gorrach’s Tooth', kind: 'equipment', slot: 'weapon', weaponStyle: 'spear', bossDrop: 'Gorrach', stats: { attack: 5, critChance: 0.03 }, sell: 480, stackable: false, tip: 'Barbed river-spear tipped with Gorrach fang. Dropped by Gorrach. +5 Attack, +3% Crit.' },
+  rimeglass_boots: { id: 'rimeglass_boots', name: 'Sivren’s Treads', kind: 'equipment', slot: 'feet', bossDrop: 'Sivren', stats: { defense: 2, maxHp: 12 }, sell: 540, stackable: false, tip: 'Frost-veined crag-shale soles that bite ice on every pivot. Dropped by Sivren. +2 Defense, +12 Max HP.' },
+  twinbound_grips: { id: 'twinbound_grips', name: 'Grips of House Vard', kind: 'equipment', slot: 'wrists', bossDrop: 'Brothers Vard', stats: { attack: 2, defense: 1, maxHp: 10 }, sell: 520, stackable: false, tip: 'Braided leather cuffs linked with iron wire from Briar Hill. Dropped by Brothers Vard. +2 Attack, +1 Defense, +10 Max HP.' },
   // Zone 1 rare roamer & hidden cache drops (ow_roamers_caches.js)
-  ashmane_mantle: { id: 'ashmane_mantle', name: 'Ashmane Mantle', kind: 'equipment', slot: 'shoulders', rareDrop: 'Ashmane', stats: { defense: 2, maxHp: 14 }, sell: 560, stackable: false, tip: 'Russet moor-beast pelt worn across the shoulders. Taken from Ashmane. +2 Defense, +14 Max HP.' },
-  barrowhand_pike: { id: 'barrowhand_pike', name: 'Barrowhand Pike', kind: 'equipment', slot: 'weapon', weaponStyle: 'spear', rareDrop: 'Barrowhand', stats: { attack: 7, critChance: 0.05 }, sell: 640, stackable: false, tip: 'Grave-iron spear carried by the wandering revenant of the southern ridges. Taken from Barrowhand. +7 Attack, +5% Crit.' },
-  giltback_lantern: { id: 'giltback_lantern', name: 'Giltback Lantern', kind: 'equipment', slot: 'trinket', rareDrop: 'Giltback', stats: { critChance: 0.04, maxHp: 10 }, sell: 520, stackable: false, tip: 'A hooded brass lantern stuffed with coin the prowler never spent. Taken from Giltback. +4% Crit, +10 Max HP.' },
-  wayfarer_cinch: { id: 'wayfarer_cinch', name: 'Wayfarer Cinch', kind: 'equipment', slot: 'wrists', rareDrop: 'Hidden Cache', stats: { maxHp: 10 }, sell: 380, stackable: false, tip: 'A traveller\'s cinched wrist strap with a hidden coin fold. Found in a hidden cache. +10 Max HP.' },
-  wire_spool: { id: 'wire_spool', name: 'Binding Wire Spool', kind: 'quest', stackable: true, maxStack: 20, tip: 'Tarnished brass coil of good binding wire.' },
+  ashmane_mantle: { id: 'ashmane_mantle', name: 'Ravel’s Mantle', kind: 'equipment', slot: 'shoulders', rareDrop: 'Ravel', stats: { defense: 2, maxHp: 14 }, sell: 560, stackable: false, tip: 'Russet moor-beast pelt worn across the shoulders. Taken from Ravel. +2 Defense, +14 Max HP.' },
+  barrowhand_pike: { id: 'barrowhand_pike', name: 'Caldran’s Pike', kind: 'equipment', slot: 'weapon', weaponStyle: 'spear', rareDrop: 'Caldran', stats: { attack: 7, critChance: 0.05 }, sell: 640, stackable: false, tip: 'Grave-iron spear carried by the wandering revenant of the southern ridges. Taken from Caldran. +7 Attack, +5% Crit.' },
+  giltback_lantern: { id: 'giltback_lantern', name: 'One Little Sun', kind: 'equipment', slot: 'trinket', rareDrop: 'Nim', stats: { critChance: 0.04, maxHp: 10 }, sell: 520, stackable: false, tip: 'A hooded brass lantern stuffed with coin the prowler never spent. Taken from Nim. +4% Crit, +10 Max HP.' },
+  wayfarer_cinch: { id: 'wayfarer_cinch', name: 'Roadkin’s Cinch', kind: 'equipment', slot: 'wrists', rareDrop: 'Hidden Cache', stats: { maxHp: 10 }, sell: 380, stackable: false, tip: 'A traveller\'s cinched wrist strap with a hidden coin fold. Found in a hidden cache. +10 Max HP.' },
+  wire_spool: { id: 'wire_spool', name: 'Vereu Wire Spool', kind: 'quest', stackable: true, maxStack: 20, tip: 'Tarnished brass coil of good Vereu wire.' },
 };
 for (const k of Object.keys(ITEMS)) { const pk = getItemPerk(k); if (pk) ITEMS[k].perk = { id: pk.id, title: pk.title, desc: pk.desc }; }
 export { getItemPerk };

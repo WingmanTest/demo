@@ -26,7 +26,7 @@ const data={shoulders:0,jerkin:1,boots:2,hammer:3,wrists:4,lantern_charm:5,otis_
 const original={weapon:'hammer',chest:'jerkin',shoulders:'shoulders',wrists:'wrists',feet:'boots',trinket:'lantern_charm'};
 const visual=id=>visualItem(id,skills);
 // Burden's starter uses a legacy sword ID. Follow the skill engine without changing the save.
-const itemLabel=id=>id==='otis_sword'&&visual(id)==='hammer'?'Burden Hammer':ITEMS[id]?.name;
+const itemLabel=id=>id==='otis_sword'&&visual(id)==='hammer'?'Ward Hammer':ITEMS[id]?.name;
 function tile(id,empty=false){
  if(visual(id)==='spear')return '<i class="tile"><svg aria-hidden="true" viewBox="0 0 64 64" style="width:100%;background:#100e14"><path d="M7 57L40 24" stroke="#bb7952" stroke-width="5"/><path d="M10 55L39 26" stroke="#573324" stroke-width="2"/><path d="M7 52L12 57M29 30L34 35M33 26L38 31" stroke="#e1b772" stroke-width="3"/><path fill="#a2a7b4" stroke="#dde1e3" d="M28 23L39 10L59 5L39 18ZM41 36L54 25L59 5L46 25Z"/><path fill="#6ed5be" d="M35 29L40 19L52 12L45 24Z"/></svg></i>';
  const n=data[visual(id)]??data[original[ITEMS[id]?.slot]]??0;return '<i class="tile '+(empty?'empty':'')+'"><i class="icon" style="--x:'+(n%3*50)+'%;--y:'+Math.floor(n/3)*50+'%"></i></i>';

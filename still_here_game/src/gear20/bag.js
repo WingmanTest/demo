@@ -17,7 +17,7 @@ export function createBag(tile,visual,label,player,comparison){
    const bar=el(panel,'div',null,'bagBar');
    const {used,capacity,over}=snap.bag;
    el(bar,'span','Backpack');el(bar,'small',used+' / '+capacity+' slots');
-   if(over)el(panel,'div','Encumbered · Free '+over+' slot'+(over===1?'':'s')+' to run and dodge.','bagLoad over');
+   if(over)el(panel,'div','Overburdened · Free '+over+' slot'+(over===1?'':'s')+' to run and dodge.','bagLoad over');
    else if(used===capacity)el(panel,'div','Bag full · Another stack means walking only.','bagLoad');
    const filters=el(panel,'div',null,'filters');
    for(const [key,name] of Object.entries(labels)){

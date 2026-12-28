@@ -99,7 +99,7 @@ export function createLoot({rpg,skills,player,input,camera,ui,emit,engaged,radiu
     const {used,capacity,over}=rpg.getBagLoad();
     const added=entries.filter(row=>row.can && !row.coin && !rpg.getCount(row.id)).length;
     $('.lpMeta span').textContent=nearby.length+' pouch'+(nearby.length===1?'':'es')+'  ·  Bag '+used+' / '+capacity;
-    $('.lpLoad').textContent=over?'Encumbered · Walking only':used+added>capacity?'Take all → '+(used+added)+' / '+capacity+' slots · Walking only':'';
+    $('.lpLoad').textContent=over?'Overburdened · Walking only':used+added>capacity?'Take all → '+(used+added)+' / '+capacity+' slots · Walking only':'';
     const secured=nearby.map(p=>p.secured || p.reward?.signatureDrop).filter(Boolean);
     $('.lpSecured').textContent=secured.length?'Already collected  ·  '+secured.map(itemLabel).join(', '):'';
     rows.replaceChildren();

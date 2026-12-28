@@ -56,7 +56,7 @@ function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui)
   if (!btn || !drawer) return { update() {} };
 
   if (!isOpenWorld) {
-    btn.innerHTML = 'Open World<small>Explore Z1–Z12</small>';
+    btn.innerHTML = 'Aderren<small>Explore Z1–Z12</small>';
     btn.onclick = () => { const u = new URL(location.href); u.searchParams.set('world', '1'); u.searchParams.delete('at'); location.href = u.toString(); };
     return { update() {} };
   }
@@ -71,9 +71,9 @@ function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui)
     drawer.innerHTML =
       '<h5>Time of Day (10m Flowing Cycle)</h5><div class="owrow">' +
       times.map(([k, lbl]) => '<button class="owchip" data-time="' + k + '"><b>' + lbl + '</b></button>').join('') +
-      '</div><h5>Open World Zones (Open Travel · Lv 1–60)</h5><div class="owrow">' +
+      '</div><h5>Aderren Zones (Open Travel · Lv 1–60)</h5><div class="owrow">' +
       ZONES.map((z) => '<button class="owchip' + (z.id === curZ.id ? ' act' : '') + '" data-zone="' + z.id + '"><b>' + z.id + ' · ' + z.name + '</b><span>' + z.act + ' · Lv ' + z.levels[0] + '–' + z.levels[1] + (z.passCorridor ? ' · Mountain Pass' : '') + '</span></button>').join('') +
-      '</div><div class="owrow"><button class="owchip" data-prologue="1"><b>Return to Prologue</b><span>Pye\'s Bend (Night)</span></button><button class="owchip" data-close="1"><b>Close</b></button></div>';
+      '</div><div class="owrow"><button class="owchip" data-prologue="1"><b>Return to Aulder’s Crook</b><span>When Moss Lay Sleeping</span></button><button class="owchip" data-close="1"><b>Close</b></button></div>';
     drawer.querySelectorAll('[data-time]').forEach((el) => { el.onclick = () => { dayNight.setTime(el.dataset.time); ui.toast('Time: ' + el.textContent); drawer.classList.remove('on'); }; });
     drawer.querySelectorAll('[data-zone]').forEach((el) => {
       el.onclick = () => {
@@ -117,7 +117,7 @@ async function boot() {
   if (DBG.safe) document.documentElement.classList.add('sim');
   const V = DBG.qs.get('v') || '1';
   document.body.classList.toggle('world20', isOpenWorld);
-  const level = isOpenWorld ? new OpenWorldLevel() : await loadLevel('./levels/prologue.json?v=' + V);
+  const level = isOpenWorld ? new OpenWorldLevel() : await loadLevel('./levels/prologue.json?names=ader1&v=' + V);
   const gfx = createGfx(document.getElementById('stage'), DBG.qs);
   const camera = new CameraRig(gfx);
   let env = null, world = null, dayNight = null, ow = null;
@@ -460,7 +460,7 @@ async function boot() {
       else b.el.style.display = 'none';
     }
     const boss = foes.boss, bossOn = boss.targetable && death.state === 'alive';
-    ui.bossBar(bossOn || (boss.state === 'rising'), CFG.boss.name, boss.hp / boss.maxHp);
+    ui.bossBar(bossOn || (boss.state === 'rising'), boss.state === 'windup' && boss.cur?.def?.label ? 'Morveth · ' + boss.cur.def.label : CFG.boss.name, boss.hp / boss.maxHp);
     if (!started) { started = true;
       if (isOpenWorld && window.__arriveFromPrologue && window.__arriveReveal) setTimeout(() => requestAnimationFrame(() => window.__arriveReveal()), 250);   // hold black briefly, then fade in gradually
       const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 600); }

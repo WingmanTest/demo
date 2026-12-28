@@ -23,17 +23,17 @@ const LINES = TPL.lines;
 // walks the old route, and walking between zones stays open. Markers are floating plates only: no new world geometry.
 const _M = SPOTS.marrow, _C = SPOTS.causeway;
 const _D = Math.hypot(_C.x - _M.x, _C.z - _M.z) || 1, _UX = (_C.x - _M.x) / _D, _UZ = (_C.z - _M.z) / _D;
-export const WATCH_DISPATCH = { x: +(_M.x + _UX * 45).toFixed(1), z: +(_M.z + _UZ * 45).toFixed(1), name: 'Garrison Dispatch', role: 'Near Hearth Terrace', plateY: 1.8 };
-export const PORTAL = { x: +(_M.x + _UX * 60).toFixed(1), z: +(_M.z + _UZ * 60).toFixed(1), name: 'Portal', role: 'To Half-Mile Causeway', plateY: 2.4 };
+export const WATCH_DISPATCH = { x: +(_M.x + _UX * 45).toFixed(1), z: +(_M.z + _UZ * 45).toFixed(1), name: 'Letter from Fort Arven', role: 'Near Last Acre', plateY: 1.8 };
+export const PORTAL = { x: +(_M.x + _UX * 60).toFixed(1), z: +(_M.z + _UZ * 60).toFixed(1), name: 'Foldway', role: 'To Long Trestle', plateY: 2.4 };
 // Portal arrival (Dec 23, 2026): the player now lands ~45 m short of Old Colony Garrison instead of at the west end of
 // Half-Mile Causeway (~773 m from the garrison), measured back along the line from the old causeway arrival to the garrison.
 // The garrison point itself sits inside geometry, so the arrival stays short of it. A local move only: no world geometry.
 const _G = SPOTS.garrison, _A0 = { x: _C.x - 16, z: _C.z };
 const _AD = Math.hypot(_A0.x - _G.x, _A0.z - _G.z) || 1;
-export const PORTAL_ARRIVAL = { x: +(_G.x + (_A0.x - _G.x) / _AD * 45).toFixed(1), z: +(_G.z + (_A0.z - _G.z) / _AD * 45).toFixed(1), name: 'Half-Mile Causeway' };
+export const PORTAL_ARRIVAL = { x: +(_G.x + (_A0.x - _G.x) / _AD * 45).toFixed(1), z: +(_G.z + (_A0.z - _G.z) / _AD * 45).toFixed(1), name: 'Long Trestle' };
 
-const MABRY = { x: -646.7, z: 1450, name: 'Mabry Tull' };
-const RUSK = { x: -653.3, z: 1310, name: 'Rusk' };
+const MABRY = { x: -646.7, z: 1450, name: 'Merren Sedge' };
+const RUSK = { x: -653.3, z: 1310, name: 'Tovin Rill' };
 
 const fresh = () => ({ v: 1, nesta: 'new', pine: 'new', grist: 'new', marrow: 'new', causeway: 'new' });
 
@@ -65,21 +65,21 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     const s = stage(), r = road();
     const fenN = (r.fen || []).reduce((a, b) => a + b, 0), spN = (r.spool || []).reduce((a, b) => a + b, 0);
     if (s === 1) {
-      if (r.mabry === 'active' && fenN < 5) { const f = nearestOpen(roadStops ? roadStops.fen : [], r.fen); return { stage: 1, title: 'Curtain-Herb', text: 'Gather Fen-Rime bundles ' + fenN + '/5 up the lane', target: f ? { name: 'Fen-Rime', x: f.x, z: f.z } : MABRY }; }
-      if (r.mabry === 'ready' || (r.mabry === 'active' && fenN >= 5)) return { stage: 1, title: 'Curtain-Herb', text: 'Return to Mabry Tull', target: MABRY };
-      return { stage: 1, title: 'Curtain-Herb', text: 'Talk to Mabry Tull on the east verge', target: MABRY };
+      if (r.mabry === 'active' && fenN < 5) { const f = nearestOpen(roadStops ? roadStops.fen : [], r.fen); return { stage: 1, title: 'Five Sprigs for the Dead', text: 'Gather Widow’s Mint bundles ' + fenN + '/5 up the lane', target: f ? { name: 'Widow’s Mint', x: f.x, z: f.z } : MABRY }; }
+      if (r.mabry === 'ready' || (r.mabry === 'active' && fenN >= 5)) return { stage: 1, title: 'Five Sprigs for the Dead', text: 'Return to Merren Sedge', target: MABRY };
+      return { stage: 1, title: 'Five Sprigs for the Dead', text: 'Talk to Merren Sedge on the east verge', target: MABRY };
     }
     if (s === 2) {
-      if (r.rusk === 'active' && spN < 4) { const f = nearestOpen(roadStops ? roadStops.spool : [], r.spool); return { stage: 2, title: 'Dropped Spools', text: 'Recover binding wire spools ' + spN + '/4 north of the cart', target: f ? { name: 'Binding Wire Spool', x: f.x, z: f.z } : RUSK }; }
-      if (r.rusk === 'ready' || (r.rusk === 'active' && spN >= 4)) return { stage: 2, title: 'Dropped Spools', text: 'Return to Rusk', target: RUSK };
-      return { stage: 2, title: 'Dropped Spools', text: 'Find Rusk at his overturned cart, west verge', target: RUSK };
+      if (r.rusk === 'active' && spN < 4) { const f = nearestOpen(roadStops ? roadStops.spool : [], r.spool); return { stage: 2, title: 'Four Turns of Wire', text: 'Recover Vereu wire spools ' + spN + '/4 north of the cart', target: f ? { name: 'Vereu Wire Spool', x: f.x, z: f.z } : RUSK }; }
+      if (r.rusk === 'ready' || (r.rusk === 'active' && spN >= 4)) return { stage: 2, title: 'Four Turns of Wire', text: 'Return to Tovin Rill', target: RUSK };
+      return { stage: 2, title: 'Four Turns of Wire', text: 'Find Tovin Rill at his overturned cart, west verge', target: RUSK };
     }
-    if (s === 3) return { stage: 3, title: 'Racks Without Cutters', text: st.nesta === 'heard' ? 'Hear Nesta Quill out at the Vessmoor Hearth market stalls' : 'Ask after the peat-cut crew at the Vessmoor Hearth market stalls', target: SPOTS.nesta };
-    if (s === 4) return { stage: 4, title: 'Grist at Cairn Hollow', text: 'Bring down Cullane Grist at Cairn Hollow (Group Encounter · 2–4 players)', target: SPOTS.grist };
-    if (s === 7) return { stage: 7, title: 'Hearth Terrace Crossing', text: 'Follow the crowned trail north-east to the turnback post at Hearth Terrace', target: SPOTS.marrow };
-    if (s === 8) return { stage: 8, title: 'Causeway Watch', text: 'Read the Garrison Dispatch a short way east of the Hearth Terrace turnback post', target: WATCH_DISPATCH };
-    if (portalGuides()) return { stage: 9, title: 'Into the Bog-Beds', text: 'Step through the portal east of the Hearth Terrace turnback post to reach Half-Mile Causeway, or walk the bog road.', target: PORTAL };
-    return { stage: 9, title: 'Into the Bog-Beds', text: 'Vessmoor Bog-Beds foothold open. Head east toward Old Colony Garrison.', target: SPOTS.garrison };
+    if (s === 3) return { stage: 3, title: 'Six Went Down', text: st.nesta === 'heard' ? 'Hear Dessa Orrel out at Bellorn market stalls' : 'Ask after the peat-cut crew at Bellorn market stalls', target: SPOTS.nesta };
+    if (s === 4) return { stage: 4, title: 'Whistle Across the Mere', text: 'Bring down Hadran Voss at Ithval (Group Encounter · 2–4 players)', target: SPOTS.grist };
+    if (s === 7) return { stage: 7, title: 'Beyond Last Acre', text: 'Follow the Ironbidden trail north-east to the Parting Stone at Last Acre', target: SPOTS.marrow };
+    if (s === 8) return { stage: 8, title: 'A Letter in the Rain', text: 'Read the Letter from Fort Arven a short way east of the Parting Stone', target: WATCH_DISPATCH };
+    if (portalGuides()) return { stage: 9, title: 'East to Fort Arven', text: 'Step through the Foldway east of the Parting Stone to reach Long Trestle, or walk the bog road.', target: PORTAL };
+    return { stage: 9, title: 'East to Fort Arven', text: 'Dessel Fens foothold open. Head east toward Fort Arven.', target: SPOTS.garrison };
   }
 
   // ---------- tracker (existing road-stop quest box) ----------
@@ -143,19 +143,19 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
   const SPOT_OF = (k) => (k === 'watch' ? WATCH_DISPATCH : k === 'portal' ? PORTAL : SPOTS[k]);
   const PLATE_LABELS = {
     nesta: SPOTS.nesta.name + ' · ' + SPOTS.nesta.role,
-    pine: 'Carrier Cairns · Cairn Hollow',
-    marrow: 'Turnback Post · Hearth Terrace',
-    causeway: 'Garrison Dispatch · Half-Mile Causeway',
-    watch: 'Garrison Dispatch',
-    portal: 'Portal · To Half-Mile Causeway',
+    pine: 'Roll of Stones · Ithval',
+    marrow: 'Parting Stone · Last Acre',
+    causeway: 'Letter from Fort Arven · Long Trestle',
+    watch: 'Letter from Fort Arven',
+    portal: 'Foldway · To Long Trestle',
   };
   const ACT_LABELS = {
     nesta: 'Talk · ' + SPOTS.nesta.name,
-    pine: 'Inspect · Carrier Cairns',
-    marrow: 'Inspect · Turnback Post',
-    causeway: 'Read · Garrison Dispatch',
-    watch: 'Read · Garrison Dispatch',
-    portal: 'Enter · Portal',
+    pine: 'Inspect · Roll of Stones',
+    marrow: 'Inspect · Parting Stone',
+    causeway: 'Read · Letter from Fort Arven',
+    watch: 'Read · Letter from Fort Arven',
+    portal: 'Enter · Foldway',
   };
   // small ground ring marking where the portal is (flat DOM ellipse projected onto the ground; no world geometry)
   const ring = mk('div', 'svPortalRing', wui);
@@ -187,7 +187,7 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
   function openNesta() {
     const who = SPOTS.nesta.name + ' · ' + SPOTS.nesta.role, s = stage();
     if (s < 3) return showPanel(who, LINES.nestaEarly, [['Leave', closePanel, 'sec']]);
-    if (s > 3) return showPanel(who, s >= 7 ? 'So it was Grist, out at Cairn Hollow. And you brought him down. Watch yourself past Hearth Terrace.' : LINES.nestaDone, [['Leave', closePanel, 'sec']]);
+    if (s > 3) return showPanel(who, s >= 7 ? 'So it was Voss, out at Ithval. And you brought him down. Watch yourself past Last Acre.' : LINES.nestaDone, [['Leave', closePanel, 'sec']]);
     if (st.nesta === 'new') return showPanel(who, LINES.nestaOffer, [['Ask what happened next', () => { st.nesta = 'heard'; save(); openNesta(); }], ['Leave', closePanel, 'sec']]);
     return showPanel(who, LINES.nestaAfter, [['Take the Lead', completeNesta], ['Leave', closePanel, 'sec']]);
   }
@@ -195,14 +195,14 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     if (st.nesta === 'done') return;
     st.nesta = 'done'; save();
     rpg.addCoin(REWARD.nesta.coin);
-    ui.toast('Racks Without Cutters · +' + REWARD.nesta.xp + ' XP · +' + coinPlain(REWARD.nesta.coin));
+    ui.toast('Six Went Down · +' + REWARD.nesta.xp + ' XP · +' + coinPlain(REWARD.nesta.coin));
     rpg.addXp(REWARD.nesta.xp);
     emitStage('nesta');
-    showPanel(SPOTS.nesta.name + " · " + SPOTS.nesta.role, "Racks Without Cutters complete. Next: west to Cairn Hollow — Cullane Grist has the lost crew's hounds there. Take someone with you if you can.", [['Leave', closePanel]]);
+    showPanel(SPOTS.nesta.name + " · " + SPOTS.nesta.role, "Six Went Down complete. Next: west to Ithval — Hadran Voss has the lost crew's hounds there. Take someone with you if you can.", [['Leave', closePanel]]);
     refreshTracker();
   }
   function openPine() {
-    const who = 'Carrier Cairns · Cairn Hollow', s = stage();
+    const who = 'Roll of Stones · Ithval', s = stage();
     if (st.nesta !== 'done') return showPanel(who, LINES.pineLocked, [['Leave', closePanel, 'sec']]);
     if (st.pine === 'done') return showPanel(who, s >= 7 ? LINES.gristDone : LINES.pineDone, [['Leave', closePanel, 'sec']]);
     return showPanel(who, LINES.pineRead, [['Follow the Trail', completePine], ['Leave', closePanel, 'sec']]);
@@ -211,10 +211,10 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     if (st.pine === 'done') return;
     st.pine = 'done'; save();
     rpg.addCoin(REWARD.pine.coin);
-    ui.toast('Cairns at Cairn Hollow · +' + REWARD.pine.xp + ' XP · +' + coinPlain(REWARD.pine.coin));
+    ui.toast('Roll of Stones at Ithval · +' + REWARD.pine.xp + ' XP · +' + coinPlain(REWARD.pine.coin));
     rpg.addXp(REWARD.pine.xp);
     emitStage('pine');
-    showPanel('Carrier Cairns · Cairn Hollow', st.grist === 'done' ? 'Cairns at Cairn Hollow complete.' : 'Cairns at Cairn Hollow complete. Cullane Grist is here in the hollow.', [['Leave', closePanel]]);
+    showPanel('Roll of Stones · Ithval', st.grist === 'done' ? 'Roll of Stones at Ithval complete.' : 'Roll of Stones at Ithval complete. Hadran Voss is here in the hollow.', [['Leave', closePanel]]);
     refreshTracker();
   }
   function completeGrist() {
@@ -223,19 +223,19 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     if (st.pine !== 'done') {
       st.pine = 'done'; pineBonus = { xp: REWARD.pine.xp, coin: REWARD.pine.coin };
       rpg.addCoin(REWARD.pine.coin); rpg.addXp(REWARD.pine.xp);
-      ui.toast('Cairns at Cairn Hollow · +' + REWARD.pine.xp + ' XP · +' + coinPlain(REWARD.pine.coin));
+      ui.toast('Roll of Stones at Ithval · +' + REWARD.pine.xp + ' XP · +' + coinPlain(REWARD.pine.coin));
     }
     st.grist = 'done'; save();
     rpg.addCoin(GRIST_REWARD.coin);
-    ui.toast('The Hunt for Death · Cullane Grist · +' + GRIST_REWARD.xp + ' XP · +' + coinPlain(GRIST_REWARD.coin));
+    ui.toast('Where Death Has Gone · Hadran Voss · +' + GRIST_REWARD.xp + ' XP · +' + coinPlain(GRIST_REWARD.coin));
     rpg.addXp(GRIST_REWARD.xp);
     emitStage('grist');
-    setTimeout(() => { if (!panel && player.alive) showPanel('The Hunt for Death · Cairn Hollow', LINES.gristDone, [['Leave', closePanel]]); }, 2600);
+    setTimeout(() => { if (!panel && player.alive) showPanel('Where Death Has Gone · Ithval', LINES.gristDone, [['Leave', closePanel]]); }, 2600);
     refreshTracker(); syncCompass();
     return { xp: GRIST_REWARD.xp, coin: GRIST_REWARD.coin, pineBonus };
   }
   function openMarrow() {
-    const who = 'Turnback Post · Hearth Terrace';
+    const who = 'Parting Stone · Last Acre';
     if (st.grist !== 'done') return showPanel(who, LINES.marrowLocked, [['Leave', closePanel, 'sec']]);
     if (st.marrow === 'done') return showPanel(who, LINES.marrowDone, [['Leave', closePanel, 'sec']]);
     return showPanel(who, LINES.marrowRead, [['Take the Garrison Trail', completeMarrow], ['Leave', closePanel, 'sec']]);
@@ -244,14 +244,14 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     if (st.marrow === 'done') return;
     st.marrow = 'done'; save();
     rpg.addCoin(REWARD.marrow.coin);
-    ui.toast('Hearth Terrace Crossing · +' + REWARD.marrow.xp + ' XP · +' + coinPlain(REWARD.marrow.coin));
+    ui.toast('Beyond Last Acre · +' + REWARD.marrow.xp + ' XP · +' + coinPlain(REWARD.marrow.coin));
     rpg.addXp(REWARD.marrow.xp);
     emitStage('marrow');
-    showPanel('Turnback Post · Hearth Terrace', 'Hearth Terrace Crossing complete. Next: read the Garrison Dispatch a short way east of this post.', [['Leave', closePanel]]);
+    showPanel('Parting Stone · Last Acre', 'Beyond Last Acre complete. Next: read the Letter from Fort Arven a short way east of this post.', [['Leave', closePanel]]);
     refreshTracker(); syncCompass();
   }
   function openCauseway() {
-    const who = 'Garrison Dispatch · Half-Mile Causeway';
+    const who = 'Letter from Fort Arven · Long Trestle';
     if (st.marrow !== 'done') return showPanel(who, LINES.causewayLocked, [['Leave', closePanel, 'sec']]);
     if (st.causeway === 'done') return showPanel(who, LINES.causewayDone, [['Leave', closePanel, 'sec']]);
     return showPanel(who, LINES.causewayRead, [['Claim Causeway Foothold', completeCauseway], ['Leave', closePanel, 'sec']]);
@@ -260,13 +260,13 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     if (st.causeway === 'done') return;
     st.causeway = 'done'; save();
     rpg.addCoin(REWARD.causeway.coin);
-    ui.toast('Causeway Watch · +' + REWARD.causeway.xp + ' XP · +' + coinPlain(REWARD.causeway.coin));
+    ui.toast('A Letter in the Rain · +' + REWARD.causeway.xp + ' XP · +' + coinPlain(REWARD.causeway.coin));
     rpg.addXp(REWARD.causeway.xp);
     emitStage('causeway');
     const nearSide = onNearSide();
-    showPanel(nearSide ? 'Garrison Dispatch' : 'Garrison Dispatch · Half-Mile Causeway', nearSide
-      ? 'Causeway Watch complete. A portal has opened just east of here; step through it to reach Half-Mile Causeway. The bog road east stays open if you would rather walk.'
-      : 'Causeway Watch complete. Zone 2 (Vessmoor Bog-Beds) is open—Old Colony Garrison waits east across the reeds.', [['Leave', closePanel]]);
+    showPanel(nearSide ? 'Letter from Fort Arven' : 'Letter from Fort Arven · Long Trestle', nearSide
+      ? 'A Letter in the Rain complete. A Foldway has opened just east of here; step through it to reach Long Trestle. The bog road east stays open if you would rather walk.'
+      : 'A Letter in the Rain complete. Zone 2 (Dessel Fens) is open—Fort Arven waits east across the reeds.', [['Leave', closePanel]]);
     refreshTracker(); syncCompass();
   }
 
@@ -313,7 +313,7 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
       player.teleport(a.x, a.z, -Math.PI / 2);   // same shared open world; facing east into the causeway
       player.tpN = (player.tpN || 0) + 1;
       if (camera) camera.y = gy(a.x, a.z);
-      ui.toast('Half-Mile Causeway');
+      ui.toast('Long Trestle');
       refreshTracker(); syncCompass();
       setTimeout(() => { f.style.opacity = '0'; portalBusy = false; }, 140);
     }, 360);
@@ -321,7 +321,7 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
   }
   function openPortal() {
     if (!portalOpen()) return;
-    return showPanel('Portal · To Half-Mile Causeway', 'The portal leads to the west end of Half-Mile Causeway.', [['Enter', () => { closePanel(); enterPortal(); }], ['Leave', closePanel, 'sec']]);
+    return showPanel('Foldway · To Long Trestle', 'The Foldway leads to the west end of Long Trestle.', [['Enter', () => { closePanel(); enterPortal(); }], ['Leave', closePanel, 'sec']]);
   }
 
   function openSpot(k) {

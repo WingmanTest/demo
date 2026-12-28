@@ -6,14 +6,14 @@ export const GEAR_PERKS = {
   // ---------- Starter & Existing Zone 1 Gear ----------
   otis_sword: {
     id: 'otis_sword',
-    title: 'Heavy Weight',
+    title: 'Aulder’s Weight',
     desc: 'Interrupts extend Stagger by +1s; +15% damage to Staggered foes.',
     statMods: { dmgVsStaggered: 0.15, staggerExtend: 1.0 },
   },
   peatcutter_axe: {
     id: 'peatcutter_axe',
-    title: 'Turf Cleave',
-    desc: 'Crits and every 3rd hit inflict Bleed for 4s.',
+    title: 'Peat Bite',
+    desc: 'Crits and every 3rd hit inflict Open Wound for 4s.',
     statMods: {},
     bleedEvery: 3,
     bleedOnCrit: true,
@@ -22,26 +22,26 @@ export const GEAR_PERKS = {
   },
   grist_iron_knife: {
     id: 'grist_iron_knife',
-    title: 'Keen Edge',
+    title: 'Overseer’s Edge',
     desc: '+12% swing speed, +6% Crit chance, and crits restore 4% Max HP.',
     statMods: { swingSpeedMul: 1.12, critChance: 0.06 },
     critHealPct: 0.04,
   },
   shoulders: {
     id: 'shoulders',
-    title: 'Warm Weave',
-    desc: '+10% out-of-combat regen and -10% Bleed duration on you.',
+    title: 'Fenn’s Lining',
+    desc: '+10% out-of-combat regen and -10% Open Wound duration on you.',
     statMods: { regenMul: 1.10, bleedDurMul: 0.90 },
   },
   wrists: {
     id: 'wrists',
-    title: 'Bound Grip',
+    title: 'Salvager’s Knot',
     desc: '+4% Crit chance and -8% skill cooldowns.',
     statMods: { critChance: 0.04, cooldownMul: 0.92 },
   },
   jerkin: {
     id: 'jerkin',
-    title: 'Moor Grit',
+    title: 'Drover’s Grit',
     desc: 'Taking a hit below 50% HP cuts damage by 15% and heals 5 HP (6s CD).',
     statMods: {},
     gritBelowPct: 0.50,
@@ -51,20 +51,20 @@ export const GEAR_PERKS = {
   },
   corded_girdle: {
     id: 'corded_girdle',
-    title: 'Cinched Stride',
+    title: 'A Longer Stride',
     desc: '-15% Dodge cooldown; dodging restores 4 HP.',
     statMods: { dodgeCdMul: 0.85 },
     dodgeHeal: 4,
   },
   boots: {
     id: 'boots',
-    title: 'Peat Step',
+    title: 'Dry Shod',
     desc: '+6% move speed and -15% Slow duration on you.',
     statMods: { moveSpeedMul: 1.06, slowDurMul: 0.85 },
   },
   lantern_charm: {
     id: 'lantern_charm',
-    title: 'Night Watch',
+    title: 'Night Wick',
     desc: '+8% damage to enemies above 70% HP and +5% Crit chance.',
     statMods: { critChance: 0.05, dmgVsHealthy: 0.08 },
   },
@@ -72,7 +72,7 @@ export const GEAR_PERKS = {
   // ---------- Signature Zone 1 Boss & Mini-Boss Drops ----------
   cairnbreaker_maul: {
     id: 'cairnbreaker_maul',
-    title: 'Cairnshatter',
+    title: 'Stonebreaker',
     desc: 'Interrupting a channel or smashing a cairn triggers a stagger shockwave; +25% damage to Staggered foes.',
     statMods: { dmgVsStaggered: 0.25, staggerExtend: 1.2 },
     shatterShockwave: true,
@@ -82,7 +82,7 @@ export const GEAR_PERKS = {
   },
   houndbane_pike: {
     id: 'houndbane_pike',
-    title: 'Packbreaker',
+    title: 'Loose the Pack',
     desc: 'Extended spear reach (+1.1m); killing an enemy grants 5s Frenzy haste and heals 10% Max HP.',
     statMods: { reachBonus: 1.1 },
     frenzyOnKillDur: 5.0,
@@ -92,7 +92,7 @@ export const GEAR_PERKS = {
   },
   sporehide_jerkin: {
     id: 'sporehide_jerkin',
-    title: 'Spore Burst',
+    title: 'Burr Cloud',
     desc: 'Taking a hit releases a spore cloud that Slows nearby attackers; -20% Slow duration on you.',
     statMods: { slowDurMul: 0.80 },
     sporeBurst: true,
@@ -102,8 +102,8 @@ export const GEAR_PERKS = {
   },
   mirefang_spear: {
     id: 'mirefang_spear',
-    title: 'Mirefang Bite',
-    desc: 'Extended spear reach (+1.15m); every 3rd hit inflicts Bleed and deals +20% damage to Slowed foes.',
+    title: 'Gorrach’s Bite',
+    desc: 'Extended spear reach (+1.15m); every 3rd hit inflicts Open Wound and deals +20% damage to Slowed foes.',
     statMods: { reachBonus: 1.15, dmgVsSlowed: 0.20 },
     bleedEvery: 3,
     bleedDur: 5.0,
@@ -112,7 +112,7 @@ export const GEAR_PERKS = {
   },
   rimeglass_boots: {
     id: 'rimeglass_boots',
-    title: 'Frost Snap',
+    title: 'Glass Chill',
     desc: 'Dodging leaves a frost snap that Slows nearby enemies; +10% move speed.',
     statMods: { moveSpeedMul: 1.10 },
     frostSnap: true,
@@ -122,7 +122,7 @@ export const GEAR_PERKS = {
   },
   twinbound_grips: {
     id: 'twinbound_grips',
-    title: 'Twin Strike',
+    title: 'Two as One',
     desc: 'Next attack after dodging or using a skill strikes twice (+40% bonus damage); +20% damage vs Enraged or Bonded foes.',
     statMods: { dmgVsEnraged: 0.20, dmgVsBonded: 0.20 },
     twinStrike: true,
@@ -133,15 +133,15 @@ export const GEAR_PERKS = {
   // ---------- Zone 1 Rare Roamer & Hidden Cache Drops ----------
   ashmane_mantle: {
     id: 'ashmane_mantle',
-    title: 'Bloodhunt',
-    desc: '+15% damage to Bleeding foes; +8% move speed for 4s after inflicting Bleed.',
+    title: 'Ravel’s Hunger',
+    desc: '+15% damage to Bleeding foes; +8% move speed for 4s after inflicting Open Wound.',
     statMods: { dmgVsBleeding: 0.15 },
     bloodhuntMoveDur: 4.0,
     bloodhuntMoveMul: 1.08,
   },
   barrowhand_pike: {
     id: 'barrowhand_pike',
-    title: 'Dread Reach',
+    title: 'Caldran’s Reach',
     desc: 'Extended spear reach (+1.2m); heavy hits and skills have a 30% chance to Stagger or deal +20% bonus damage.',
     statMods: { reachBonus: 1.2 },
     dreadChance: 0.30,
@@ -150,14 +150,14 @@ export const GEAR_PERKS = {
   },
   giltback_lantern: {
     id: 'giltback_lantern',
-    title: 'Hoarder Gleam',
+    title: 'A Thief’s Glint',
     desc: '+20% looted copper and +10% move speed out of combat.',
     statMods: { lootCopperMul: 1.20 },
     oocMoveMul: 1.10,
   },
   wayfarer_cinch: {
     id: 'wayfarer_cinch',
-    title: 'Lucky Find',
+    title: 'Road Luck',
     desc: '+15% looted copper, -10% Dodge cooldown, +10 Max HP.',
     statMods: { lootCopperMul: 1.15, dodgeCdMul: 0.90 },
   },

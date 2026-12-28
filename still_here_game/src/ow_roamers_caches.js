@@ -19,19 +19,19 @@ export const CACHE_KEY = 'sh_hidden_caches_v1';
 // Zone 1 spans x -1300..0, z 550..1650 (North = -Z). Long off-road patrol loops in three different corners.
 export const ROAMER_DEFS = {
   ashmane: {
-    id: 'ashmane', kind: 'rare_ashmane', name: 'Ashmane', level: 7, kit: 'ashmane', drop: 'ashmane_mantle',
+    id: 'ashmane', kind: 'rare_ashmane', name: 'Ravel, Red in the Heather', level: 7, kit: 'ashmane', drop: 'ashmane_mantle',
     region: 'northern moor and falls trails', color: 0x8a5a34, accent: 0xd8b070,
     copper: [320, 420], supplies: [['salve', 2]],
     route: [[-1000, 690], [-930, 640], [-840, 660], [-790, 730], [-830, 810], [-920, 830], [-1000, 780]],
   },
   barrowhand: {
-    id: 'barrowhand', kind: 'rare_barrowhand', name: 'Barrowhand', level: 8, kit: 'barrowhand', drop: 'barrowhand_pike',
+    id: 'barrowhand', kind: 'rare_barrowhand', name: 'Caldran, Knight of the Spade', level: 8, kit: 'barrowhand', drop: 'barrowhand_pike',
     region: 'southern ridges and ruins', color: 0x4d4a52, accent: 0x9a8fb0,
     copper: [380, 480], supplies: [['salve', 2], ['kit', 1]],
     route: [[-1180, 1500], [-1100, 1560], [-1000, 1585], [-930, 1540], [-950, 1470], [-1060, 1440], [-1150, 1450]],
   },
   giltback: {
-    id: 'giltback', kind: 'rare_giltback', name: 'Giltback', level: 6, kit: 'giltback', drop: 'giltback_lantern',
+    id: 'giltback', kind: 'rare_giltback', name: 'Nim, Thief of Little Suns', level: 6, kit: 'giltback', drop: 'giltback_lantern',
     region: 'eastern flats and woodlines', color: 0x6b5a2a, accent: 0xf0cc55,
     copper: [420, 540], supplies: [['salve', 1], ['broth', 1]],
     route: [[-150, 1180], [-90, 1230], [-70, 1310], [-120, 1360], [-190, 1330], [-210, 1250]],
@@ -41,19 +41,19 @@ export const ROAMER_IDS = ['ashmane', 'barrowhand', 'giltback'];
 
 // Six tucked-away off-road hiding spots.
 export const CACHE_SPOTS = [
-  { id: 'stone_ring_ledge', name: 'Stone Ring Ledge', x: -1010, z: 1360 },
-  { id: 'cairn_hollow_bend', name: 'Cairn Hollow Bend', x: -1060, z: 1010 },
-  { id: 'brazen_marker_wall', name: 'Brazen Marker Wall', x: -250, z: 990 },
-  { id: 'sodden_flats_rise', name: 'Sodden Flats Rise', x: -520, z: 700 },
-  { id: 'grain_terrace_hedge', name: 'Grain Terrace Hedge', x: -330, z: 1230 },
-  { id: 'manor_west_ruin', name: 'Broken Manor West Ruin', x: -960, z: 870 },
+  { id: 'stone_ring_ledge', name: 'Ord’s Shelf', x: -1010, z: 1360 },
+  { id: 'cairn_hollow_bend', name: 'Ithval Bend', x: -1060, z: 1010 },
+  { id: 'brazen_marker_wall', name: 'Brass Hand Wall', x: -250, z: 990 },
+  { id: 'sodden_flats_rise', name: 'Leth Bank', x: -520, z: 700 },
+  { id: 'grain_terrace_hedge', name: 'Bakers’ Hedge', x: -330, z: 1230 },
+  { id: 'manor_west_ruin', name: 'Veyren West Wing', x: -960, z: 870 },
 ];
 export const CACHE_DROP = 'wayfarer_cinch';
 
 const RARE_KINDS = {
-  rare_ashmane: { kind: 'rare_ashmane', name: 'Ashmane', shape: 'pill', rareElite: true, pillColor: 0x8a5a34, hp: 300, hpPerLv: 26, attack: 15, atkPerLv: 2.4, defense: 6, defPerLv: 1.6, xp: 260, xpPerLv: 14, speed: 4.3, radius: 0.72, height: 2.0, scale: 1.5, signatureDrop: 'ashmane_mantle', loot: [{ id: 'salve', chance: 1 }, { id: 'salve', chance: 1 }, { id: 'hound_pelt', chance: 0.8 }] },
-  rare_barrowhand: { kind: 'rare_barrowhand', name: 'Barrowhand', shape: 'pill', rareElite: true, pillColor: 0x4d4a52, hp: 420, hpPerLv: 30, attack: 18, atkPerLv: 2.6, defense: 10, defPerLv: 2.0, xp: 320, xpPerLv: 16, speed: 2.9, radius: 0.85, height: 2.4, scale: 1.8, signatureDrop: 'barrowhand_pike', loot: [{ id: 'salve', chance: 1 }, { id: 'salve', chance: 1 }, { id: 'kit', chance: 1 }, { id: 'wire_scrap', chance: 0.8 }] },
-  rare_giltback: { kind: 'rare_giltback', name: 'Giltback', shape: 'pill', rareElite: true, pillColor: 0x6b5a2a, hp: 250, hpPerLv: 22, attack: 13, atkPerLv: 2.2, defense: 5, defPerLv: 1.4, xp: 240, xpPerLv: 12, speed: 4.6, radius: 0.66, height: 1.9, scale: 1.42, signatureDrop: 'giltback_lantern', loot: [{ id: 'salve', chance: 1 }, { id: 'broth', chance: 1 }, { id: 'wire_scrap', chance: 0.9 }] },
+  rare_ashmane: { kind: 'rare_ashmane', name: 'Ravel, Red in the Heather', shape: 'pill', rareElite: true, pillColor: 0x8a5a34, hp: 300, hpPerLv: 26, attack: 15, atkPerLv: 2.4, defense: 6, defPerLv: 1.6, xp: 260, xpPerLv: 14, speed: 4.3, radius: 0.72, height: 2.0, scale: 1.5, signatureDrop: 'ashmane_mantle', loot: [{ id: 'salve', chance: 1 }, { id: 'salve', chance: 1 }, { id: 'hound_pelt', chance: 0.8 }] },
+  rare_barrowhand: { kind: 'rare_barrowhand', name: 'Caldran, Knight of the Spade', shape: 'pill', rareElite: true, pillColor: 0x4d4a52, hp: 420, hpPerLv: 30, attack: 18, atkPerLv: 2.6, defense: 10, defPerLv: 2.0, xp: 320, xpPerLv: 16, speed: 2.9, radius: 0.85, height: 2.4, scale: 1.8, signatureDrop: 'barrowhand_pike', loot: [{ id: 'salve', chance: 1 }, { id: 'salve', chance: 1 }, { id: 'kit', chance: 1 }, { id: 'wire_scrap', chance: 0.8 }] },
+  rare_giltback: { kind: 'rare_giltback', name: 'Nim, Thief of Little Suns', shape: 'pill', rareElite: true, pillColor: 0x6b5a2a, hp: 250, hpPerLv: 22, attack: 13, atkPerLv: 2.2, defense: 5, defPerLv: 1.4, xp: 240, xpPerLv: 12, speed: 4.6, radius: 0.66, height: 1.9, scale: 1.42, signatureDrop: 'giltback_lantern', loot: [{ id: 'salve', chance: 1 }, { id: 'broth', chance: 1 }, { id: 'wire_scrap', chance: 0.9 }] },
 };
 
 // ---------- renderer hooks (module-level so Astra can register before or after boot) ----------
@@ -336,8 +336,8 @@ export function createRoamersCaches({ gfx, level, player, rpg, ui, camera, owCom
     rpg.addXp(xp);
     const got = [];
     const nSalve = 1 + (Math.random() < 0.5 ? 1 : 0);
-    if (rpg.addItem('salve', nSalve) > 0) got.push(nSalve + 'x Bitter-Root Salve');
-    if (Math.random() < 0.5 && rpg.addItem('broth', 1) > 0) got.push('Smoked Peat-Broth');
+    if (rpg.addItem('salve', nSalve) > 0) got.push(nSalve + 'x Sedge Balm');
+    if (Math.random() < 0.5 && rpg.addItem('broth', 1) > 0) got.push('Nel’s Peat Broth');
     const gear = grantGear(CACHE_DROP, 'Rare find');
     chime([880, 1174.66, 1567.98]);
     const msg = 'Opened ' + sp.name + ' cache · ' + formatCoin(copper) + ' · +' + xp + ' XP' + (got.length ? ' · ' + got.join(', ') : '') + (gear ? ' · ' + gear : '');

@@ -2,7 +2,7 @@
   "format": "still_here_level",
   "formatVersion": 1,
   "id": "prologue",
-  "name": "Prologue: quest-giver homestead to the pile (0-7.5 min)",
+  "name": "When Moss Lay Sleeping · Aulder’s Crook",
   "coords": "right-handed, Y-up, -Z = north/forward (screen up), +X = east (screen right); metres",
   "burdenHeightM": 1.92,
   "movement": {
@@ -336,7 +336,7 @@
       "sy": 4.2,
       "sz": 4.5,
       "rot": 0.1,
-      "label": "Quest-giver homestead"
+      "label": "Aulder House"
     },
     {
       "id": "homestead_shed",
@@ -397,7 +397,7 @@
       "sy": 4.0,
       "sz": 5.0,
       "rot": -0.2,
-      "label": "House/area where enemies spawn (generic)"
+      "label": "Nettle House"
     },
     {
       "id": "enemy_house_wall",
@@ -546,7 +546,7 @@
     {
       "id": "pocket_a",
       "kind": "pocket",
-      "name": "Pocket A: 2 easy dead (stirred pilgrims)",
+      "name": "Ewe Gap",
       "count": 2,
       "minute": "2:00-2:40",
       "spawns": [
@@ -569,7 +569,7 @@
     {
       "id": "pocket_b",
       "kind": "pocket",
-      "name": "Pocket B: 3 easy dead",
+      "name": "Nettle Steps",
       "count": 3,
       "minute": "3:05-3:55",
       "spawns": [
@@ -596,7 +596,7 @@
     {
       "id": "pocket_c",
       "kind": "pocket",
-      "name": "Pocket C: 1 easy dead (swipe-dodge check)",
+      "name": "Latchgate",
       "count": 1,
       "minute": "4:20-4:45",
       "spawns": [
@@ -615,7 +615,7 @@
     {
       "id": "crowned_corpse",
       "kind": "boss",
-      "name": "Crowned Corpse (intro boss, player always wins)",
+      "name": "Morveth, King Beneath",
       "count": 1,
       "minute": "5:00-6:30",
       "spawns": [
@@ -644,7 +644,7 @@
       "z": -92.5,
       "r": 1.5,
       "minute": "4:45",
-      "note": "family's satchel pickup, just before the arena lip (before/around the boss); returned to the dead man's family at the hub after Reprieve 1"
+      "note": "Aulder’s Satchel pickup, just before the arena lip (before/around the boss); returned to the dead man's family at the hub after Guest Right"
     },
     {
       "id": "t_voice",
@@ -697,7 +697,7 @@
       "z0": -114,
       "z1": -98,
       "minute": "6:30-7:30",
-      "note": "armed on boss death; collapse kills the player (scripted) -> Last Stand -> Reprieve 1 -> wake at market arrival"
+      "note": "armed on boss death; collapse kills the player (scripted) -> One More Breath -> Guest Right -> wake at market arrival"
     },
     {
       "id": "t_questgiver",
@@ -732,117 +732,117 @@
       "minute": "0:00",
       "x": 0,
       "z": 3,
-      "label": "Start: homestead yard, quest giver"
+      "label": "Pear Garth · Edren Aulder"
     },
     {
       "minute": "0:40",
       "x": -0.6,
       "z": -8,
-      "label": "Take the trail downhill"
+      "label": "Lower Ruts"
     },
     {
       "minute": "1:15",
       "x": -2.0,
       "z": -27,
-      "label": "Trail, fallen on verges"
+      "label": "Lower Ruts · Roadside"
     },
     {
       "minute": "2:00",
       "x": -0.3,
       "z": -42,
-      "label": "Pocket A (2), house in sight"
+      "label": "Ewe Gap"
     },
     {
       "minute": "3:05",
       "x": 2.0,
       "z": -64,
-      "label": "Pocket B (3) at the house"
+      "label": "Nettle Steps"
     },
     {
       "minute": "4:20",
       "x": 1.2,
       "z": -85,
-      "label": "Pocket C (1)"
+      "label": "Latchgate"
     },
     {
       "minute": "5:00",
       "x": 0,
       "z": -97,
-      "label": "Arena lip: boss rises"
+      "label": "Listening Edge · Morveth rises"
     },
     {
       "minute": "6:30",
       "x": 0,
       "z": -106,
-      "label": "Boss falls, pile collapses"
+      "label": "Manyfold collapses"
     },
     {
       "minute": "7:30",
       "x": 0,
       "z": -111,
-      "label": "Reprieve -> hub"
+      "label": "Guest Right → Road to Bellorn"
     }
   ],
   "landmarks": [
     {
       "id": "waiting_pile",
-      "name": "The Waiting (pile)",
+      "name": "Manyfold",
       "x": 0,
       "z": -136,
       "heightM": 30
     },
     {
       "id": "pass_wall_w",
-      "name": "West pass wall",
+      "name": "Fold Wall",
       "x": -42,
       "z": -128,
       "heightM": 26
     },
     {
       "id": "pass_wall_e",
-      "name": "East pass wall",
+      "name": "High Pens",
       "x": 43,
       "z": -130,
       "heightM": 24
     },
     {
       "id": "cairn_west",
-      "name": "Carrier cairn",
+      "name": "First Rest",
       "x": -8.5,
       "z": -33.5,
       "heightM": 3.4
     },
     {
       "id": "guide_post",
-      "name": "Lichen-lit guide post",
+      "name": "Green Nail",
       "x": -5.2,
       "z": -52.5,
       "heightM": 2.4
     },
     {
       "id": "spur_rock_w",
-      "name": "West spur (crag)",
+      "name": "Drover’s Thumb",
       "x": -30,
       "z": -62,
       "heightM": 13
     },
     {
       "id": "spur_rock_e",
-      "name": "East spur (crag)",
+      "name": "Crooked Finger",
       "x": 32,
       "z": -88,
       "heightM": 11
     },
     {
       "id": "homestead_house",
-      "name": "Quest-giver homestead",
+      "name": "Aulder House",
       "x": -7.8,
       "z": 4.5,
       "heightM": 4.2
     },
     {
       "id": "enemy_house",
-      "name": "Enemy house (generic ruin)",
+      "name": "Nettle House",
       "x": 8.6,
       "z": -60.5,
       "heightM": 4.0
@@ -893,7 +893,7 @@
       "x1": 10,
       "z0": -114,
       "z1": -98,
-      "note": "armed only after the boss dies; boss death -> pile face slumps south over the arena -> scripted death -> Last Stand -> Reprieve 1"
+      "note": "armed only after the boss dies; boss death -> pile face slumps south over the arena -> scripted death -> One More Breath -> Guest Right"
     }
   },
   "opening": {
@@ -904,14 +904,14 @@
   "npcs": [
     {
       "id": "npc_questgiver_TBD",
-      "name": "Quest giver (placeholder): something 'killed' their dog; asks for help",
+      "name": "Edren Aulder",
       "x": -3.8,
       "z": 3.4,
       "side": "human"
     },
     {
       "id": "questgiver_dog",
-      "name": "The dog ('killed', still breathing/twitching)",
+      "name": "Moss",
       "x": -4.6,
       "z": 1.6,
       "side": "animal"
@@ -919,7 +919,7 @@
   ],
   "backdrop": {
     "id": "backdrop_waiting_far",
-    "name": "Distant Waiting (faded background pile)",
+    "name": "Far Manyfold",
     "kind": "backdrop_silhouette",
     "position": {
       "x": 0,
