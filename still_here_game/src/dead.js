@@ -1,3 +1,4 @@
+import {finish,coat} from "./finish22.js";
 import * as T from 'three';
 import { vestments } from './vestments.js?v=20';
 import { smooth, clamp } from 'sh/util';
@@ -47,13 +48,17 @@ function paint(gfx, outline) {
     }
   };
   m.customProgramCacheKey = () => (outline ? 'sh-foe-ink-20' : 'sh-foe-paint-20');
-  return m;
+  return outline ? m : finish(m);
 }
 
 export function dress(foe) {
   const boss = foe.kind === 'boss',
     style = boss ? 3 : [0, 1, 2, 0, 1, 2][foe.idx % 6];
-  if (!models.has(style)) models.set(style, vestments(style));
+  if (!models.has(style)) {
+    const mesh = vestments(style);
+    coat(mesh.geo, 'pilgrim');
+    models.set(style, mesh);
+  }
   const { geo, bones: rest } = models.get(style);
   const bones = rest.map((b) => b.clone(false)),
     b = {};
@@ -167,6 +172,7 @@ export function dress(foe) {
       -twist * 0.61 - 0.21 * sway + 0.087 * sin(clock * 1.61 + phase),
       0.09 * breath + 0.38 * down + 0.24 * hit,
     );
+    put('Neck', .035 * breath - .081 * wind + .13 * down, -.097 * twist, .06 * sway);
     put('Mandible', 0.07 + 0.071 * breath + 0.23 * down + 0.36 * wind + 0.25 * follow + 0.13 * walk, 0, 0);
     put(
       'Mantle',
@@ -179,6 +185,7 @@ export function dress(foe) {
         step = k * sway,
         knee = max(0, -k * cos(gait)) * walk;
       const lead = k < 0 || slam;
+      put('Clavicle' + suffix, -.058 * step - .088 * wind + .126 * follow, k * (.071 * wind - .084 * follow), k * (.032 * breath - .11 * down));
       const thigh = -0.14 * awake - 0.63 * step - 0.34 * knee - 0.29 * lift - 0.18 * wind - 0.27 * dash;
       const shin = 0.265 * awake + 0.69 * knee + 0.39 * lift + 0.25 * wind + 0.33 * dash;
       put('Thigh' + suffix, thigh, 0.13 * k, k * (0.101 + 0.07 * wind));

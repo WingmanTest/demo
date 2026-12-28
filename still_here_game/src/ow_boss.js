@@ -1,3 +1,5 @@
+import {pro,coat} from "./finish22.js";
+import {hide} from "./hide15.js?v=1";
 import {bossArt} from './hazards15.js?v=2ward';
 // Still Here Z1 group encounter: Cullane Grist, Lv 5 crowned peat-cut overseer at Pine-Hush Hollow (open world only; moved here from
 // Peat-Rack Cut after the Dec 21 playtest so he stands at the first objective after Nesta Quill's lead).
@@ -252,6 +254,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       // peat-dark, corpse-pale overseer: desaturated and darkened so he never reads as another player
       m.color.setRGB(.76,.69,.67);
       n.material = m;
+      pro(n,gfx);
     });
 
     anim.play('Idle_ShoulderHammer', { fade: 0 }); anim.update(0);
@@ -323,7 +326,10 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
 
   // hound visuals: Astra's rigged Pulled Hound (corrick15) when it loads, box silhouette until then
   let houndAsset = null;
-  new GLTFLoader().loadAsync('./assets/open_world/corrick15/pulled_hound.glb').then((g) => { houndAsset = g; for (const e of adds) buildAdd(e); }).catch(() => {});
+  new GLTFLoader().loadAsync('./assets/open_world/corrick15/pulled_hound.glb').then((g) => {
+    const fur=hide(gfx,true);
+    g.scene.traverse(n=>{if(n.isSkinnedMesh){coat(n.geometry,"hound");n.material.dispose();n.material=fur;}});
+    houndAsset = g; for (const e of adds) buildAdd(e); }).catch(() => {});
   function buildAdd(e) {
     if (e.group) root.remove(e.group);
     const g = new THREE.Group(); root.add(g); e.group = g;

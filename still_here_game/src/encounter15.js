@@ -1,3 +1,4 @@
+import {coat} from "./finish22.js";
 import {weather,bearing} from './road17.js?v=1';
 // Visuals only. The existing attack timer, contact radius and respawn rules
 // remain authoritative. These clips never fire combat events of their own.
@@ -7,6 +8,8 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {hide} from './hide15.js?v=1';
 
 const species={
+  silt_hound:{model:'pulled_hound',size:1.72,sole:.259,bite:.31,nose:.765,reach:.97,width:.36},
+  mire_stalker:{model:'brush_prowler',size:1.92,sole:.259,bite:.31,nose:.76,reach:.8,width:.46},
   moor_stray:{size:1.43,sole:.216,bite:.335,nose:.66,reach:.91,width:.26},
   pulled_hound:{size:1.66,sole:.259,bite:.31,nose:.765,reach:.97,width:.33},
   brush_prowler:{size:1.86,sole:.259,bite:.31,nose:.76,reach:.8,width:.48},
@@ -27,7 +30,7 @@ function contact(gfx){
 
 function rig(enemy,asset,shadow,level,player,warn){
   const def=species[enemy.kind],body=clone(asset.scene);
-  const stance=bearing(body,enemy.kind,enemy.idx);
+  const stance=bearing(body,def.model||enemy.kind,enemy.idx);
   const object=new T.Group(),tilt=new T.Group(),foot=shadow.clone();
   object.name='Corrick '+enemy.name;
   object.add(tilt);tilt.add(body,foot);
@@ -145,16 +148,23 @@ function rig(enemy,asset,shadow,level,player,warn){
 }
 
 export async function dressRoad(api,gfx,level,player,warning){
-  const loader=new GLTFLoader(),mat=hide(gfx),shadow=contact(gfx);
+  const loader=new GLTFLoader(),mat=hide(gfx,true),shadow=contact(gfx);
   api.on('respawn',({enemy})=>enemy.rend.reset?.());
+  const sources=new Map();
   const ready=await Promise.all(Object.keys(species).map(async kind=>{
     try {
-      const source=await loader.loadAsync('./assets/open_world/corrick15/'+kind+'.glb');
+      const model=species[kind].model||kind;
+      if(!sources.has(model))sources.set(model,loader.loadAsync('./assets/open_world/corrick15/'+model+'.glb'));
+      const asset=await sources.get(model);
+      const source={scene:clone(asset.scene),animations:asset.animations};
       if(!clips.every(n=>source.animations.some(c=>c.name===n&&c.duration>0)))throw Error('Missing combat clip');
       let pieces=0;
       source.scene.traverse(m=>{
         if(!m.isSkinnedMesh)return;
-        pieces++;m.frustumCulled=false;m.material.dispose();m.material=weather(kind,mat);
+        pieces++;m.frustumCulled=false;
+        m.geometry=m.geometry.clone();
+        coat(m.geometry,kind===model?'hound':kind);
+        m.material=weather(model,mat);
       });
       if(pieces!==1)throw Error('Unexpected combat rig');
       api.registerEnemyRenderer(kind,e=>rig(e,source,shadow,level,player,warning));

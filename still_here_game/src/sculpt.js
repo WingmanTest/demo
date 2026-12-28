@@ -4,12 +4,13 @@ import * as T from 'three';
 export const V = (...a) => new T.Vector3(...a),
   TAU = Math.PI * 2;
 const { sin, cos } = Math;
-export function sculpt() {
+export function sculpt(paints = null) {
   const p = [],
     c = [],
     idx = [],
     skin = [],
     wt = [],
+    surfaces = [],
     bones = [],
     bind = [],
     vcol = new T.Color();
@@ -39,6 +40,7 @@ export function sculpt() {
   function vert(a, col, gain = 1, mix = 0) {
     const i = p.length / 3;
     p.push(...a);
+    if (paints) surfaces.push(...(paints.get(col) || [4, 218, 0, 0]));
     vcol.setHex(col).multiplyScalar(gain * (0.94 + rnd() * 0.12));
     c.push(vcol.r, vcol.g, vcol.b);
     const parent = bones[current].parent;
@@ -68,6 +70,7 @@ export function sculpt() {
   }
   // Each profile section is [height, width radius, depth radius, depth offset, X offset, shade, parent weight].
   function shape(col, rows, n = 12, edit, cap = true) {
+    if (paints && !edit && n < 18 && !(paints.get(col)?.[3])) n += 4;
     rings(
       rows,
       n,
@@ -142,6 +145,7 @@ export function sculpt() {
     ])
       geo.setAttribute(k, new T.Float32BufferAttribute(data, l));
     geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(skin, 4));
+    if (paints) geo.setAttribute('_surface', new T.Uint8BufferAttribute(surfaces, 4, true));
     geo.setIndex(idx);
     geo.computeVertexNormals();
     return { geo, bones };

@@ -1,3 +1,4 @@
+import {wind} from "../wind22.js";
 import {createBag} from './bag.js?v=21bag';
 import {bus} from 'sh/events';
 import {itemView} from './items.js?v=1';
@@ -29,6 +30,7 @@ scene.add(new T.HemisphereLight(0xfff4ed,0x8486a4,1.19));
 function sun(x,y,z,c,i){const s=new T.DirectionalLight(c,i);s.position.set(x,y,z);scene.add(s)}
 sun(-3,5,4,0xffe2c3,2.5);sun(3,3,-3,0xc5dfff,5.2);sun(3,1,2,0xcecdff,.67);
 
+const preview={wind22:{value:0}};
 let mixer,avatar,dress,hammer,stances,equippedWeapon;
 const mark=(s)=>{clearTimeout(timer);const span=document.createElement('span');span.textContent=s;$('#note').replaceChildren(span);timer=setTimeout(()=>$('#note').innerHTML='',1600)};
 function fit(){
@@ -48,6 +50,7 @@ function prepare(gltf){
  if(name==='Iris'){mat.color.multiplyScalar(1.32);mat.roughness=.29}
  if(name==='Groom13'){mat.color.multiplyScalar(2.2);mat.roughness=.63}
  }
+ wind(preview,avatar);
  const rest=gearIdle(avatar,gltf.animations);
  mixer=new T.AnimationMixer(avatar);
  mixer.clipAction(rest).play();
@@ -68,6 +71,7 @@ function setView(){
 }
 let last=0;
 function draw(t=0){
+ preview.wind22.value=t*.001;
  if(!ready)return;
  const dt=Math.max(0,Math.min((t-last)/1000,.05));last=t;
  stances.reset();

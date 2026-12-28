@@ -1,3 +1,4 @@
+import {articulate} from "./joints22.js";
 import {carving} from './carving15.js?v=1';
 // Local presentation only. The open-world controllers own cast clocks, facing,
 // summons, hit tests, warnings, death, quest progress and network state.
@@ -151,11 +152,15 @@ function rig(e,src,key,foot,level,player,gfx,combat,aura){
   if(key==='veyl')body.scale.x*=.73;
   if(key==='barrowhand')body.scale.x*=.84;
   const origin=b.root.position.clone();
+  // Blend out of the exact pose visible on the last live frame, even mid-cast.
+  let from=null;
+  const joints=body.skeleton.bones;
   let stride=0,move=0,clock=0,wait=0,gradeAt=0,last='',release=0,flinch=0,flash=0,pose='idle',stopped=false;
   let prevStep=e.kitStep,burst=0,air=0;
   let facing=1,wasAlert=false,arrival=0,stagger=0,wasFurious=false;
   const mass=pell||key==='skarn'||key==='gorseback'?.68:key==='veyl'?1.16:.91;
   function reset(){
+    from=null;
     arrival=stagger=0;wasAlert=wasFurious=false;burst=air=0;prevStep=e.kitStep;
     last=''; release=move=wait=flinch=flash=0;stopped=false;gradeAt=0;
     object.scale.setScalar(1);
@@ -166,7 +171,11 @@ function rig(e,src,key,foot,level,player,gfx,combat,aura){
     if(!object.visible)return;
     wait+=dt;
     if(d>19&&!e.awake&&e.alive&&wait<.1)return;
-    dt=wait;wait=0;clock+=dt;
+    dt=wait;wait=0;
+    if(e.alive){clock+=dt;from=null;}
+    else if(!from && e.deadT<.19){
+      from={origin:b.root.position.clone(),rotations:joints.map(n=>n.quaternion.clone())};
+    }
     if(clock>=gradeAt){
       const x=.48*sin(e.yaw),z=.48*cos(e.yaw);
       const slope=(u,v)=>T.MathUtils.clamp(Math.atan2(level.terrainY(e.x+u,e.z+v)-level.terrainY(e.x-u,e.z-v),.96),-.28,.28);
@@ -241,9 +250,16 @@ function rig(e,src,key,foot,level,player,gfx,combat,aura){
       if(!pell)poseWarden(b,key,last,clock,load,hit,leap,fall);
     }
     else poseBeast(b,key,clock,stride,move,load,hit,recoil,fall);
+    articulate(b,clock,stride,move,load,hit,fall);
     if(!e.alive){
       if(e.deadT<dt+.04){object.scale.setScalar(1);release=0;last='';}
       fallPose(b,key,e.deadT,origin);
+      if(from){
+        const retain=1-smooth(e.deadT,0,.19);
+        b.root.position.lerp(from.origin,retain);
+        for(let j=0;j<joints.length;j++)joints[j].quaternion.slerp(from.rotations[j],retain);
+        if(!retain)from=null;
+      }
       return;
     }
     // Secondary motion cannot move a telegraph or cancel a cast.
@@ -271,7 +287,7 @@ function rig(e,src,key,foot,level,player,gfx,combat,aura){
 // renderer in place, so a missing asset cannot prevent a quest or boss fight.
 export function millrun(world,combat,bosses,gfx,level,player){
   const pending=[],ready=gfx.millrunReady=[];
-  const material=hide(gfx),foot=shadow(gfx);
+  const material=hide(gfx,true),foot=shadow(gfx);
 
   const ember=gfx.basic(0xffbd72,{transparent:true,opacity:.84,blending:T.AdditiveBlending,depthWrite:false});
   const shards=carving();
@@ -290,10 +306,10 @@ export function millrun(world,combat,bosses,gfx,level,player){
   }
   async function load({key,attach}){
     try{
-      const url=new URL('../assets/open_world/corrick15/'+key+'.glb?v=1',import.meta.url);
+      const url=new URL('../assets/open_world/sculpt22/'+key+'.glb?v=1',import.meta.url);
       const {scene}=await world.loader.loadAsync(url.href);
       const src=scene.getObjectByName(key);
-      if(!src?.isSkinnedMesh||src.skeleton.bones.length!==12)throw Error('Invalid Millrun rig');
+      if(!src?.isSkinnedMesh||!src.getObjectByName('thorax')||!src.geometry.attributes._surface)throw Error('Invalid Millrun rig');
       src.material.dispose();src.material=material;
       attach(e=>rig(e,src,key,foot,level,player,gfx,combat,aura));return key;
     }catch(err){console.warn('[Millrun] keeping fallback for '+key,err);return null;}

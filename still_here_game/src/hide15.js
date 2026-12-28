@@ -1,8 +1,9 @@
+import {finish} from "./finish22.js";
 import * as T from 'three';
 import {surface} from './grain16.js?v=1';
 
 // Anchor the dry brush marks to the rest mesh, including during an attack.
-export function hide(gfx) {
+export function hide(gfx,actor=false) {
   const m=gfx.lambert(0xffffff,{side:T.DoubleSide,vertexColors:true});
   const base=m.onBeforeCompile,grain=surface();
   m.customProgramCacheKey=()=> 'corrick-hide15';
@@ -23,5 +24,5 @@ export function hide(gfx) {
       outgoingLight+=vec3(.97,.38,.086)*glint;
       float edgeInk=`);
   };
-  return m;
+  return actor?finish(m):m;
 }

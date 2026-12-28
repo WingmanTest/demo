@@ -105,7 +105,10 @@ export function createGfx(host, qs) {
     lamp2.position.set(x + fx * T.offset.forward + lx * T.offset.left, y + T.height, z + fz * T.offset.forward + lz * T.offset.left);
   };
   // call once per frame: places the torch relative to the player's facing and applies the smooth layered-sine flicker
+  gfx.wind22 = {value:0};
+  gfx.updateCloth = t => { gfx.wind22.value=t; };
   gfx.updateTorch = (t, x, y, z, yaw) => {
+    gfx.updateCloth(t);
     gfx.orchardTick?.(t,x,z);
     gfx.groveTick?.(t,z);
     gfx.earTick?.(t); gfx.coatTick?.(t);

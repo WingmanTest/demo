@@ -1,3 +1,4 @@
+import {wind} from "./wind22.js";
 import {fitBurdenHammer} from './gear20/weaponScale.js?v=22carry';
 import { directClips, armor, outline, mantle } from './character.js?v=23';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -76,6 +77,7 @@ export async function loadBurdenModel(gfx, o = {}) {
       if (!geo) throw new Error('burden merge failed');
       const mat = game(first.material); mats.push(mat);
       const sm = new THREE.SkinnedMesh(geo, mat); sm.name = 'Burden_' + (mat.name || merged); sm.frustumCulled = false;
+      if(list.some(n=>n.name.startsWith('Flap')))sm.userData.fabric=list.map(n=>[n.name,n.geometry.index.count]);
       sm.bind(first.skeleton, first.bindMatrix);
       sm.position.copy(first.position); sm.quaternion.copy(first.quaternion); sm.scale.copy(first.scale);
       parent.add(sm);
@@ -88,10 +90,12 @@ export async function loadBurdenModel(gfx, o = {}) {
   }
   if (human) fitBurdenHammer(root.getObjectByName('Hammer'));
   if (sameXform) outline(gfx, root, fitted);
+
   root.scale.setScalar(scale); root.position.y = -footY * scale;
   root.traverse((n) => { n.frustumCulled = false; });
   const wrap = new THREE.Group(); wrap.name = 'BurdenWrap'; wrap.add(root);
   if (!fitted) mantle(gfx,wrap);
+  const cloth=wind(gfx,root);
   // another Burden for a remote player: cloned skeleton + skinned meshes (shared geometry and textures), own materials (flash/tint are per player) and own animator
   // A remote without its own equipment snapshot must never inherit local swaps.
   let template;
@@ -113,10 +117,11 @@ export async function loadBurdenModel(gfx, o = {}) {
       nm.userData.base = m.userData.base || 0; nm.emissive.setScalar(nm.userData.base); if (m.normalScale) nm.normalScale.copy(m.normalScale);
       nm.name = m.name; armor(gfx,nm,human); n.material = nm; mats2.push(nm);
     });
+    const peerCloth=wind(gfx,inner2,mats2[0]);
     const an = makeAnimator(inner2, b.animations); an.play('Idle_ShoulderHammer', { fade: 0 }); an.update(0);
-    return { root: w, inner: inner2, animator: an, mats: mats2 };
+    return { cloth:peerCloth, root: w, inner: inner2, animator: an, mats: mats2 };
   };
-  return { preserveBase, root: wrap, inner: root, animator, mats, scale, naturalH, texMode: b.texMode, parts: merged || meshes, loadMs: Math.round(performance.now() - t0), makeInstance };
+  return { cloth, preserveBase, root: wrap, inner: root, animator, mats, scale, naturalH, texMode: b.texMode, parts: merged || meshes, loadMs: Math.round(performance.now() - t0), makeInstance };
 }
 
 const CF = 0.12;   // default crossfade (s)

@@ -19,7 +19,11 @@ export function vestments(style) {
   const boss = style === 3,
     hood = style === 0,
     blind = style === 2;
-  const s = sculpt(),
+  const paints = new Map();
+  for (const color of [metal, steel, brass, gilt]) paints.set(color, [193, 79, 0, 132]);
+  for (const color of [leather, hide]) paints.set(color, [6, 149, 0, 0]);
+  paints.set(ruby, [28, 54, 116, 187]);
+  const s = sculpt(paints),
     { joint, use, shape, oval, sweep, strip } = s;
   const coat = [0x3e5156, 0x6e4238, 0x514158, 0x3d3648][style],
     border = [0x859184, 0xb58359, 0x8c7779, gilt][style];
@@ -27,7 +31,8 @@ export function vestments(style) {
     band = boss ? brass : 0xaa8661;
   const hip = joint('Pelvis', null, 0, 0.84, 0),
     spine = joint('Spine', hip, 0, 0.93, 0),
-    neck = joint('Head', spine, 0, 1.405, 0.103),
+    cervical = joint('Neck', spine, 0, 1.326, .049),
+    neck = joint('Head', cervical, 0, 1.405, 0.103),
     jaw = joint('Mandible', neck, 0, 1.505, 0.205),
     hem = joint('Mantle', spine, 0, 1.365, -0.125);
   const width = boss ? 0.325 : 0.222;
@@ -37,7 +42,8 @@ export function vestments(style) {
     const thigh = joint('Thigh' + suffix, hip, 0.115 * k, 0.844, 0),
       leg = joint('Shin' + suffix, thigh, 0.135 * k, 0.482, 0.05),
       foot = joint('Foot' + suffix, leg, 0.14 * k, 0.108, 0);
-    const arm = joint('UpperArm' + suffix, spine, k * width, 1.328, 0.035),
+    const shoulder = joint('Clavicle' + suffix, spine, k * width * .47, 1.293, 0.013),
+      arm = joint('UpperArm' + suffix, shoulder, k * width, 1.328, 0.035),
       fore = joint('Forearm' + suffix, arm, k * (width + 0.077), 1.01, 0.043);
     const hand = joint('Hand' + suffix, fore, k * (width + 0.097), 0.696, 0.13);
     side[k] = { thigh, leg, foot, arm, fore, hand };
