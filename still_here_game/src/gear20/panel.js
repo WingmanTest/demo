@@ -239,7 +239,7 @@ function show(drawer){
  frameId=requestAnimationFrame(animate);
 }
 const modelLoader=new GLTFLoader();
-modelLoader.loadAsync('./assets/burden/grounded26.glb?v=28arms').catch(error=>{
+modelLoader.loadAsync('./assets/burden/grounded26.glb?v=29waist').catch(error=>{
  console.warn('[Gear] Grounded unavailable, loading Human 13',error);
  return modelLoader.loadAsync('./assets/burden/human13.glb');
 }).then(prepare).catch(err=>{

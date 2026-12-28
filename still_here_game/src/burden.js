@@ -14,7 +14,7 @@ export { ANIM_AUTHORED_SPEED, ANIM_HIT_TIME };
 
 async function loadPlayerAsset(gfx, o) {
   if (!o.base && (o.race ?? 'human') === 'human') {
-    for (const url of ['./assets/burden/grounded26.glb?v=28arms', './assets/burden/human13.glb']) {
+    for (const url of ['./assets/burden/grounded26.glb?v=29waist', './assets/burden/human13.glb']) {
       try {
         const gltf = await new GLTFLoader().loadAsync(url);
         const { scene: root, animations } = gltf;

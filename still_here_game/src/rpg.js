@@ -34,11 +34,12 @@ export const LEVEL_GAIN = { maxHp: 10, attack: 2, defense: 1 };
 // ---------- coin ----------
 export function splitCoin(copper) { const n = Math.max(0, Math.floor(copper || 0)); return { g: Math.floor(n / 10000), s: Math.floor((n % 10000) / 100), c: n % 100 }; }
 // Prices and saves stay denominated in the original integer base unit.
-const denominations = [['g', 'sun'], ['s', 'bell'], ['c', 'nail']];
+// Currency stays gold, silver and copper across world naming passes.
+const denominations = [['g', 'gold'], ['s', 'silver'], ['c', 'copper']];
 function displayCoin(amount, html) {
   const parts = splitCoin(amount);
   return denominations.filter(([k]) => parts[k] || (k === 'c' && !parts.g && !parts.s)).map(([k, noun]) => {
-    const text = parts[k] + ' ' + noun + (parts[k] === 1 ? '' : 's');
+    const text = parts[k] + ' ' + noun;
     return html ? '<b class="c' + k + '">' + text + '</b>' : text;
   }).join(' ');
 }
