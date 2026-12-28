@@ -155,7 +155,8 @@ export class Multiplayer {
       let r = this.remotes.get(nr);
       if (!r) { const a = this.net.client && this.net.client.myRoomActors()[nr]; if (a) r = this.addRemote(a); }
       if (r) {
-        r.push(data, now); this.stats.recvP++;
+        r.push(data, now);
+        this.death?.field?.receive(r, data, now); this.stats.recvP++;
         if (data.g19 !== undefined) this.getBurden()?.fitPeer?.(r.rig,data.g19);
       }
     } else if (code === EV.FOES) {
@@ -192,6 +193,7 @@ export class Multiplayer {
     if(code!==undefined&&(force||code!==this.lookSent||now-this.lookAt>5)){
       m.g19=code;this.lookAt=now;this.lookSent=code;
     }
+    this.death?.field?.write(m);
     this.lastSent = m; this.lastSendT = now; this.stats.sentP++;
     this.net.send(EV.PLAYER, m);
   }

@@ -38,6 +38,7 @@ import { createSkills } from 'sh/skills';
 import { createNavMap } from 'sh/nav_map';
 import { createStoryVein } from 'sh/story_vein';
 import { createSocial } from 'sh/mmo_social';
+import { createLastStand } from './lastStand.js?v=1';
 import { createOwCombat } from 'sh/ow_combat';
 import { createOwBoss } from 'sh/ow_boss';
 import { getExtraZoneBosses } from 'sh/zone_templates';
@@ -173,7 +174,7 @@ async function boot() {
   let skills = null;
   if (isOpenWorld && rpg) { try { skills = createSkills({ rpg, player }); } catch (e) { console.warn('[skills] skipped:', e); } }
   if (isOpenWorld && rpg) {
-    Promise.all([burdenP,import('./gear20/world.js?v=19')]).then(([,kit])=>{
+    Promise.all([burdenP,import('./gear20/world.js?v=22carry')]).then(([,kit])=>{
       if (burdenModel?.texMode==='human13') kit.fitWorld(burdenModel,rpg,skills,gfx);
     }).catch(error=>console.warn('[equipment] retaining base rig',error));
   }
@@ -200,6 +201,7 @@ async function boot() {
   if (isOpenWorld && rpg && skills) { try { owCombat = createOwCombat({ gfx, level, player, camera, ui, rpg, skills, foes, targeting, input, death }); owCombat.setCtx(ctx); } catch (e) { console.warn('[ow combat] skipped:', e); } }
 
   window.__game.owCombat = owCombat;
+  if (owCombat) death.field = createLastStand({ death, player, skills, owCombat, mp, social, roadStops, ui, input });
   let feedback;
   if (DBG.qs.get('combatfx') !== '0') {
     try { feedback = window.__game.combatFX = combatFeedback(window.__game, DBG.qs); }
@@ -396,6 +398,7 @@ async function boot() {
       for (const e of events) if (e.type === 'dodge' && (e.dx || e.dz)) { camera.rotateScreen(e.dx, e.dz, rot); e.dx = rot.x; e.dz = rot.z; }
     }
     if (mp) mp.pre(dt);
+    death.field?.beforeInput(events);
     {
       if (player.hitStop > 0) { player.hitStop -= dt; dt *= 0.08; }
       time += dt;
@@ -425,6 +428,7 @@ async function boot() {
     }
     camera.update(dt, player.x, py, player.z);
     gfx.updateTorch(time, player.x, py, player.z, player.yaw);   // night torch glow around the player (CFG.torch)
+    if (death.field && !player.alive) player.hp = 0;
     if (mp) mp.post(dt, time);
     gfx.backdropU.uGrow.value = 1 + 0.3 * clamp((3 - player.z) / 110, 0, 1);
     ui.setHp(player.hp, player.maxHp);
@@ -444,6 +448,7 @@ async function boot() {
     fitMillrun?.(roamersCaches);
     cues?.(dt);
     if (bossFocus) bossFocus.update(dt);
+    death.field?.updateHelper();
     if (shrines) shrines.update(dt);
     if (roamersCaches) roamersCaches.update(dt);
     if (coop) coop.update(dt);

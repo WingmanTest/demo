@@ -7,7 +7,7 @@
 // soc_pacc (invite accepted), soc_pdec (invite declined), soc_pleave (left the party). Older clients ignore unknown "k" values.
 // Exposed at window.__game.social.
 
-import { partyGuide, condition } from './partyGuide.js?v=2loot';
+import { partyGuide, condition } from './partyGuide.js?v=3stand';
 import { bus } from 'sh/events';
 import { CFG } from 'sh/config';
 
@@ -720,6 +720,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     if (!f) { f = mk('div', 'mmoFade'); }
     f.classList.add('on');
     setTimeout(() => {
+      if (!player.alive) { f.classList.remove('on'); return; }
       player.teleport(x + 2, z + 2, Math.PI); player.tpN = (player.tpN || 0) + 1;
       camera.y = level.terrainY(x + 2, z + 2);
       toast('Fast traveled to ' + label);
@@ -728,7 +729,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   }
   // dest: { name, map, x, z, room }
   function fastTravel(dest) {
-    if (!dest || !isFinite(dest.x) || !isFinite(dest.z)) return false;
+    if (!player.alive || !dest || !isFinite(dest.x) || !isFinite(dest.z)) return false;
     closeSheets();
     if (dest.map === myMap()) { fadeTeleport(dest.x, dest.z, dest.name); return true; }
     lsSet(PARTY_KEY, partyId || null);
@@ -758,6 +759,9 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   const partyRows = new Map();
   const guide = partyGuide({player,camera,strip:partyEl,navMap,format:fmtDist});
   let nextStrip = 0;
+  function remaining(r) {
+    return r.stand && performance.now()/1000-r.standAt<.65 ? ' '+Math.ceil(r.stand[1]/10)+'s' : '';
+  }
   function updateMember({ nr, r, m }) {
     const row = partyRows.get(nr);
     if (!row) return;
@@ -767,8 +771,9 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       : pct <= 25 ? 'Low HP' : r.bw ? 'Shielded' : '';
     if (row.state !== state) {
       row.state = state; row.el.dataset.status = state;
-      row.status.textContent = state ? state + ' ' : '';
     }
+    const status = state + (state==='Downed' ? remaining(r) : '');
+    if (row.status.textContent !== status) row.status.textContent = status;
     if (row.pct !== pct) {
       row.pct = pct; row.fill.style.width = pct + '%';
       row.el.setAttribute('aria-label', nameOf(nr) + ', ' + pct + '% health');
@@ -867,7 +872,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     if (inviteIn && (now > inviteIn.until || !remotes().has(inviteIn.nr))) { inviteIn = null; showInvite(); }
 
     if (now >= nextStrip) { nextStrip = now + .1; renderParty(); }
-    guide.begin(now, !partyId || sheetOpen || fullOpen || navMap?.isOpen() || player.locked);
+    guide.begin(now, !partyId || !player.alive || sheetOpen || fullOpen || navMap?.isOpen() || player.locked);
     // nameplates (replace the default remote label in the open world)
     for (const [nr, r] of remotes()) {
       if (r.lbl) r.lbl.style.display = 'none';
@@ -882,7 +887,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       const m = meta.get(nr);
       if (p.el.dataset.state !== state) p.el.dataset.state = state;
       const txt = (state === 'Downed' ? '✚ ' : state === 'Dead' ? '† ' : party ? '★ ' : '') + nameOf(nr)
-        + (state ? ' · ' + state + ' · ' + fmtDist(d) : ' · Lv ' + (m ? m.level : '?'));
+        + (state ? ' · ' + state + (state==='Downed' ? remaining(r) : '') + ' · ' + fmtDist(d) : ' · Lv ' + (m ? m.level : '?'));
       if (p.tx.textContent !== txt) p.tx.textContent = txt;
       p.el.classList.toggle('party', party);
       const hp = r.hp, mhp = r.maxHp;
@@ -944,6 +949,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       mapPlayers: mapPlayers(),
     }),
     rename: (n) => { nmIn.value = n; return doRename(); }, sendChat, invite, acceptInvite, declineInvite, leaveParty, trackMember, fastTravel,
+    isPartyNr, nameOf, classOf: nr => meta.get(nr)?.classId, closeSheets,
     awayParty: () => remoteParty().map((m) => ({ ...m })),
     partySize: () => (partyId ? 1 + partyMembers().length + remoteParty().length : 0),
     beaconInfo: () => ({ joined: beacon.joined, pid: beacon.pid, state: beacon.client && beacon.Photon ? beacon.Photon.LoadBalancing.LoadBalancingClient.StateToName(beacon.client.state()) : null, retryT: beacon.retryT, tries: beacon.tries, members: [...beacon.members.values()] }),

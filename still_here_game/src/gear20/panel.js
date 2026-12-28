@@ -1,15 +1,16 @@
-import {createBag} from './bag.js?v=21loot';
+import {createBag} from './bag.js?v=21bag';
 import {bus} from 'sh/events';
 import {itemView} from './items.js?v=1';
-import {wardrobe} from './world.js?v=19';
+import {fitBurdenHammer} from './weaponScale.js?v=22carry';
+import {wardrobe} from './world.js?v=22carry';
 import {outfit,showHelm,toggleHelm} from './appearance19.js?v=1';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {gearIdle} from './upright.js';
 import {ITEMS,SLOT_NAMES,formatCoin,getItemPerk} from 'sh/rpg';
-import {createStances} from './rest.js?v=19';
+import {createStances} from './rest.js?v=22carry';
 
-import {layout} from './layout.js?v=20finish';
+import {layout} from './layout.js?v=21bag';
 
 export function createGearPanel({rpg,skills,player,close,openTab}) {
 const host=document.createElement('div');
@@ -38,6 +39,7 @@ function fit(){
 function prepare(gltf){
  avatar=gltf.scene;root.add(avatar);avatar.updateMatrixWorld(true);
  hammer=avatar.getObjectByName('Hammer');
+ fitBurdenHammer(hammer);
  const originals=[];avatar.traverse(m=>{if(m.isMesh)originals.push(m)});
  for(const m of originals){
  const name=m.name,mat=m.material;
@@ -223,7 +225,7 @@ function hidePanel(){
 }
 function show(drawer){
  if(active)return;
- bag.reset();active=true;slot='weapon';pick=null;yaw=DEFAULT_YAW;zoom=false;tab='Gear';
+ bag.reset();active=true;slot='weapon';pick=null;yaw=DEFAULT_YAW;zoom=false;tab=player.encumbered?'Bag':'Gear';
  drawer.replaceChildren(host);$('#note').replaceChildren();
  resize.observe(stage);window.addEventListener('keydown',escape);
  unsubscribe=rpg.onChange(refresh);refresh();setView();

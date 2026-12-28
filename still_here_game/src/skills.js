@@ -96,6 +96,8 @@ export const EFFECTS = {
     desc: '+25% move speed for 8 s.' },
   bulwark: { id: 'bulwark', name: 'Bulwark', kind: 'shield', on: 'ally', duration: 10, stackRule: 'refresh', maxStacks: 1, absorbScale: 1.6,
     desc: 'Absorb shield worth 160% of the caster\'s Attack for 10 s; damage hits the shield first.' },
+  second_draught: { id:'second_draught', name:'Second Draught', kind:'buff', on:'ally', duration:10, stackRule:'refresh', maxStacks:1,
+    mods:{skillDrain:.2}, desc:'Skill damage restores 20% of the damage dealt for 10 s.' },
   bonded_mark: { id: 'bonded_mark', name: 'Bond', kind: 'debuff', on: 'enemy', duration: 30, stackRule: 'refresh', maxStacks: 1, mods: {},
     desc: 'Bonded to you for 30 s. If this target dies while bonded, Bonded can briefly control it.' },
   marked_quarry: { id: 'marked_quarry', name: 'Marked Quarry', kind: 'debuff', on: 'enemy', duration: 12, stackRule: 'refresh', maxStacks: 1, mods: { damageTakenPct: 0.08, moveSpeedPct: -0.1 },
@@ -219,7 +221,7 @@ export const SKILLS = [
   C('burden', { id: 'u_burden', name: 'Set It Down', unlockLevel: 10, cooldownSec: 90, slot: 'ultimate', powerMult: 3.6, targetType: 'enemies_aoe', effects: [E('stagger', 'targets'), E('sunder', 'targets', { stacks: 2 })],
     description: 'Let the whole weight go at once. The blow craters the ground, staggering every enemy caught in it and cracking their armor twice over.' }),
   C('burden', { id: 'ls_burden', name: 'Hold the Line', unlockLevel: 1, cooldownSec: 0, slot: 'last_stand', targetType: 'self', powerMult: 0, lastStandCutSec: 5, effects: [],
-    description: 'Last Stand skill: refuse to go down quietly. Cuts the remaining Last Stand timer by 5 seconds.' }),
+    returnEffect: 'bulwark', description: 'Once per Last Stand, spend 5 seconds to gain '+EFFECTS.bulwark.name+' on revival or respawn. '+EFFECTS.bulwark.desc }),
 
   // ===== RESONANT (shield / armor-splitting shock) =====
   C('resonant', { id: 'c_resonant_shock', name: 'Splitting Note', unlockLevel: 1, cooldownSec: 7, powerMult: 1.5, armorPen: 0.2, effects: [E('sunder')],
@@ -235,7 +237,7 @@ export const SKILLS = [
   C('resonant', { id: 'u_resonant', name: 'Deep Answer', unlockLevel: 10, cooldownSec: 90, slot: 'ultimate', powerMult: 2.8, targetType: 'enemies_aoe', armorPen: 0.5, effects: [E('sunder', 'targets', { stacks: 3 })],
     description: 'The grant answers back all at once. A deep shock rolls through nearby enemies, ignoring half their armor and sundering it fully.' }),
   C('resonant', { id: 'ls_resonant', name: 'Last Echo', unlockLevel: 1, cooldownSec: 0, slot: 'last_stand', targetType: 'self', powerMult: 0, lastStandCutSec: 5, effects: [],
-    description: 'Last Stand skill: hold on to the echo of the grant. Cuts the remaining Last Stand timer by 5 seconds.' }),
+    returnEffect: 'iron_ward', description: 'Once per Last Stand, spend 5 seconds to gain '+EFFECTS.iron_ward.name+' on revival or respawn. '+EFFECTS.iron_ward.desc }),
 
   // ===== BONDED =====
   C('bonded', { id: 'c_bonded_bond', name: 'Lay the Bond', unlockLevel: 1, cooldownSec: 20, powerMult: 0.6, effects: [E('bonded_mark')],
@@ -251,7 +253,7 @@ export const SKILLS = [
   C('bonded', { id: 'u_bonded', name: 'Unfinished Business', unlockLevel: 10, cooldownSec: 120, slot: 'ultimate', powerMult: 1.0, targetType: 'allies_aoe', effects: [E('war_cry', 'allies')],
     description: 'Call up what is owed. Allies gain War-Cry; if your bonded target has fallen, weaker short-lived copies of it rise to fight beside you (copy behavior comes with the enemy systems).' }),
   C('bonded', { id: 'ls_bonded', name: 'Not Yet Parted', unlockLevel: 1, cooldownSec: 0, slot: 'last_stand', targetType: 'self', powerMult: 0, lastStandCutSec: 5, effects: [],
-    description: 'Last Stand skill: the bond holds you here. Cuts the remaining Last Stand timer by 5 seconds.' }),
+    returnEffect: 'steadfast', description: 'Once per Last Stand, spend 5 seconds to gain '+EFFECTS.steadfast.name+' on revival or respawn. '+EFFECTS.steadfast.desc }),
 
   // ===== KEEPER (healer / support) =====
   C('keeper', { id: 'c_keeper_mend', name: 'Hearth-Mend', unlockLevel: 1, cooldownSec: 6, targetType: 'ally', powerMult: 0, heal: { powerMult: 1.2, flat: 10 }, effects: [E('hearth_mend', 'target')],
@@ -267,7 +269,7 @@ export const SKILLS = [
   C('keeper', { id: 'u_keeper', name: 'Hearthfire Vigil', unlockLevel: 10, cooldownSec: 120, slot: 'ultimate', targetType: 'allies_aoe', powerMult: 0, heal: { powerMult: 2.5, flat: 20 }, effects: [E('hearth_mend', 'allies'), E('iron_ward', 'allies')],
     description: 'Build the fire high. Every ally nearby is healed strongly, keeps mending, and stands behind Iron Ward.' }),
   C('keeper', { id: 'ls_keeper', name: 'Keep Watch', unlockLevel: 1, cooldownSec: 0, slot: 'last_stand', targetType: 'self', powerMult: 0, lastStandCutSec: 5, effects: [],
-    description: 'Last Stand skill: keep watch over your own breath. Cuts the remaining Last Stand timer by 5 seconds.' }),
+    returnEffect: 'hearth_mend', description: 'Once per Last Stand, spend 5 seconds to gain '+EFFECTS.hearth_mend.name+' on revival or respawn. '+EFFECTS.hearth_mend.desc }),
 
   // ===== REMNANT (proposal) =====
   C('remnant', { id: 'c_remnant_cut', name: 'Leftover Edge', unlockLevel: 1, cooldownSec: 6, powerMult: 1.5, critBonus: 0.1, effects: [E('bleed')],
@@ -283,7 +285,7 @@ export const SKILLS = [
   C('remnant', { id: 'u_remnant', name: 'After the Fall', unlockLevel: 10, cooldownSec: 90, slot: 'ultimate', powerMult: 3.0, effects: [E('bleed', 'target', { stacks: 3 }), E('exposed')],
     description: 'Everything left in you, spent on one target. Massive damage, full bleeding, and the target is left Exposed.' }),
   C('remnant', { id: 'ls_remnant', name: 'Still Something Left', unlockLevel: 1, cooldownSec: 0, slot: 'last_stand', targetType: 'self', powerMult: 0, lastStandCutSec: 5, effects: [],
-    description: 'Last Stand skill: there is still something left. Cuts the remaining Last Stand timer by 5 seconds.' }),
+    returnEffect: 'war_cry', description: 'Once per Last Stand, spend 5 seconds to gain '+EFFECTS.war_cry.name+' on revival or respawn. '+EFFECTS.war_cry.desc }),
 
   // ===== PURSUER (proposal) =====
   C('pursuer', { id: 'c_pursuer_mark', name: 'Mark the Trail', unlockLevel: 1, cooldownSec: 10, powerMult: 0.8, effects: [E('marked_quarry')],
@@ -299,7 +301,7 @@ export const SKILLS = [
   C('pursuer', { id: 'u_pursuer', name: 'No Ground Left', unlockLevel: 10, cooldownSec: 90, slot: 'ultimate', powerMult: 3.2, critBonus: 0.2, effects: [E('hamstring'), E('exposed')],
     description: 'Run the quarry to where there is nowhere left to go. Heavy damage, Hamstring and Exposed.' }),
   C('pursuer', { id: 'ls_pursuer', name: 'Keep the Scent', unlockLevel: 1, cooldownSec: 0, slot: 'last_stand', targetType: 'self', powerMult: 0, lastStandCutSec: 5, effects: [],
-    description: 'Last Stand skill: keep the scent. Cuts the remaining Last Stand timer by 5 seconds.' }),
+    returnEffect: 'keen_edge', description: 'Once per Last Stand, spend 5 seconds to gain '+EFFECTS.keen_edge.name+' on revival or respawn. '+EFFECTS.keen_edge.desc }),
 
   // ===== SIPHON (proposal) =====
   C('siphon', { id: 'c_siphon_draw', name: 'Draw Out', unlockLevel: 1, cooldownSec: 6, powerMult: 1.4, lifesteal: 0.3, effects: [],
@@ -315,7 +317,7 @@ export const SKILLS = [
   C('siphon', { id: 'u_siphon', name: 'Empty Cup', unlockLevel: 10, cooldownSec: 100, slot: 'ultimate', powerMult: 2.6, lifesteal: 0.5, effects: [E('weaken'), E('blight', 'target', { stacks: 3 })],
     description: 'Drain the target dry. Heavy damage, half of it returned to you as healing, plus Weaken and heavy Blight.' }),
   C('siphon', { id: 'ls_siphon', name: 'One More Draught', unlockLevel: 1, cooldownSec: 0, slot: 'last_stand', targetType: 'self', powerMult: 0, lastStandCutSec: 5, effects: [],
-    description: 'Last Stand skill: take one more draught. Cuts the remaining Last Stand timer by 5 seconds.' }),
+    returnEffect: 'second_draught', description: 'Once per Last Stand, spend 5 seconds to gain '+EFFECTS.second_draught.name+' on revival or respawn. '+EFFECTS.second_draught.desc }),
 ];
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 
@@ -581,7 +583,8 @@ export function createSkills({ rpg = null, player = null, storage = null, busOve
         const crit = dry ? computeDamage({ caster, target: tstats, casterMods, targetMods: tmods, skill: s, bonusMult, forceCrit: true, noVariance: true, critMult: o.critMult }) : null;
         hits.push(Object.assign({ targetId: tid }, d, dry ? { critFinal: crit.final } : {}));
         if (!dry && d.blocked > 0) absorbDamage(tid, d.blocked);
-        if (!dry && s.lifesteal) { const h = Math.round(d.final * s.lifesteal); if (h > 0) { heals.push({ targetId: casterId, amount: h, lifesteal: true }); } }
+        const drain = (s.lifesteal || 0) + (casterMods.skillDrain || 0);
+        if (!dry && drain) { const h = Math.round(d.final * drain); if (h > 0) { heals.push({ targetId: casterId, amount: h, lifesteal: true }); } }
       }
       if (s.heal) {
         const h = computeHeal({ caster, casterMods, targetMods: tmods, heal: s.heal, rng, forceCrit: dry ? false : o.forceCrit });

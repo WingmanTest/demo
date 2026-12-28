@@ -15,20 +15,25 @@ export function createBag(tile,visual,label,player,comparison){
    const current=rows.find(b=>b.id===selected)||rows[0];
    selected=current?.id;
    const bar=el(panel,'div',null,'bagBar');
-   el(bar,'span','Backpack');el(bar,'small',snap.inventory.length+' / 30 slots');
+   const {used,capacity,over}=snap.bag;
+   el(bar,'span','Backpack');el(bar,'small',used+' / '+capacity+' slots');
+   if(over)el(panel,'div','Encumbered · Free '+over+' slot'+(over===1?'':'s')+' to run and dodge.','bagLoad over');
+   else if(used===capacity)el(panel,'div','Bag full · Another stack means walking only.','bagLoad');
    const filters=el(panel,'div',null,'filters');
    for(const [key,name] of Object.entries(labels)){
      const b=el(filters,'button',name);
      b.dataset.filter=key;b.setAttribute('aria-pressed',filter===key);
    }
    const grid=el(panel,'div',null,'bagGrid');
+   const overflow=new Set(snap.inventory.slice(capacity).map(row=>row.id));
    for(const {item,id,qty} of rows){
      const b=el(grid,'button',null,'cell '+item.kind+(id===selected?' on':''));
+     if(overflow.has(id))b.classList.add('overflow');
      b.dataset.cell=id;b.setAttribute('aria-pressed',id===selected);b.setAttribute('aria-label',label(id)+', '+qty);
      b.innerHTML=item.kind==='equipment'?tile(id):icon(id);
      if(qty>1)el(b,'b',qty);
    }
-   for(let i=rows.length;i<Math.max(30,Math.ceil(rows.length/6)*6);i++)el(grid,'i',null,'cell vacant');
+   for(let i=rows.length;i<capacity;i++)el(grid,'i',null,'cell vacant');
    const details=el(panel,'div',null,'details');
    if(!current){el(details,'p',filter==='all'?'Your bag is empty.':'No items in this category.');return}
    const {id,item,qty}=current;

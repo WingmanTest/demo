@@ -41,6 +41,7 @@ export function createLoot({rpg,skills,player,input,camera,ui,emit,engaged,radiu
     <div class="lpMeta"><span></span><time></time></div>
     <div class="lpSecured"></div>
     <div class="lpScroll"><div class="lpRows"></div><section aria-live="polite"></section></div>
+    <div class="lpLoad" role="status"></div>
     <div class="lpNote" role="status"></div>
     <label><input type="checkbox"><span>Open automatically nearby</span></label>
     <footer><button class="lpTake">Take selected</button><button class="lpAll">Take all</button></footer>`;
@@ -95,7 +96,10 @@ export function createLoot({rpg,skills,player,input,camera,ui,emit,engaged,radiu
     selected=pick?.id;
     const source=new Set(nearby.map(p=>p.from));
     $('#lootTitle').textContent=source.size===1?nearby[0].from:'Nearby spoils';
-    $('.lpMeta span').textContent=nearby.length+' pouch'+(nearby.length===1?'':'es')+'  ·  Bag '+rpg.getInventory().length+' / 30';
+    const {used,capacity,over}=rpg.getBagLoad();
+    const added=entries.filter(row=>row.can && !row.coin && !rpg.getCount(row.id)).length;
+    $('.lpMeta span').textContent=nearby.length+' pouch'+(nearby.length===1?'':'es')+'  ·  Bag '+used+' / '+capacity;
+    $('.lpLoad').textContent=over?'Encumbered · Walking only':used+added>capacity?'Take all → '+(used+added)+' / '+capacity+' slots · Walking only':'';
     const secured=nearby.map(p=>p.secured || p.reward?.signatureDrop).filter(Boolean);
     $('.lpSecured').textContent=secured.length?'Already collected  ·  '+secured.map(itemLabel).join(', '):'';
     rows.replaceChildren();

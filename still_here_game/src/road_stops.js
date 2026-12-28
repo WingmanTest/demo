@@ -247,7 +247,21 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   xpRow.innerHTML = '<b class="rslvl">Lv 1</b><span class="rsbar"><i></i></span><small class="rsxpt"></small>';
   const lvlEl = xpRow.querySelector('.rslvl'), xpFill = xpRow.querySelector('.rsbar i'), xpTxt = xpRow.querySelector('.rsxpt');
   const coinRow = mk('div', 'rsrow', hud);
-  const bagBtn = mk('button', 'rsBag', coinRow); bagBtn.type = 'button'; bagBtn.textContent = 'Bag / Gear';
+  const bagBtn = mk('button', 'rsBag', coinRow); bagBtn.type = 'button';
+  function updateBagButton({ used, capacity, encumbered }) {
+    const state = encumbered ? 'over' : used === capacity ? 'full' : 'normal';
+    if (bagBtn.dataset.load === state) return;
+    const previous = bagBtn.dataset.load;
+    bagBtn.dataset.load = state;
+    const hint = document.getElementById('hint');
+    if (hint) hint.hidden = encumbered;
+    bagBtn.textContent = encumbered ? 'Walk only' : state === 'full' ? 'Bag full' : 'Bag / Gear';
+    bagBtn.setAttribute('aria-label', encumbered ? 'Encumbered. Open backpack' : bagBtn.textContent);
+    if (!previous) return;
+    if (encumbered) ui.toast('Free up bag space to run and dodge.', 'Encumbered');
+    else if (previous === 'over') ui.toast('You can run and dodge again.');
+  }
+  updateBagButton(rpg.getBagLoad());
   const questEl = mk('div', 'rsq', hud);
   // Quest tracker minimized by default; tap toggles; auto-expands ~5 s when an objective is met / a stage advances (ui.js makeTrackerToggle).
   let questToggle = null, questKey = null;
@@ -615,7 +629,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     if (loadingGear) return;
     loadingGear=true;
     drawer.replaceChildren(btn('Close', closeDrawer, 'sec'),document.createTextNode('  Loading gear…'));
-    import('./gear20/panel.js?v=21loot').then(({createGearPanel})=>{
+    import('./gear20/panel.js?v=22carry').then(({createGearPanel})=>{
       loadingGear=false;
       if(!drawerOpen || drawerTab!=='gear')return;
       fittingRoom=createGearPanel({rpg,skills,player,close:closeDrawer,openTab:switchTab});
@@ -692,6 +706,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   // Keep overlay touches away from the game's zone/joystick handlers, but never cancel them (cancelling freezes iOS scrolling).
   for (const el of [drawer, dlg]) for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend']) el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
   rpg.onChange(snap => {
+    updateBagButton(snap.bag);
     refreshHud();
     if (!drawerOpen) return;
     if (drawerTab === 'character' || drawerTab === 'skills') renderDrawer();

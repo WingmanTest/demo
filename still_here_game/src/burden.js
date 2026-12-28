@@ -1,3 +1,4 @@
+import {fitBurdenHammer} from './gear20/weaponScale.js?v=22carry';
 import { directClips, armor, outline, mantle } from './character.js?v=23';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Human 13 includes the fitted mantle, hammer and all ten Burden v8 clips.
@@ -85,6 +86,7 @@ export async function loadBurdenModel(gfx, o = {}) {
     console.warn('[burden] part transforms differ, not merging');
     for (const m of skinned) { m.material = game(m.material); mats.push(m.material); }
   }
+  if (human) fitBurdenHammer(root.getObjectByName('Hammer'));
   if (sameXform) outline(gfx, root, fitted);
   root.scale.setScalar(scale); root.position.y = -footY * scale;
   root.traverse((n) => { n.frustumCulled = false; });

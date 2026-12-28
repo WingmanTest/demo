@@ -44,7 +44,8 @@ export function createStances(avatar,hammer,root){
    root.rotation.y=0;root.scale.setScalar(1);avatar.position.set(0,0,0);
    root.updateMatrixWorld(true);
    const pole=equipped.endsWith('_pike')||equipped.endsWith('_spear');
-   const axis=v(-.032,-1,.03).normalize(),p=v(-.434,pole?.98:equipped==='otis_sword'?1.186:1.116,.27);
+   const long=equipped==='otis_sword'||equipped==='hammer'||equipped==='cairnbreaker_maul';
+   const axis=v(-.032,-1,.03).normalize(),p=v(-.434,pole?.98:long?1.245:1.116,.27);
    grip('r',p,axis,v(-.2,0,1));weapon(p,pole?v(-.09,1,.065).normalize():axis,v(-.135,0,1));
    root.rotation.y=rotation;root.scale.setScalar(scale);avatar.position.copy(offset);
  }

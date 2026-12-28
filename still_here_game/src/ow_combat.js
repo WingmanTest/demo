@@ -12,7 +12,7 @@ import { dressRoad } from './encounter15.js?v=21crowd';
 import * as THREE from 'three';
 import { bus } from 'sh/events';
 import { CFG } from 'sh/config';
-import {createLoot} from './loot.js?v=1';
+import {createLoot} from './loot.js?v=21bag';
 import { getMergedEnemyKinds, getAllCamps, getAllSafeSpots } from 'sh/zone_templates';
 import { createConditionSystem, createHazardManager, isInterruptSkill } from 'sh/ow_conditions';
 import { createGearPerks, getItemPerk } from 'sh/gear_perks';
@@ -1098,24 +1098,19 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   }
   function markCombatSoft() { if (combatT > 1.5) combatT = 1.5; }
 
-  // ---------- player defeat: recover at the nearest safe roadside spot ----------
-  let recoverT = 0, recoverPending = false;
-  function checkDefeat(dt) {
-    const down = player.hp <= 0 || player.state === 'downed' || player.state === 'dead' || (death && death.state !== 'alive');
-    if (!down) { recoverPending = false; return; }
-    if (!recoverPending) { recoverPending = true; recoverT = 1.4; player.locked = true; resetAll(); ui.toast('You fall in the brush...'); }
-    recoverT -= dt;
-    if (recoverT > 0) return;
+  // Only the defeated player moves. The room host's normal targeting and
+  // leash checks decide which enemies keep fighting.
+  function recoverAtRoad() {
     let best = SAFE_SPOTS[0], bd = Infinity;
-    for (const s of SAFE_SPOTS) { const d = Math.hypot(s.x - player.x, s.z - player.z); if (d < bd) { bd = d; best = s; } }
-    if (death) { death.state = 'alive'; death.scripted = false; }
-    try { ui.lastStand(false); } catch (e) { /* ignore */ }
-    player.setDowned(false); player.state = 'normal'; player.locked = false;
-    player.teleport(best.x, best.z, Math.PI); player.fullRestore();
+    for (const s of SAFE_SPOTS) {
+      const d = Math.hypot(s.x - player.x, s.z - player.z);
+      if (d < bd) { bd = d; best = s; }
+    }
+    player.teleport(best.x, best.z, Math.PI);
+    player.fullRestore();
+    player.locked = false;
     camera.y = gy(best.x, best.z);
-    if (skills) skills.clearEffects('player');
-    for (const e of enemies) if (e.alive && !e.owExternal) { e.state = 'idle'; e.awake = false; e.windup = 0; e.hp = e.maxHp; if (e.tele) e.tele.visible = false; if (skills) skills.clearEffects(e.id); }
-    combatT = 99; recoverPending = false;
+    combatT = 99;
     ui.toast('You come to on ' + best.name + ', whole again');
     emit('playerRecovered', { spot: best });
   }
@@ -1126,7 +1121,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     for (const e of enemies) {
       if (e.owExternal) continue;   // Cullane Grist uses the boss bar; his hounds draw their own plates (ow_boss.js)
       const el = e.plate, d = pdist(e);
-      if (!e.alive || d > 34 || recoverPending) { el.style.display = 'none'; continue; }
+      if (!e.alive || d > 34 || !player.alive) { el.style.display = 'none'; continue; }
       project(e.x, gy(e.x, e.z) + e.height + 0.55, e.z);
       if (!sc.vis) { el.style.display = 'none'; continue; }
       el.style.display = 'block';
@@ -1292,7 +1287,6 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
         if (skin.parent === e.group) e.group.remove(skin);
       } else if (!skin.parent) e.group.add(skin);
     }
-    checkDefeat(dt);
     updatePouches(dt, time);
     updatePlates();
     updateFcts(dt);
@@ -1313,7 +1307,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   }
 
   const api = {
-    update, on, registerEnemyRenderer, spawnDynamicEnemy, removeDynamicEnemy, engaged, onAttack, onSkill, slotSkill,
+    update, recoverAtRoad, on, registerEnemyRenderer, spawnDynamicEnemy, removeDynamicEnemy, engaged, onAttack, onSkill, slotSkill,
     enemies, camps: CAMPS, kinds: KINDS, pouches, lootPouch, loot, safeSpots: SAFE_SPOTS, gearPerks,
     getMiniBosses: () => enemies.filter((e) => e.miniBoss && !e.noRespawn).map((e) => ({
       id: e.id, name: e.name, place: e.place || '', x: e.home.x, z: e.home.z, level: e.level,

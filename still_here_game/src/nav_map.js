@@ -1,4 +1,4 @@
-import { bearing, condition } from './partyGuide.js?v=2loot';
+import { bearing, condition } from './partyGuide.js?v=3stand';
 import {atlas,regionAt} from './atlas20.js?v=2';
 import {STOPS} from 'sh/road_stops';
 // Still Here: top-left town compass arrow + zoomable travel map (open world only).
@@ -700,10 +700,12 @@ export function createNavMap({ player, camera, ui }) {
   }
   function townFastTravel(t) {
     closeMap();
+    if (!player.alive) return;
     let f = document.getElementById('nmFtFade');
     if (!f) { f = document.createElement('div'); f.id = 'nmFtFade'; document.body.appendChild(f); }
     f.classList.add('on');
     setTimeout(() => {
+      if (!player.alive) { f.classList.remove('on'); return; }
       const s = safeSpot(t.x, t.z), g = window.__game;
       try { if (g && g.foes && g.foes.dropAggro) g.foes.dropAggro(); } catch (e) {}
       player.teleport(s.x, s.z, Math.PI);

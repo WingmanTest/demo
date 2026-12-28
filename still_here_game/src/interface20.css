@@ -38,6 +38,7 @@ body.world20 #owbtn small {font:9px/1.4 system-ui,sans-serif;letter-spacing:.06e
 body.world20 #shPlayerConds {left:60px;top:50px;width:calc(100vw - 230px)}
 body.world20 :is(#rsBag,#mmoBtn,#mmoChatTab) {display:inline-flex;align-items:center;gap:7px;min-height:35px;padding:6px 11px}
 body.world20 :is(#rsBag,#mmoBtn,#mmoChatTab):before {content:"";width:15px;height:16px;background:center / contain no-repeat var(--sigil)}
+body.world20 #rsBag[data-load="over"] {color:#ffd2ac;border-color:#bc714a;background:#321e19}
 body.world20 #rsBag {--sigil:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' stroke='%23d6b77a' fill='none' stroke-width='1.5'%3E%3Cpath d='M3 6h14l1 11H2zM7 6V3h6v3M3 7l7 5 7-5M10 10v4'/%3E%3C/svg%3E")}
 body.world20 #mmoBtn {--sigil:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' stroke='%23d6b77a' fill='none' stroke-width='1.5'%3E%3Ccircle cx='8' cy='6' r='3'/%3E%3Cpath d='M1 17q1-12 14 0H1M13 3q6 3 0 6m1 2 4 5'/%3E%3C/svg%3E")}
 body.world20 #mmoChatTab {--sigil:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' stroke='%23d6b77a' fill='none' stroke-width='1.5'%3E%3Cpath d='M2 3h16v11H9l-5 4v-4H2zM6 7h8M6 10h5'/%3E%3C/svg%3E")}
@@ -361,6 +362,7 @@ body.world20 #mmoParty .pm:has(.ft) .d strong {font-weight:600}
 #lootPanel section p {margin:4px 0;color:#bcb7b3}
 #lootPanel .lpGain,#lootPanel .lpNote {color:#97d5b0}
 #lootPanel .lpLoss {color:#ffa689}
+#lootPanel .lpLoad:not(:empty) {margin:5px 16px;font:600 12px system-ui,sans-serif;color:#ffc193}
 #lootPanel .lpNote:not(:empty) {margin:5px 16px;font:12px system-ui,sans-serif}
 #lootPanel label {display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;font:12px system-ui,sans-serif;color:#d9cdb7}
 #lootPanel input {color-scheme:dark;width:17px;height:17px;margin:0;accent-color:#cdab71}
@@ -376,3 +378,53 @@ body.world20 #mmoParty .pm:has(.ft) .d strong {font-weight:600}
 }
 
 #lootPanel .lpSecured:not(:empty) {color:#b8dbbe;margin:0 14px 9px;padding:8px 10px;border-left:2px solid #90ae8c;background:#20383180;font:12px/1.35 system-ui,sans-serif}
+
+/* Last Stand. Leave the middle of the playfield visible for the fallen
+   character and the approach of a Keeper. */
+body.world20.fallen :is(#mmoParty,#cluster,#hint,#rsHud,#mmoChatTab,#coopRallyQuick,#nmBtn,#rsAct,#cfAct,#svAct,#owdrawer,#mmoParty .ft,#nearLoot) {
+  visibility:hidden!important;pointer-events:none!important
+}
+body.world20.fallen #mmoParty,body.world20.fallen #mmoParty * {pointer-events:none!important}
+body.world20 #lsbar {
+  --glow:#e79a7d;top:auto;bottom:calc(var(--sab) + 25px);z-index:22;width:min(340px,90vw);
+  padding:17px 16px 13px;box-sizing:border-box;border:1px solid var(--frame);border-radius:2px;
+  box-shadow:var(--inlay),0 7px 28px #000a;color:#eae1d1;
+  background:radial-gradient(ellipse at top,#55292c70,transparent 72%),linear-gradient(145deg,#201c24fa,#0c0f16fa)
+}
+body.world20 #lsbar.on {pointer-events:auto}
+body.world20 #lsbar:not(.on) {visibility:hidden}
+body.world20 #lsbar .nm {text-align:left;margin:0 0 11px 5px;color:#f4debc;font:16px Georgia,serif;letter-spacing:.18em}
+body.world20 #lsbar .nm:before {content:'◆';color:var(--glow);font-size:12px;margin-right:8px}
+body.world20 #lsbar .sub {position:absolute;right:18px;top:11px;color:var(--glow);font:22px Georgia,serif;letter-spacing:0;font-variant-numeric:tabular-nums}
+body.world20 #lsbar .bar {margin:0;background:#110d14;border:1px solid #78574a;border-radius:0;height:8px;box-sizing:border-box}
+body.world20 #lsbar .bar i {background:linear-gradient(#fbba86,#b54637 50%,#832224)}
+body.world20 #lsbar.urgent {--glow:#ff765e;border-color:#c25444}
+.standKit {font:12px/1.45 system-ui,sans-serif}
+.lsHelp {margin:9px 0 11px;color:#e2d9c7}
+.lsProgress {height:4px;background:#131624;margin:-4px 0 10px}
+.lsProgress i,#rescue i {display:block;height:100%;background:#89d6c5}
+.standKit button,#rescue {
+  color:#faebcd;border:1px solid #b68c5c;background:linear-gradient(#843f39,#4c2024);box-shadow:var(--inlay);
+  touch-action:manipulation;border-radius:2px;min-height:50px
+}
+.standKit button {width:100%;padding:9px}
+.standKit b,#rescue b {display:block;font:16px/1.2 Georgia,serif}
+.standKit small,#rescue small {display:block;color:#efd3a2;font:11px/1.5 system-ui,sans-serif}
+.standKit button:disabled,#rescue:disabled {background:#191a21;border-color:#746656}
+.standKit p {margin:10px 0 1px;color:#c4bab2;line-height:1.4;text-wrap:pretty}
+#rescue {
+  position:fixed;bottom:calc(var(--sab) + 101px);left:calc(var(--sal) + 11px);z-index:19;
+  width:min(43vw,177px);min-height:60px;padding:9px 6px;
+  background:linear-gradient(125deg,#264642,#10161f);border-color:#8abdb0
+}
+#rescue b {font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rescue small {color:#b7dfd6}
+#rescue i {position:absolute;bottom:3px;left:0;height:3px}
+#rescue.working {border-color:#a7efd6}
+body:has(#rescue:not([hidden])) #nearLoot {visibility:hidden}
+@media(max-height:635px) {
+  body.world20 #lsbar {bottom:calc(var(--sab) + 12px);padding:12px 13px 10px}
+  body.world20 #lsbar .sub {top:6px}
+  .standKit p {font-size:11px}
+  #rescue {width:40vw}
+}

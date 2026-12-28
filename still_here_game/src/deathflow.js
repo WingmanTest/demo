@@ -23,7 +23,10 @@ export class DeathFlow {
     if (this.state === 'alive') { /* fall through */ } else if (scripted && this.state === 'lastStand' && !this.scripted) { /* collapse overrides a routine Last Stand */ } else return;
     this.state = 'lastStand'; this.scripted = scripted;
     this.total = this.t = scripted ? CFG.player.scriptedLastStand : CFG.player.lastStand.time;
-    const p = this.player; p.hp = 0; p.locked = false; p.setDowned(true); this.foes.dropAggro();
+    const p = this.player; p.hp = 0; p.locked = false; p.setDowned(true);
+    // A fallen host must not reset a camp that is still fighting other players.
+    if (this.field) { this.field.begin(); return; }
+    this.foes.dropAggro();
     this.ui.toast(scripted ? '...' : 'Last Stand');
   }
 
@@ -31,6 +34,7 @@ export class DeathFlow {
 
   update(dt) {
     if (this.state !== 'lastStand') return;
+    if (this.field && !this.scripted) return this.field.tick();
     this.t -= dt; this.ui.lastStand(true, Math.max(0, this.t / this.total), Math.max(0, this.t), this.scripted);
     if (this.t <= 0) this.die();
   }
@@ -58,6 +62,13 @@ export class DeathFlow {
     }
     await ui.fade(1, R.fadeOut, 'Again, huh?');
     await wait(R.holdText);
+    if (this.field) {
+      this.field.respawn();
+      this.state = 'alive';
+      await ui.fade(0, R.fadeIn, '');
+      bus.emit('respawned', {});
+      return;
+    }
     const cp = this.quest.checkpoint;
     p.teleport(cp.x, cp.z, cp.yaw); p.fullRestore(); p.locked = false; this.foes.resetLiving();
     this.camera.y = this.player.level.terrainY(cp.x, cp.z);

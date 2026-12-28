@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {profile,shapeWeapon,grip,shaft as direction} from './weaponScale.js?v=22carry';
 import {surface} from '../grain16.js?v=1';
 
 // A shared local grain mask keeps the finish anchored to the moving skin.
@@ -27,13 +28,16 @@ let library;
 function build(skeleton){
  const pos=[],rgb=[],skin=[],weights=[],parts=new Map(),color=new T.Color();
  const joints=Object.fromEntries(skeleton.bones.map((b,i)=>[b.name,i]));
- let faces,joint;
- function begin(id,j){parts.set(id,faces=[]);joint=j}
- const shaft=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(.177,.098,.98).normalize());
+ let faces,joint,shape;
+ function begin(id,j){parts.set(id,faces=[]);joint=j;shape=null}
+ const shaft=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),direction);
  const v=new T.Vector3();
  function point(x,y,z,c,f=1){
    v.set(x,y,z);
-   if(joint==='hammer'){v.applyQuaternion(shaft);v.x-=264;v.y+=917;v.z+=33}
+   if(joint==='hammer'){
+     shapeWeapon(shape,v);
+     v.applyQuaternion(shaft).addScaledVector(grip,1000);
+   }
    const i=pos.length/3;
    pos.push(v.x*.001,v.y*.001,v.z*.001);
    color.setHex(c).multiplyScalar(f);
@@ -42,13 +46,15 @@ function build(skeleton){
    return i;
  }
  // Sections [height, width radius, depth radius, finish, x, z, front drop].
- function form(rows,n=8,close=true){
+ function form(rows,n=8,close=true,crossHeight=null){
    let prev;
    for(const [y,w,d,c,x=0,z=0,dip=0] of rows){
      const row=[];
      for(let i=0;i<n;i++){
        const a=2*PI*i/n;
-       row.push(point(x+w*sin(a),y-dip*Math.max(cos(a),0)**4,z+d*cos(a),c,.89+.18*cos(3*a)));
+       const px=x+w*sin(a),py=y-dip*Math.max(cos(a),0)**4,pz=z+d*cos(a),shade=.89+.18*cos(3*a);
+       // Crosswise sections run along the native hammer's striking axis (Z).
+       row.push(crossHeight===null?point(px,py,pz,c,shade):point(px,crossHeight-pz,py,c,shade));
      }
      if(prev)for(let i=0;i<n;i++){
        const k=(i+1)%n;
@@ -83,37 +89,49 @@ function build(skeleton){
  }
  for(const knife of [true,false]){
    haft(knife?'grist_iron_knife':'otis_sword',-156,171);
+   shape=profile(knife?'grist_iron_knife':'otis_sword');
    const h=knife?703:1110;
    form([[157,55,17,silver],[h*.64,knife?72:46,16,silver,knife?22:0],
      [h-130,knife?44:37,11,edge,knife?39:0],[h,1,1,edge,knife?78:0]],4);
    blade([[-19,178],[16,178],[knife?42:0,h-117]],iron,16,4);
+   shape=null;
    for(const s of [-1,1])blade([[0,111],[s*134,135],[s*173,knife?92:205],[s*92,175],[0,191]],brass,0,33);
    gem(0,155,23,44,62,coal);gem(0,155,44,23,37,knife?fen:ox);gem(0,-162,0,42,50,brass);
  }
  for(const knife of [true,false]){
    begin(knife?'knifeCover':'swordCover','hammer');
+   shape=profile(knife?'knifeCover':'swordCover');
    const h=knife?703:1110;
    form([[176,77,39,brass],[214,77,39,umber],[h*.65,knife?92:62,34,hide,knife?25:0],
      [h-102,knife?60:57,25,umber,knife?48:0],[h-66,56,26,brass,knife?51:0],[h+24,6,16,brass,knife?78:0]],8);
    band(0,245,0,82,43,14,brass);
  }
- haft('peatcutter_axe',-155,764,24);
+ haft('peatcutter_axe',-155,786,24);
+ shape=profile('peatcutter_axe');
  blade([[-66,566],[154,499],[276,393],[322,610],[286,806],[159,749],[-66,717]],iron,0,49);
  blade([[276,393],[333,609],[286,806],[264,653]],edge,0,18);
  band(0,656,0,71,56,77,coal);band(0,688,0,74,59,16,brass);
- haft('cairnbreaker_maul',-218,1024,29);
- for(const s of [-1,1]){
-   const x=s*141;
-   form([[753,87,83,iron,x],[792,115,110,coal,x],[978,120,113,iron,x],[1034,78,78,silver,x]],6);
-   band(x,831,0,124,116,13,brass,6);band(x,940,0,124,116,10,brass,6);
-   gem(x,883,103,24,42,amber);
+ // Match the original shoulder hammer's head envelope without moving the grip.
+ haft('cairnbreaker_maul',-218,1090,29);
+ shape=profile('cairnbreaker_maul');
+ const center=940;
+ const blocks=[[88,121,132,coal],[144,135,145,iron],[159,168,174,brass],
+   [184,168,174,brass],[190,163,168,coal],[272,163,168,iron],
+   [285,166,171,brass],[299,166,171,brass],[303,161,166,silver],[340,134,139,silver]];
+ form(blocks,8,true,center);
+ form(blocks.map(([z,w,d,c])=>[-z,w,d,c]).reverse(),8,true,center);
+ form([[-136,176,185,brass],[-112,182,193,brass],[-106,164,178,iron],
+    [106,164,178,iron],[112,182,193,brass],[136,176,185,brass]],8,true,center);
+ for(const side of [-1,1]){
+   gem(160*side,center,0,30,113,brass,97);
+   gem(179*side,center,0,20,75,ox,63);
+   gem(196*side,center,0,11,40,amber,33);
  }
- band(0,891,0,82,100,139,umber);
- gem(0,889,99,59,103,brass);gem(0,889,123,33,68,ox);
  for(const [id,c] of [['houndbane_pike',gilt],['mirefang_spear',fen],['barrowhand_pike',0xb199dc]]){
    haft(id,-772,753);
    gem(0,-777,0,42,94,iron);
    for(const y of [509,541,573])band(0,y,0,32,32,10,brass);
+   shape=profile(id);
    form([[668,34,34,iron],[723,55,49,brass],[802,31,32,iron]],6);
    gem(0,783,20,39,103,c);
    if(id==='houndbane_pike'){

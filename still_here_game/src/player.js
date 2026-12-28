@@ -22,7 +22,7 @@ export class Player {
     this.maxHp = P.hp; this.hp = P.hp; this.state = 'normal'; this.locked = false;
     this.dodgeEl = 99; this.dodgeCd = 0; this.ddx = 0; this.ddz = -1; this.invuln = 0; this.flash = 0;
     this.atk = { n: 0, active: false, t: 0, idx: -1, hitDone: true, buffer: 0, comboT: 0, stats: null };
-    this.sinceHurt = 99; this.skillCd = {}; this.speedFrac = 0; this.stride = 0; this.lie = 0; this.time = 0; this.hitStop = 0;
+    this.encumbered = false; this.sinceHurt = 99; this.skillCd = {}; this.speedFrac = 0; this.stride = 0; this.lie = 0; this.time = 0; this.hitStop = 0;
     this.moveDirX = 0; this.moveDirZ = -1; this.slowMul = 1;
     this.reachBonus = 0; this.moveSpeedMul = 1; this.swingSpeedMul = 1; this.dodgeCdMul = 1; this.regenMul = 1;
     this.worldBuffMoveMul = 1; this.worldBuffDodgeMul = 1; this.worldBuffRegenMul = 1;   // shrine / campfire timed buffs (ow_shrines.js)
@@ -56,7 +56,7 @@ export class Player {
     this.startAttack(ctx);
   }
   pressDodge(dx, dz) {
-    if (!this.alive || this.locked || this.dodgeCd > 0 || this.dodging) return false;
+    if (!this.alive || this.locked || this.encumbered || this.dodgeCd > 0 || this.dodging) return false;
     const D = this.cfg.dodge;
     let l = Math.hypot(dx, dz);
     if (l < 0.01) { dx = this.moveDirX; dz = this.moveDirZ; l = Math.hypot(dx, dz); if (l < 0.01) { dx = Math.sin(this.yaw); dz = Math.cos(this.yaw); l = 1; } }
@@ -72,8 +72,8 @@ export class Player {
     // AUTO-TARGET: snap to the best enemy (instant turn + gap-close lunge); no enemy -> face the stick / keep facing
     const snap = ctx && ctx.targeting ? ctx.targeting.snapForAction(this, s.range + (this.reachBonus || 0), T.gapClose, ctx.input) : { target: null };
     a.snapTarget = snap.target;
-    if (!snap.target) { if (this.speedFrac > 0.1) this.yaw = Math.atan2(this.moveDirX, this.moveDirZ); this.impulse(s.lunge, Math.sin(this.yaw), Math.cos(this.yaw)); }
-    else if (!snap.closed && !snap.inReach) this.impulse(s.lunge, Math.sin(this.yaw), Math.cos(this.yaw));
+    if (!snap.target && this.speedFrac > 0.1) this.yaw = Math.atan2(this.moveDirX, this.moveDirZ);
+    if (!this.encumbered && !snap.closed && !snap.inReach) this.impulse(s.lunge, Math.sin(this.yaw), Math.cos(this.yaw));
     bus.emit('swing', { idx: a.idx });
   }
 
@@ -106,7 +106,7 @@ export class Player {
   tickAutoAttack(dt, input, ctx) {
     const A = this.auto, a = this.atk;
     A.cd = Math.max(0, A.cd - dt); A.hold = Math.max(0, A.hold - dt);
-    const blocked = !this.alive || this.locked || window.__introActive || (ctx && ctx.ui && ctx.ui.dialogueOpen);
+    const blocked = !this.alive || this.rescuing || this.locked || window.__introActive || (ctx && ctx.ui && ctx.ui.dialogueOpen);
     const list = ctx && ctx.foes && ctx.foes.list;
     if (blocked || !list) { A.target = null; if (blocked) A.on = false; return; }
     const reach = this.cfg.attack.combo[0].range + 0.35 + (this.reachBonus || 0);
@@ -171,11 +171,13 @@ export class Player {
     this.steerMag = m;
     let speed = 0;
     if (m > 0.01) {   // (downed: m is forced to 0 above, so no movement at all)
-      if (m <= P.walkStick) speed = P.walkSpeed * Math.max(0.4, m / P.walkStick);
+      if (this.encumbered && m > P.walkStick) speed = P.walkSpeed;
+      else if (m <= P.walkStick) speed = P.walkSpeed * Math.max(0.4, m / P.walkStick);
       else speed = lerp(P.walkSpeed, P.runSpeed, smooth((m - P.walkStick) / (P.runStick - P.walkStick)));
       if (this.slowMul > 0 && this.slowMul < 1) speed *= this.slowMul;
       if (this.moveSpeedMul && this.moveSpeedMul !== 1) speed *= this.moveSpeedMul;
       if (this.worldBuffMoveMul && this.worldBuffMoveMul !== 1) speed *= this.worldBuffMoveMul;
+      if (this.encumbered) speed = Math.min(speed, P.walkSpeed);
     }
 
     // ---- attack timeline ----

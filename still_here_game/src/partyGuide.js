@@ -9,7 +9,7 @@ export function condition(state) {
   return state === 'downed' ? 'Downed' : state === 'dead' ? 'Dead' : '';
 }
 
-const fixed = '#hint,#nearLoot,#rsHud,#mmoParty,#coopRallyQuick,#mmoChatTab,#jbase,#cluster .sk,.owBossBar,#rsAct,#svAct,#cfAct,#nmDist';
+const fixed = '#hint,#rescue,#nearLoot,#rsHud,#mmoParty,#coopRallyQuick,#mmoChatTab,#jbase,#cluster .sk,.owBossBar,#rsAct,#svAct,#cfAct,#nmDist';
 const rectHits = (x,y,w,h,r) => x < r.right+5 && x+w > r.left-5 && y < r.bottom+5 && y+h > r.top-5;
 
 export function partyGuide({player, camera, strip, navMap, format}) {
@@ -35,7 +35,7 @@ export function partyGuide({player, camera, strip, navMap, format}) {
     if (quick && quick.style.top !== rallyTop) quick.style.top = rallyTop;
     blockers.length = 0;
     for (const el of document.querySelectorAll(fixed)) {
-      if (focus && !el.matches('#jbase,#cluster .sk,.owBossBar')) continue;
+      if (focus && !el.matches('#rescue,#jbase,#cluster .sk,.owBossBar')) continue;
       const rect = el.getBoundingClientRect();
       if (rect.width && rect.height) blockers.push(rect);
     }

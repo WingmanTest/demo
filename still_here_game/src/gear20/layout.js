@@ -97,6 +97,9 @@ footer>*{flex:none}
 .filters{border-block:1px solid #84755d70;margin-bottom:2.5cqw}
 .filters button{font:500 3.25cqw system-ui;color:#c3b9af;flex:auto;height:10.4cqw}
 .filters [aria-pressed=true]{color:#ffe0a2;background:linear-gradient(transparent,#b484413d);box-shadow:inset 0 -2px #d6b372}
+.bagLoad{margin:0 0 2cqw;padding:1.5cqw 2cqw;background:#302519;border-left:2px solid #c7a066;color:#ead2a4;font:500 3.2cqw system-ui}
+.bagLoad.over{background:#361c18;border-color:#e28b63;color:#ffd0ad}
+.bagGrid .cell.overflow{box-shadow:inset 0 0 0 2px #d56d48,inset 0 0 4cqw #9d412955}
 .bagGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:1.1cqw}
 .cell{position:relative;aspect-ratio:1;display:grid;place-items:center;min-width:0;background:radial-gradient(ellipse at 50% 85%,#413934,#131217 90%);box-shadow:inset 0 0 0 1px #78644f}
 .cell.vacant{background:linear-gradient(135deg,#090b10,#181920);box-shadow:inset 0 0 0 1px #36353b,inset 0 0 2cqw #0007}

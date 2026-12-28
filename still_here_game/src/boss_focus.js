@@ -6,7 +6,7 @@
 // Only opacity is changed on existing elements; no HUD redesign (Astra owns Phase 20 HUD redevelopment).
 
 const FADE_CSS = [
-  'body.shBossFocus > *:not(#stage):not(#zoneS):not(#wui):not(#tl):not(#cluster):not(#rsHud):not(.owBossBar):not(#arriveblack):not(#fade):not(#flash):not(#load):not(#rotate):not(#err):not(script):not(style){opacity:0!important;pointer-events:none!important}',
+  'body.shBossFocus > *:not(#stage):not(#zoneS):not(#wui):not(#rescue):not(#lsbar):not(#tl):not(#cluster):not(#rsHud):not(.owBossBar):not(#arriveblack):not(#fade):not(#flash):not(#load):not(#rotate):not(#err):not(script):not(style){opacity:0!important;pointer-events:none!important}',
   // top-left: keep health + XP bars, fade the compass / map button and its distance badge
   'body.shBossFocus #tl > #nmBtn,body.shBossFocus #tl > #portrait{opacity:0!important;pointer-events:none!important}',
   // left HUD stack: keep the Lv + XP bar, fade coin row, Bag / Gear, Social and the quest tracker
@@ -18,7 +18,7 @@ const FADE_CSS = [
 ].join('\n');
 
 export function createBossFocus({ player, getGroupBosses, owCombat, death = null }) {
-  // open-world death runs through ow_combat's downed flow, so check HP and the death flow as well as player.alive
+  // Check HP and the death flow as well as player.alive
   const playerUp = () => player.alive && player.hp > 0 && player.state !== 'downed' && player.state !== 'dead' && (!death || !death.state || death.state === 'alive');
   if (!document.getElementById('bossFocusCss')) {
     const s = document.createElement('style'); s.id = 'bossFocusCss'; s.textContent = FADE_CSS; document.head.appendChild(s);

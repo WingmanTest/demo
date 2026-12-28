@@ -81,6 +81,7 @@ for (const k of Object.keys(ITEMS)) { const pk = getItemPerk(k); if (pk) ITEMS[k
 export { getItemPerk };
 export const getItem = (id) => ITEMS[id] || null;
 
+const STARTING_BAG_SLOTS = 30;
 const fresh = () => ({ v: 1, level: 1, xp: 0, copper: 0, inv: {}, equipment: { weapon: 'otis_sword' }, buffs: [], migrated: false });
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const int = (n, d = 0) => (Number.isFinite(+n) ? Math.floor(+n) : d);
@@ -98,7 +99,14 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
   } else {
     migrateLegacy();
   }
+  // Each stored ID occupies one slot, regardless of quantity. Worn gear lives separately.
+  function getBagLoad(used = Object.keys(st.inv).length) {
+    const capacity = STARTING_BAG_SLOTS;
+    const over = Math.max(0, used - capacity);
+    return { used, capacity, over, encumbered: over > 0 };
+  }
   sanitize();
+  if (player) player.encumbered = getBagLoad().encumbered;
   const save = () => write(SAVE_KEY, st);
 
   // One-time migration: players who earned copper / items / gear on the Corrick road before the RPG engine existed.
@@ -166,13 +174,15 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
   function changed(reason, extra) {
     stats = computeStats(); save();
     const snap = getSnapshot(); snap.reason = reason; if (extra) Object.assign(snap, extra);
+    if (player) player.encumbered = snap.bag.encumbered;
     bus.emit('rpg:change', snap);
     for (const fn of listeners) { try { fn(snap); } catch (e) { console.warn('[rpg] listener', e); } }
   }
   function getSnapshot() {
+    const inventory = getInventory();
     return {
       level: st.level, xp: st.xp, xpToNext: xpToNext(st.level), maxLevel: MAX_LEVEL, copper: st.copper, coin: splitCoin(st.copper),
-      stats: clone(stats.total), statBreakdown: clone(stats), equipment: clone(st.equipment), inventory: getInventory(),
+      stats: clone(stats.total), statBreakdown: clone(stats), equipment: clone(st.equipment), inventory, bag: getBagLoad(inventory.length),
       buffs: clone(st.buffs), hp: player ? player.hp : null, playerMaxHp: player ? player.maxHp : null,
     };
   }
@@ -331,7 +341,7 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
   return {
     addXp, splitCoin, formatCoin, formatCoinHtml, addCoin, addLootCoin, spendCoin, canAfford, setWorldBuffStats, setRewardMultipliers, getRewardMultipliers: () => Object.assign({}, rewardMul),
     setPartyXpMul: (m) => { partyXpMul = m > 0 ? m : 1; return partyXpMul; }, getPartyXpMul: () => partyXpMul,
-    addItem, removeItem, getCount, owns, useItem, getInventory, giveGear,
+    addItem, removeItem, getCount, owns, useItem, getInventory, getBagLoad, giveGear,
     equip, unequip, getEquipment, addBuff, removeBuff,
     // Preview through the same perk, buff and cap calculation without writing a save.
     previewEquip(id) {

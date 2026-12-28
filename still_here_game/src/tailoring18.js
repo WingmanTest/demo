@@ -31,19 +31,19 @@ const {sin,cos,PI}=Math;
 const leather=0x593428,brass=0xd8a960,ink=0x2b2125,flax=0xd7bb8d,iron=0x586473;
 const local={
  // Ground cloth, second layer, binding, hair.
- mill_watch:[0x3e4651,0x813926,0xd39c50,0x6a4127],
+ mill_watch:[0x3e4651,0x943d2e,0xc4914f,0x6a4127],
  estate_scout:[0x483947,0x5e2937,0xb59073,0x38272a],
  overlook_scout:[0x344342,0x456458,0xb59b65,0x955737],
- rusk:[0x333042,0x484263,0xc98d48,0x242131],
+ rusk:[0x333042,0x544366,0xc59358,0x242131],
  roadside_guard:[0x344743,0x426758,0xb6ad88,0x523624],
- town_watchman:[0x303848,0x36475d,0xd0a15c,0x322731],
+ town_watchman:[0x303848,0x354d64,0xbf9862,0x322731],
  wagon_guard:[0x493137,0x783a32,0xc79361,0x513a36],
  farm_elder:[0x483437,0x734334,0xc29a58,0xb6a28b],
- town_mill_hand:[0x4c5356,0xab8151,0xdac39b,0x49352c],
- field_hand:[0x495439,0xab7842,0xf2ce87,0x9f462a],
- farm_peddler:[0x24484a,0x49737b,0xcda651,0x493633],
+ town_mill_hand:[0x44434c,0xb8a47b,0xdac39b,0x49352c],
+ field_hand:[0x45503c,0x966039,0xd4b077,0x9f462a],
+ farm_peddler:[0x1c3234,0x31716b,0xcda651,0x493633],
  mabry:[0x414537,0x4b6450,0xc3b47a,0xb6b0a1],
- market_factor:[0x5d2934,0x853444,0xdca95e,0x443536],
+ market_factor:[0x3b222d,0x823342,0xdca95e,0x443536],
  keeper:[0x692e39,0xaa774c,0xe0bc79,0x643327],
  courier:[0x303b45,0x7b3a2e,0xcf9864,0x483734],
  orchard:[0x3f5237,0x79432d,0xcc9047,0x6f4034],
@@ -128,6 +128,16 @@ function stitch(src,skip,paint){
       if(a!=null)bridge(a,b,i,k);a=i;b=k;
     }
   }
+  // Folded, tapered cloth in bind space. Each row has two outer corners
+  // and a raised centre crease. The hem can be cut on a diagonal.
+  function fold(j,rows){
+    let last;
+    for(const [y,x,z,w,c,slope=0,ridge=8] of rows){
+      const row=[point(j,c,x-w,y-slope,z,.74),point(j,c,x,y,z+ridge,1.14),point(j,c,x+w,y+slope,z,.91)];
+      if(last)for(let i=0;i<2;i++)bridge(row[i],row[i+1],last[i],last[i+1]);
+      last=row;
+    }
+  }
   function finish(){
     const g=new T.BufferGeometry(),size=base+extra.length;
     for(const [name,attr] of Object.entries(src.attributes)){
@@ -179,7 +189,7 @@ function stitch(src,skip,paint){
     g.setIndex(indices);
     return g;
   }
-  return {rod,drape,tape,finish};
+  return {rod,drape,tape,fold,finish};
 }
 
 export function fitHearth(m,role,id=role,variant=-1,dye){
@@ -189,10 +199,16 @@ export function fitHearth(m,role,id=role,variant=-1,dye){
   const shirt=dye&&!smith?dye:base,edge=worker?clothColors[variant%7]:layer;
   const locks=worker?skinHair[variant%7]:hair;
   const sentry=role==='soldier',rusk=id==='rusk',hurn=id==='mill_watch',herb=role==='herbalist';
-  const clerk=['elder','mill','miller','courier'].includes(role);
+  // Classify by job, not by body template. Rusk and Hurn both use the scout rig.
+  const trade=rusk||id==='farm_peddler'||role==='trader';
+  const apron=smith||['baker','orchard','dyer','field','mill','miller'].includes(role);
   const plated=sentry||hurn,scout=role==='scout';
-  const skirt=['keeper','baker','field','dyer','herbalist','trader'].includes(role);
   const skip=[...(kit[role]||[])];
+  // Strip the old cap, apron, hem and covered fasteners. Retain the original belts.
+  if(role==='trader')skip.push([1648,1767],[390,491]);
+  if(['baker','orchard','dyer','keeper'].includes(role))skip.push([396,497],[681,837],[877,1033]);
+  if(['baker','dyer','keeper'].includes(role))skip.push([1034,1121]);
+  if(herb||role==='field')skip.push(herb?[470,489]:[455,474]);
   if(herb)skip.push([1026,1060],[1317,1396]);
   if(role==='dyer')skip.push([3221,3322],[3816,3935]);
   if(role==='baker')skip.push([3714,3833]);
@@ -202,13 +218,20 @@ export function fitHearth(m,role,id=role,variant=-1,dye){
   if(smith)skip.push([3555,3688]);
   if(rusk)skip.push([785,791],[803,825]);
   if(id==='estate_scout')skip.push([810,825]);
-  const {rod,drape,tape,finish}=stitch(src,skip,(a,i)=>{
+  const {rod,drape,tape,fold,finish}=stitch(src,skip,(a,i)=>{
     const p=a.position,x=p.getX(i),y=p.getY(i),z=p.getZ(i),j=a.skinIndex.getX(i),b=a.color;
     const luminosity=b.getX(i)*.26+b.getY(i)*.6+b.getZ(i)*.14;
     const tint=(hex,k)=>{
       color.setHex(hex).multiplyScalar(Math.max(.2,Math.min(k,1.65)));
       b.setXYZ(i,Math.min(1,color.r),Math.min(1,color.g),Math.min(1,color.b));
     };
+    // The trader's old headwear had a dark band baked into the rear skull.
+    if(role==='trader'&&i>=1142&&i<=1591&&z<-.064&&luminosity<.17){
+      tint(0xbda986,.94);return;
+    }
+    if(rusk&&i>=210&&i<=254){
+      tint(shirt,.65+luminosity);return;
+    }
     if(scout&&((i>=771&&i<=777)||(i>=792&&i<=798))){tint(0xcebcaa,.81);return;}
     if(rusk&&((j===4&&i<860)||j===3||j===13||j===16||i>=1047&&i<=1059)&&b.getX(i)>b.getY(i)*1.35&&b.getX(i)>.09){
       tint(0x606d97,.56+luminosity*1.95);return;
@@ -233,8 +256,7 @@ export function fitHearth(m,role,id=role,variant=-1,dye){
       if((j===12||j===15)&&b.getX(i)>b.getY(i)*1.65&&luminosity>.11)return;
       const sleeve=j>=11;
       if(sleeve&&z>.25&&b.getX(i)>b.getY(i)*1.6)return;
-      if((skirt||role==='orchard')&&i>=396&&i<=497&&counts[role]>3000)tint(edge,luminosity*2.2+.6);
-      else if(j===1&&y>.924&&y<1.028)tint(luminosity>.12?brass:leather,.61+luminosity*2);
+      if(j===1&&y>.924&&y<1.028)tint(luminosity>.12?brass:leather,.61+luminosity*2);
       else if(sleeve&&z>.1&&y<1.13)tint(smith||plated?leather:trim,.62+luminosity*1.8);
       else if(luminosity<.24)tint(shirt,(j===1?.45:.7)+luminosity*2.1+.12*cos(x*51+z*27));
     }
@@ -257,76 +279,123 @@ export function fitHearth(m,role,id=role,variant=-1,dye){
       [bottom+35,278,248,25,hem,slant,25],[bottom+24,278,248,25,hem,slant,25],
       [bottom,278,249,25,c,slant,25]],8,-w,w*2);
   }
-  function wrap(c,drop,slope=0){
-    drape(2,[[1430,114,114,5,c],[1400,213,171,0,c,0,23],[1356,336,217,2,c,slope*.14,55],
-      [1259,359,221,4,c,slope,drop],[1243,360,222,4,trim,slope,drop],
-      [1227,359,222,4,c,slope,drop]],16);
-    drape(2,[[1450,124,124,6,c,14,21],[1406,158,163,4,c,-6,32],[1383,188,180,0,c,6,60]]);
-    // Offset fold over the shoulder, with a narrow binding.
-    drape(2,[[1418,164,158,8,c,-9,24],[1378,281,219,8,c,-23,52],
-      [1363,309,228,9,trim,-24,57],[1346,325,232,8,c,-25,62]],16);
-    pin(slope<0?103:-103,1308,244);
+  // Open necklines leave room for hair, chins and talking poses.
+  function scarf(c,fall,slant){
+    drape(2,[[1413,109,112,5,c],[1386,178,162,4,c,slant*.25,18],
+      [1340,231,194,3,c,slant,fall],[1324,234,196,3,c,slant,fall],
+      [1314,233,195,3,trim,slant,fall]],10);
+  }
+  function sash(c){
+    drape(1,[[1019,226,186,7,c,6],[978,233,198,9,c,-16],
+      [954,236,199,10,trim,-18],[944,232,197,9,c,-18]],12);
   }
   if(plated){
+    // Blackened steel, a divided tabard and the two facing chevrons of the watch.
     const s=id==='roadside_guard'?-1:1;
-    panel(938,hurn?585:493,edge,hurn?.48:.64,0,trim);
-    sling(-s);
-    wrap(edge,hurn?63:108,s*(hurn?79:39));
-    // Lamellar shoulder plates sit on the cape. Besset has a single heavier side.
-    for(const side of hurn?[s]:[-1,1]){
-      const x=side*295;
+    const steel=0x424957;
+    drape(2,[[1387,142,110,2,steel],[1312,264,175,7,iron,0,16],
+      [1204,256,192,5,steel,0,32],[1116,233,189,4,steel,0,48],
+      [1102,232,188,4,trim,0,48],[1023,216,177,5,ink,0,12]],12);
+    for(const side of [-1,1]){
+      fold(1,[[953,side*67,185,68,edge],[712,side*78,214,72,edge,0,18],
+        [hurn?569:489,side*85,238,72,edge,-side*44],[hurn?548:468,side*85,239,72,trim,-side*44],
+        [hurn?532:452,side*85,238,72,edge,-side*44]]);
+      if(!hurn)tape(2,trim,[[side*135,1270,166],[side*78,1224,191],[0,1188,205]],11,true);
+    }
+    scarf(edge,hurn?67:39,hurn?-38:14*s);
+    for(const side of hurn?[1]:[-1,1]){
       for(let i=0;i<(hurn?3:2);i++){
-        const y=1341-i*62,dx=x+side*i*12;
-        drape(2,[[y+40,49,93,12,iron,0,0,dx],[y,98,167,6,iron,0,0,dx],
-         [y-26,116,182,4,0x39404a,0,0,dx],[y-38,119,185,4,trim,0,0,dx]],8);
+        const y=1344-i*61,x=side*(265+12*i);
+        drape(2,[[y+58,1,1,6,iron,0,0,x],[y+51,54,86,6,iron,0,0,x],[y+12,108,157,6,iron,0,0,x],
+          [y-32,128,170,6,steel,0,0,x],[y-47,129,171,6,trim,0,0,x]],8);
       }
     }
     if(hurn){
-      // The brass split wheel hangs below the Millrun watch sash.
+      // A rust half-cloak opposite Besset's layered pauldron.
+      drape(2,[[1395,152,129,-8,edge],[1333,344,187,-8,edge],
+        [1080,384,228,-12,edge,-114],[1064,386,229,-12,trim,-114]],9,-3.48,2.22);
+      fold(2,[[1385,-163,67,59,edge],[1311,-163,177,65,edge],
+        [1180,-105,206,57,edge,45],[1035,-13,195,52,edge,35]]);
+      pin(-146,1294,202);
       rod(1,brass,[0,781,244],[0,781,255],58,56,8);
       rod(1,ink,[0,781,256],[0,781,260],41,39,8);
-      for(const s of [-1,1])tape(1,brass,[[s*34,821,262],[-s*34,741,262]],7);
+      for(const x of [-34,34])tape(1,brass,[[x,821,262],[-x,741,262]],7);
+    }else pin(0,1184,220);
+  }else if(trade){
+    // The cart, the farm stall and the market share a gold-edged open coat.
+    drape(2,[[1390,144,144,7,shirt],[1280,191,184,7,shirt],[1044,172,175,5,shirt]],6,-.74,1.48);
+    const hem=rusk?544:id==='farm_peddler'?377:265;
+    drape(2,[[1420,116,104,0,edge],[1412,172,148,0,trim],
+      [1388,177,156,0,edge],[1300,315,186,0,edge],[1282,319,188,0,trim]],12,.88,2*PI-1.76);
+    for(const side of [-1,1]){
+      fold(2,[[1400,side*113,87,36,edge,side*22],[1320,side*148,162,62,edge,side*27],
+        [1276,side*122,176,50,trim,side*26],[1262,side*119,178,50,edge,side*26],
+        [1170,side*73,194,41,edge,side*29],[1030,side*39,184,24,edge,side*22]]);
+      const start=side===1?.07:-1.68;
+      drape(1,[[982,225,195,16,edge],[738,279,243,13,edge],
+        [hem+45,317,279,17,edge,0,-51],[hem+27,318,280,17,trim,0,-51],
+        [hem,318,280,17,edge,0,-51]],5,start,1.61);
+      tape(1,trim,[[side*25,907,223],[side*26,740,263],[side*30,hem+68,302]],6);
     }
-  }else if(scout||herb||role==='elder'||role==='courier'){
-    sling(rusk?-1:1);
-    wrap(edge,rusk?12:herb?64:128,id==='estate_scout'?-94:rusk?42:78);
-    if(scout||herb)panel(930,herb?425:564,edge,rusk?.54:.86,herb?-71:74);
-  }else if(smith){
-    panel(958,448,edge,1.01,-12,0x45251e);
-    drape(2,[[1310,181,176,24,leather],[1269,191,186,21,edge],[1014,228,184,17,leather]],8,-.91,1.82);
-    for(const s of [-1,1]){
-      tape(2,leather,[[s*104,1292,171],[s*157,1350,132],[s*170,1388,-21],[0,1204,-183],[-s*165,997,-123]],20);
-      rod(2,brass,[s*104,1282,161],[s*104,1282,192],12);
-      rod(1,iron,[s*158,746,213],[s*158,923,174],10);
+    sash(leather);pin(0,1148,211);
+    rod(1,leather,[-189,743,162],[-183,891,152],72,86,7,.65);
+    rod(1,ink,[-183,891,152],[-171,959,139],89,58,7,.67);
+    rod(1,trim,[-183,860,210],[-183,860,221],21,18,4);
+  }else if(apron){
+    // Separate waist and chest sections so the lower apron moves with the hips.
+    const field=role==='field',fruit=role==='orchard',dyer=role==='dyer';
+    const cloth=smith?0x593428:edge;
+    const tied=worker&&[2,6,8,11,13].includes(variant);
+    const length=smith?444:fruit?633:role==='mill'||role==='miller'?529:field?470:dyer?383:326;
+    const bias=worker?(variant%3-1)*39:field?-56:dyer?60:-12;
+    const binding=smith?0x2d2424:dyer?0xb68152:leather;
+    panel(961,length,cloth,fruit?.9:1.05,bias,binding);
+    if(tied){
+      sash(binding);
+      sling(variant%2?1:-1,cloth);
+    }else{
+      drape(2,[[1296,157,176,19,binding],[1266,170,183,19,cloth],
+        [1181,186,186,18,cloth],[1000,219,181,13,cloth]],6,-.91,1.82);
+      for(const side of [-1,1]){
+        tape(2,binding,[[side*99,1282,181],[side*144,1352,132],[side*161,1381,-21],
+          [0,1204,-183],[-side*157,997,-116]],21);
+        rod(2,brass,[side*102,1276,171],[side*102,1276,185],14,13,5);
+      }
     }
-    tape(1,leather,[[-143,805,195],[0,777,251],[143,801,195]],39,true);
-  }else if(clerk||role==='carter'){
-    sling(role==='mill'?-1:1);
-    drape(2,[[1433,108,109,7,edge],[1368,177,161,0,edge,28,35],
-      [1323,228,193,0,edge,-24,78],[1308,226,195,0,trim,-24,78]]);
-    pin(56,1294,202);
-    if(role!=='carter')panel(925,582,edge,.75,38);
-  }else if(role==='trader'){
-    drape(1,[[1010,233,191,7,trim],[974,245,196,7,edge],[902,239,199,8,edge,-18]]);
-    panel(909,386,edge,.51,-13);
-    pin(0,1243,227);
+    const pocket=tied?leather:binding;
+    fold(1,[[885,0,210,108,pocket,-8,26],[858,0,217,108,pocket,-8,26],
+      [846,0,223,110,tied?binding:cloth,-8,26],[731,0,243,108,cloth,-8,22],
+      [711,0,245,92,pocket,-8,23]]);
+    if(smith)for(const x of [-81,-41])rod(1,iron,[x,849,224],[x-19,949,208],10);
+    if(field||role==='mill'||(dyer&&!tied))scarf(field?0x783e2e:dyer?shirt:0x675544,37,19);
+    if(dyer)for(let i=0;i<3;i++){
+      const x=85+i*28;
+      rod(1,[flax,shirt,trim][i],[x,916,181],[x+18,671+i*27,245-i*17],17,24,5,.58);
+    }
   }else{
-    const fruit=role==='orchard',field=role==='field',bake=role==='baker';
-    const cut=worker?(variant%3-1)*37:0;
-    panel(946,fruit?606:field?477:330,edge,bake?1.08:.93,cut+(role==='dyer'?58:0));
-    if(field||role==='dyer')wrap(field?edge:shirt,32,-44);
-    else{
-      for(const s of [-1,1]){
-        tape(2,edge,[[s*166,1351,92],[s*141,1273,156],[s*78,1184,188],[s*87,1022,181]],27);
-        rod(2,trim,[s*103,1226,180],[s*103,1226,195],12);
+    // Town woollens. Travellers have a longer cut on the weather side.
+    const travel=scout||role==='courier',elder=role==='elder',keeper=role==='keeper';
+    const sign=id==='estate_scout'||role==='courier'?-1:1;
+    if(!keeper)sling(sign);
+    if(keeper){
+      sash(edge);
+      for(const side of [-1,1]){
+        fold(2,[[1370,side*146,103,42,edge],[1266,side*121,174,58,edge],
+          [1044,side*77,174,59,edge],[1000,side*74,175,57,leather]]);
       }
+      panel(932,variant===5?426:332,edge,.67,-29,trim);
+    }else if(herb||scout)panel(929,herb?417:579,edge,.68,sign*74);
+    if(travel||elder||herb){
+      drape(2,[[1394,153,137,0,edge],[1331,306,190,0,edge,sign*28,32],
+        [travel?1130:1195,338,213,1,edge,sign*(travel?118:58),36],
+        [travel?1111:1176,339,214,1,trim,sign*(travel?118:58),36]],
+        12,sign===1?.69:-3.48,2.79);
     }
-    if(role==='keeper'||role==='dyer'){
-      for(let i=0;i<3;i++){
-        const x=85+i*28;
-        rod(1,[flax,shirt,trim][i],[x,916,181],[x+18,671+i*27,245-i*17],17,24,5,.58);
-      }
-    }
+    scarf(elder?0x997954:herb?0x73835e:edge,travel?103:61,-sign*37);
+    fold(2,[[1364,sign*91,174,57,edge],[1271,sign*135,164,48,edge],
+      [1131,sign*149,161,45,edge,-sign*19],[1112,sign*149,162,45,trim,-sign*19],
+      [1066,sign*154,158,44,edge,-sign*25]]);
+    pin(sign*117,1305,198);
   }
   // Cargo moves with the original fingers and basket, including on walking rigs.
   function vial(j,x,y,z,c){
@@ -403,4 +472,5 @@ export function fitHearth(m,role,id=role,variant=-1,dye){
   }
   m.geometry=finish();
   m.userData.hearth18=id;
+  m.userData.outfit=plated?'watch':trade?'merchant':apron?'worker':'civilian';
 }

@@ -1,9 +1,10 @@
-import {createStances} from './rest.js?v=19';
+import {contactDistance,grip,shaft} from './weaponScale.js?v=22carry';
+import {createStances} from './rest.js?v=22carry';
 import * as T from 'three';
 import {bus} from 'sh/events';
 import masks from './groups.js';
 import {wearsHide,showPart} from './forms.js?v=19';
-import {fittings,weather} from './forge19.js?v=1';
+import {fittings,weather} from './forge19.js?v=22carry';
 import {outfit,pack,unpack} from './appearance19.js?v=1';
 
 // Share the expensive attributes. Each rig owns its triangle index.
@@ -87,9 +88,8 @@ export function fitWorld(model,rpg,skills,gfx){
    // Weapon art and the Phase 15 swing ribbon use the same socket.
    const skin=rig.inner.getObjectByName('Hammer').skeleton;
    const inv=skin.boneInverses[skin.bones.indexOf(rig.inner.getObjectByName('hammer'))];
-   const shaft=new T.Vector3(.177,.098,.98).normalize();
-   const reach={otis_sword:1.09,grist_iron_knife:.69,peatcutter_axe:.66,
-     cairnbreaker_maul:.89,houndbane_pike:1.15,mirefang_spear:1.17,barrowhand_pike:1.19};
+   const contact={otis_sword:1090,grist_iron_knife:690,peatcutter_axe:660,
+     cairnbreaker_maul:940,houndbane_pike:1150,mirefang_spear:1170,barrowhand_pike:1190};
    rig.mats.push(hide,mat);
    rig.carry=carryPose(rig,poses);
    rig.dress=eq=>{
@@ -98,8 +98,8 @@ export function fitWorld(model,rpg,skills,gfx){
      rig.weapon=eq.weapon||'';
      if(old!==rig.weapon){
        rig.carry.draw();
-       const d=reach[rig.weapon];
-       rig.edge19=d?new T.Vector3(-.264,.917,.033).addScaledVector(shaft,d).applyMatrix4(inv):null;
+       const d=contact[rig.weapon];
+       rig.edge19=d?grip.clone().addScaledVector(shaft,contactDistance(rig.weapon,d)).applyMatrix4(inv):null;
      }
    };
  }
@@ -147,15 +147,14 @@ function carryPose(model,poses){
  const sheath=root.getObjectByName('Fittings19').userData.sheath;
  const spine=root.getObjectByName('spine_03'),socket=links[4].bone;
  const inv=b=>skin.boneInverses[skin.bones.indexOf(b)];
- const shaft=new T.Vector3(.177,.098,.98).normalize();
  function rack(x,y,z,dx,dy){
    const rot=new T.Quaternion().setFromUnitVectors(shaft,new T.Vector3(dx,dy,0).normalize());
-   const point=new T.Vector3(x,y,z).sub(new T.Vector3(-.264,.917,.033).applyQuaternion(rot));
+   const point=new T.Vector3(x,y,z).sub(grip.clone().applyQuaternion(rot));
    return new T.Matrix4().makeRotationFromQuaternion(rot).setPosition(point)
      .multiply(inv(socket).clone().invert()).premultiply(inv(spine));
  }
  const sword=rack(.285,1.65,-.294,-.48,-.88),pole=rack(-.04,1.053,-.303,.49,.87);
- const maul=rack(-.175,1.019,-.354,.49,.87),axe=rack(-.15,1.065,-.292,.53,.85);
+ const axe=rack(-.15,1.065,-.292,.53,.85);
  const toLocal=new T.Matrix4(),p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3();
  let weight=0,applied=false,cooldown=0,stow=0;
  return {
@@ -163,16 +162,18 @@ function carryPose(model,poses){
    draw(){cooldown=5;stow=0;sheath(false)},
    before(dt,casting){
      applied=false;
+     // The original idle, walk and run clips already carry a heavy hammer
+     // over the right shoulder. Leave the arm and weapon socket untouched.
+     const item=model.weapon;
+     if(item==='hammer'||item==='cairnbreaker_maul'){weight=0;return}
      const clip=model.animator.current;
      const free=clip==='Idle_ShoulderHammer'||clip==='Walk'||clip==='Run';
      if(!free||casting){weight=0;this.draw();return}
      cooldown=Math.max(0,cooldown-dt);
-     const item=model.weapon;
      stow=item&&!cooldown?Math.min(1,stow+dt*3.6):0;
      const lifted=stow*stow*(3-2*stow);
      sheath(stow>.74);
-     weight=T.MathUtils.damp(weight,item==='hammer'?lifted:1,16,dt);
-     if(weight<.001&&!lifted)return;
+     weight=T.MathUtils.damp(weight,1,16,dt);
      applied=true;
      const polearm=item.endsWith('_pike')||item.endsWith('_spear');
      const target=item==='otis_sword'?poses.long:polearm?poses.pole:poses.short;
@@ -182,7 +183,7 @@ function carryPose(model,poses){
      }
      if(lifted){
        const store=item==='otis_sword'||item==='grist_iron_knife'?sword:
-         item==='peatcutter_axe'?axe:item==='hammer'||item==='cairnbreaker_maul'?maul:pole;
+         item==='peatcutter_axe'?axe:pole;
        socket.parent.updateWorldMatrix(true,false);spine.updateWorldMatrix(true,false);
        toLocal.copy(socket.parent.matrixWorld).invert().multiply(spine.matrixWorld).multiply(store).decompose(p,q,s);
        socket.position.lerp(p,lifted);socket.quaternion.slerp(q,lifted);

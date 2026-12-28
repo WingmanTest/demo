@@ -68,7 +68,7 @@ export class Targeting {
     const dx = f.x - p.x, dz = f.z - p.z, d = Math.max(0, Math.hypot(dx, dz) - f.radius);
     p.yaw = yawOf(dx, dz);
     let closed = false;
-    if (d > reach * 0.85 && d <= reach + (gapClose === undefined ? T.gapClose : gapClose)) { p.impulse(Math.max(0, d - reach * T.closeTo), dx, dz); closed = true; }
+    if (!p.encumbered && d > reach * 0.85 && d <= reach + (gapClose === undefined ? T.gapClose : gapClose)) { p.impulse(Math.max(0, d - reach * T.closeTo), dx, dz); closed = true; }
     return { target: f, d, inReach: d <= reach * 0.85, closed };
   }
 }
