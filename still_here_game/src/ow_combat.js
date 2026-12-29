@@ -1,8 +1,13 @@
+import {spread,walkPack,wildStep,clearWild,tint} from './wild39.js?v=39';
+import {paintWild,warnings} from './wildArt39.js?v=39';
+import {roadfolk,settleRoads,warningFor,beginSwing,misses} from './roadfolk38.js?v=38';
+import {roadRenderer} from './roadArt38.js?v=39';
+import {orlainFields} from './field37.js?v=37';
 import {caveAt,ledge,confine} from './caveRoutes.js?v=32';
 
 import {bondGeometry} from './hazards15.js?v=2ward';
 import { burdenPresentation } from './burden15.js?v=3focus';
-import { dressRoad } from './encounter15.js?v=21crowd';
+import { dressRoad } from './encounter15.js?v=39';
 // Still Here open-world combat, skills & loot loop (open world only, ?world=1). Self-contained in this module so Astra's
 // Phase 15 (enemy models, animations, combat VFX) and Phase 20 (HUD, inventory, equipment, menus) can replace the placeholder
 // silhouettes, nameplates and floating combat text through the hooks documented in /workspace/still_here/docs/ow_combat_api.md.
@@ -24,7 +29,7 @@ export const ROAD_X = -650;
 export const SAFE_SPOTS = getAllSafeSpots();
 
 // ---------- enemy kinds (merged from sh/zone_templates) ----------
-export const KINDS = getMergedEnemyKinds();
+export const KINDS = {...getMergedEnemyKinds(),...roadfolk};
 
 // Coin drops by level (copper units), approved Z1 Lv 1-5 sheet + Z2 Lv 6+ progression.
 // Copper and silver only, never direct gold.
@@ -39,6 +44,9 @@ export function copperRangeFor(level) {
 
 // ---------- camps (data-driven from sh/zone_templates: 16 Z1 Corrick packs + Z2 handoff packs) ----------
 export const CAMPS = getAllCamps();
+export const FIELDS = orlainFields(CAMPS, SAFE_SPOTS);
+settleRoads(FIELDS.packs);
+spread(FIELDS,CAMPS,KINDS);
 
 const BASIC_CD = 0.45;          // basic attack cadence (matches the swing animation)
 const SKILL_REACH = 4.4;        // single-target skill reach (edge distance)
@@ -51,6 +59,8 @@ const TELEGRAPH = 0.6;
 export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, foes, targeting, input, death = null }) {
   const listeners = new Map();
   const renderers = new Map();
+  const humanRig=roadRenderer(gfx,player,level);
+  let humanoidsReady=false;
   const emit = (ev, data) => {
     for (const fn of listeners.get(ev) || []) { try { fn(data); } catch (e) { console.warn('[ow combat] listener', ev, e); } }
     try { bus.emit('owCombat:' + ev, data); } catch (e) { /* ignore */ }
@@ -58,6 +68,8 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   const on = (ev, fn) => { if (!listeners.has(ev)) listeners.set(ev, []); listeners.get(ev).push(fn); return () => { const a = listeners.get(ev) || []; const i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); }; };
 
   const root = new THREE.Group(); root.name = 'ow_combat'; gfx.scene.add(root);
+  paintWild(gfx,player,renderers);
+  const signals=warnings(gfx,level,player,root);
   const gy = (x, z) => level.terrainY(x, z);
   const rnd = (a, b) => a + Math.random() * (b - a);
   const ri = (a, b) => Math.floor(rnd(a, b + 1));
@@ -120,7 +132,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (fn) { try { r = fn(e, { THREE, gfx, level }); } catch (err) { console.warn('[ow combat] renderer failed for', e.kind, err); r = null; } }
     if (r && r.isObject3D) r = { object: r };
     if (!r || !r.object) {
-      r = e.def.shape === 'pill' ? placeholderPill(e) : (e.def.shape === 'prowler' ? placeholderProwler(e) : placeholderHound(e));
+      r = e.def.human || e.def.shape === 'pill' ? placeholderPill(e) : (e.def.shape === 'prowler' ? placeholderProwler(e) : placeholderHound(e));
       r.placeholder = true;
     }
     return r;
@@ -147,14 +159,14 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   // ---------- enemies ----------
   const enemies = [];
   let uid = 1;
-  function makeEnemy(camp, kind, level, ox, oz) {
+  function makeEnemy(camp, kind, level, ox, oz, fieldKey=0) {
     const def = KINDS[kind], n = level - 1;
     const e = {
-      id: 'ow_' + camp.id + '_' + (uid++), idx: enemies.length, owEnemy: true, camp: camp.id, kind, name: def.name, level, def,
+      fieldKey, id: fieldKey ? 'ow_field_'+fieldKey : 'ow_' + camp.id + '_' + (uid++), idx: enemies.length, owEnemy: true, camp: camp.id, kind, name: def.name, level, def,
       maxHp: Math.round(def.hp + def.hpPerLv * n), hp: 0, attack: def.attack + def.atkPerLv * n, defense: Math.round(def.defense + def.defPerLv * n),
       xpReward: Math.round(def.xp + def.xpPerLv * n), copperRange: copperRangeFor(level), lootTable: def.loot,
       home: { x: camp.x + ox, z: camp.z + oz }, x: camp.x + ox, z: camp.z + oz, yaw: Math.random() * 6.28,
-      aggroRadius: level <= 2 ? 11 : 12.5, leashRadius: 28, attackRange: 2.6,
+      aggroRadius: level <= 2 ? 11 : 12.5, leashRadius: 28, attackRange: def.reach || 2.6,
       radius: def.radius * def.scale, height: def.height * def.scale,
       state: 'idle', targetable: true, awake: false, alive: true, deadT: 0, respawnIn: (def.respawnDelay || 25) + rnd(0, 4), atkCd: rnd(0.2, 1), windup: 0,
       wanderT: rnd(1, 4), wanderTo: null, moving: false, kx: 0, kz: 0, engagedT: 0, hitFlash: 0, respawnDelay: def.respawnDelay || 25,
@@ -162,6 +174,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       contrib: new Set(), tgtNr: 0, nx: null, nz: 0, nyaw: 0, tags: '',
       duoGroup: def.duoGroup || null, duoRole: def.duoRole || null, kitCd: rnd(2.2, 4.2), kitStep: 0, chan: null, ambushDone: false, lungeT: 0, lungeVx: 0, lungeVz: 0, flankDir: Math.random() < 0.5 ? 1 : -1, flankT: rnd(1.5, 3.0),
     };
+    if(camp.travel)e.team={...camp.travel,next:0};
     const cave=caveAt(e.x,e.z);
     if (cave) {
       e.inDeep=cave;
@@ -171,8 +184,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
         e.name=camp.guardian;
         e.maxHp=Math.round(e.maxHp*2.1);
         e.xpReward*=2;
-        e.height*=1.52;
-        e.radius*=1.52;
+        e.next39=.7;
         e.attackRange+=.45;
         e.guardian=true;
       }
@@ -251,6 +263,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     const i = enemies.findIndex((x) => x.id === id);
     if (i < 0) return false;
     const e = enemies[i];
+    signals.remove(e);
     if (e.group) {
       root.remove(e.group);
       try { e.tele?.geometry?.dispose(); } catch (err) {}
@@ -261,6 +274,53 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     enemies.splice(i, 1);
     for (let k = i; k < enemies.length; k++) enemies[k].idx = k;
     return true;
+  }
+  // The host streams the union of player neighborhoods. Field IDs never
+  // depend on activation order or shift the original snapshot slots.
+  const active=new Map(), fieldBase=10000;
+  function wireId(e){
+    if(e.fieldKey)return e.fieldKey;
+    let id=e.idx;
+    for(const m of active.values())if(m.idx<e.idx)id--;
+    return id;
+  }
+  function byWire(id){
+    if(id>=fieldBase)return active.get(id);
+    let n=0;
+    for(const m of enemies)if(!m.fieldKey && n++===id)return m;
+  }
+  function activate(key){
+    if(active.has(key))return active.get(key);
+    const camp=FIELDS.packs[Math.floor((key-fieldBase)/4)];
+    const member=camp?.members[key%4];
+    if(!member)return;
+    const m=makeEnemy(camp,...member,key);
+    makePlate(m);
+    active.set(key,m);
+    return m;
+  }
+  function retire(m){
+    if(targeting?.current===m){targeting.current=null;targeting.locked=false;}
+    conditions.clear(m.id);
+    skills?.clearEffects(m.id);
+    active.delete(m.fieldKey);
+    removeDynamicEnemy(m.id);
+  }
+  let scanIn=0,lastX=Infinity,lastZ=Infinity;
+  function streamFields(dt,others){
+    scanIn-=dt;
+    if(scanIn>0 && (player.x-lastX)**2+(player.z-lastZ)**2<100)return;
+    scanIn=.35;lastX=player.x;lastZ=player.z;
+    const near=[player];
+    if(net.h?.online())for(const r of others)if(r.have)near.push(r);
+    // Hold dead packs until their normal respawn, even across fast travel.
+    for(const m of active.values()){
+      if(!m.alive||m.state!=='idle'||m.hp<m.maxHp)continue;
+      if(near.every(q=>(m.home.x-q.x)**2+(m.home.z-q.z)**2>92**2))retire(m);
+    }
+    for(const q of near)FIELDS.around(q.x,q.z,66,c=>{
+      c.members.forEach((_,i)=>activate(fieldBase+4*c.field+i));
+    });
   }
   const fcts = [];
   function fct(x, y, z, text, cls, follow) {
@@ -396,7 +456,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (player && player.worldBuffDmgMul && player.worldBuffDmgMul !== 1 && dmg > 0 && o.source !== 'remote') dmg = Math.max(1, Math.round(dmg * player.worldBuffDmgMul));   // Ironbloom Fury (ow_shrines.js)
     if (o.source === 'skill' && isInterruptSkill(o.skillId) && e.chan && e.chan.interruptable) interruptEnemy(e);
     if (!isAuth()) {   // replica: the master applies it; show the number right away
-      net.hitsSent++; net.h.send({ k: 'ow_hit', f: e.idx, d: dmg, c: o.crit ? 1 : 0, s: o.cls || '', y: o.dy || 0, p: o.pre ? 1 : 0 }, 'master');
+      net.hitsSent++; net.h.send({ k: 'ow_hit', f: wireId(e), d: dmg, c: o.crit ? 1 : 0, s: o.cls || '', y: o.dy || 0, p: o.pre ? 1 : 0 }, 'master');
       e.hitFlash = 0.15; markCombat();
       fct(e.x, e.height + 0.55 + (o.dy || 0), e.z, o.text || String(perkMod.dmg), o.crit ? 'crit' : (o.cls || ''), e);
       if (e.state !== 'chase' && e.state !== 'attack') e.engagedT = 6;
@@ -420,7 +480,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     const mit = Math.min(0.75, def / (def + 100));
     const final = Math.max(1, Math.round(dmg * (1 - mit) * Math.max(0, 1 + (mods.damageTakenPct || 0)) * (1 - Math.min(0.9, Math.max(0, mods.damageTakenFlatPct || 0)))));
     if (!isAuth()) {   // replica: send the raw swing; the master mitigates it with the synced debuffs
-      net.hitsSent++; net.h.send({ k: 'ow_hit', f: e.idx, d: Math.round(dmg * 10) / 10, c: rpg && rpg.combat && rpg.combat.lastCrit ? 1 : 0, b: 1, x: r2(fx), z: r2(fz), n: knock || 0 }, 'master');
+      net.hitsSent++; net.h.send({ k: 'ow_hit', f: wireId(e), d: Math.round(dmg * 10) / 10, c: rpg && rpg.combat && rpg.combat.lastCrit ? 1 : 0, b: 1, x: r2(fx), z: r2(fz), n: knock || 0 }, 'master');
       e.hitFlash = 0.15; markCombat();
       emit('localContact', { enemy: e, amount: final, isCrit: !!rpg?.combat?.lastCrit, source: 'basic' });
       return true;
@@ -430,6 +490,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     return true;
   }
   function kill(e, source) {
+    clearWild(e);signals.remove(e);
     if (!e.alive) return;
     e.alive = false; e.targetable = false; e.state = 'dead'; e.awake = false; e.deadT = 0; e.hp = 0;
     if (e.tele) e.tele.visible = false;
@@ -454,7 +515,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     emit('death', { enemy: e, source });
     if (net.h && net.h.online()) {
       const by = [...e.contrib];
-      net.h.send({ k: 'ow_dead', f: e.idx, by, x: r2(e.x), z: r2(e.z) });
+      net.h.send({ k: 'ow_dead', f: wireId(e), by, x: r2(e.x), z: r2(e.z) });
       rewardKill(e, by);
     } else rewardKill(e, null);
     e.contrib.clear();
@@ -484,7 +545,8 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     dropPouch(e, secured);
     return true;
   }
-  function remoteKill(e, by, x, z) {
+  function remoteKill(e, by, x, z, credit=true) {
+    clearWild(e);signals.remove(e);
     if (e.alive) {
       e.alive = false; e.targetable = false; e.state = 'dead'; e.awake = false; e.deadT = 0; e.hp = 0;
       if (e.tele) e.tele.visible = false;
@@ -493,11 +555,12 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       emit('death', { enemy: e, source: 'net' });
     }
     if (x != null) { e.x = x; e.z = z; }
-    rewardKill(e, by);
+    if(credit)rewardKill(e, by);
     e.contrib.clear();
   }
   function respawn(e) {
-    if(e.inDeep)e.respawnIn=e.respawnDelay;
+    clearWild(e);signals.remove(e);
+    if(e.inDeep || e.fieldKey)e.respawnIn=e.respawnDelay;
     e.alive = true; e.targetable = true; e.state = 'idle'; e.hp = e.maxHp; e.x = e.home.x; e.rewarded = false; e.contrib.clear(); e.tgtNr = 0; e.z = e.home.z; e.awake = false; e.windup = 0; e.kx = e.kz = 0; e.chan = null; e.ambushDone = false; e.kitCd = rnd(2.2, 4.2); e.kitStep = 0; e.lungeT = 0; conditions.clear(e.id);
     if (e.group) { e.group.visible = true; e.group.rotation.x = 0; e.group.scale.setScalar(1); }
     syncMesh(e);
@@ -505,6 +568,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     emit('spawn', { enemy: e, object: e.group, respawn: true });
   }
   function resetEnemy(e) {
+    clearWild(e);signals.remove(e);
     if (!e.alive) return;
     e.state = 'return'; e.windup = 0; e.chan = null; e.ambushDone = false; e.lungeT = 0; conditions.clear(e.id); hazards.clearBySource(e.id); if (e.tele) e.tele.visible = false;
   }
@@ -524,7 +588,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (!d || !d.effect || isAuth() || !net.h || !net.h.online()) return;
     if (d.action !== 'applied' && d.action !== 'stacked' && d.action !== 'refreshed') return;
     const e = enemies.find((x) => x.id === d.targetId); if (!e || !e.alive) return;
-    net.h.send({ k: 'ow_fx', f: e.idx, e: d.effect.id, n: d.effect.stacks || 1 }, 'master');
+    net.h.send({ k: 'ow_fx', f: wireId(e), e: d.effect.id, n: d.effect.stacks || 1 }, 'master');
   });
   bus.on('skills:tick', (d) => {
     if (!d) return;
@@ -686,6 +750,45 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     }
     return out;
   }
+  // Estimate travel from world positions for both local and remote players.
+  // Ignore warps and stationary players. Only the room host steers the packs.
+  const travel=new Map();
+  function sampleTravel(roster){
+    for(const q of roster){
+      const p=q.me?player:q, last=travel.get(q.nr);
+      if(!last || !p.alive || (q.me&&player.locked) || time-last.t>1){
+        travel.set(q.nr,{x:p.x,z:p.z,t:time});
+        continue;
+      }
+      const dx=p.x-last.x,dz=p.z-last.z,d=Math.hypot(dx,dz);
+      if(time-last.t>=.25||d>4){
+        last.dir=d>.22&&d<4?{x:dx/d,z:dz/d}:null;
+        last.x=p.x;last.z=p.z;last.t=time;
+      }
+      q.dir=last.dir;
+    }
+    if(travel.size>roster.length)for(const n of travel.keys())if(!roster.some(q=>q.nr===n))travel.delete(n);
+  }
+  // Approach the path at a trot before normal aggro. Never start combat
+  // at range, chase from behind, or keep following a player who veers off.
+  function investigate(e,tg,sp,dt,dh){
+    const dir=tg.dir;
+    if(dir && tg.alive){
+      const dx=e.home.x-tg.x,dz=e.home.z-tg.z;
+      const ahead=dx*dir.x+dz*dir.z,side=dx*dir.z-dz*dir.x;
+      if(ahead>1 && ahead<38 && Math.abs(side)<=21 && Math.abs(side)>3){
+        const shift=side-Math.sign(side)*2;
+        const x=e.home.x-shift*dir.z,z=e.home.z+shift*dir.x;
+        if(FIELDS.safePath(x,z)){
+          e.wanderTo=null;
+          moveToward(e,x,z,sp*.9,dt);
+          return true;
+        }
+      }
+    }
+    if(dh>3){moveToward(e,e.home.x,e.home.z,sp*.65,dt);return true;}
+    return false;
+  }
   function pickFoe(e, roster = candidates()) {
     const me = roster[0];
     me.x = player.x; me.z = player.z; me.alive = player.alive && !player.locked;
@@ -700,10 +803,21 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     e.tgtNr = best.nr;
     return best;
   }
+  function patternHit(e,q,mul){
+    const pm=skills?.getStatModifiers(e.id);
+    const raw=e.attack*mul*conditions.modsFor(e.id).dmgOutMul*(1+(pm?.attackPct||0));
+    if(q.me)hurtPlayerRaw(raw,e.x,e.z,e.kind);
+    else net.h.send({k:'ow_hurt',f:wireId(e),d:Math.round(raw),x:r2(e.x),z:r2(e.z)},q.nr);
+  }
   function enemyStrike(e, tgt) {
+    if(misses(e,tgt)){
+      e.tele.visible=false;e.windup=0;e.atkCd=2.65;
+      emit('attackMiss',{enemy:e,target:tgt.nr});
+      return;
+    }
     if (tgt && !tgt.me) return enemyStrikeRemote(e, tgt);
     const d = pdist(e) - e.radius;
-    e.tele.visible = false; e.windup = 0; e.atkCd = ATTACK_CD + rnd(0, 0.5);
+    e.tele.visible = false; e.windup = 0; e.atkCd = ATTACK_CD + (e.kind==='poacher' ? .65 : 0) + rnd(0, 0.5);
     if (!player.alive || d > e.attackRange + 0.6) { emit('attackMiss', { enemy: e }); return; }
     // dodge i-frames / post-hit invulnerability are respected by player.takeHit
     if (player.iframes || player.invuln > 0) { fct(player.x, 2.0, player.z, 'Dodged', 'miss'); return; }
@@ -735,12 +849,12 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   // a remote player takes the hit: compute it with the enemy's modifiers and let that player apply it (their own i-frames / Defense)
   function enemyStrikeRemote(e, tgt) {
     const d = Math.hypot(tgt.x - e.x, tgt.z - e.z) - e.radius;
-    e.tele.visible = false; e.windup = 0; e.atkCd = ATTACK_CD + rnd(0, 0.5);
+    e.tele.visible = false; e.windup = 0; e.atkCd = ATTACK_CD + (e.kind==='poacher' ? .65 : 0) + rnd(0, 0.5);
     if (!tgt.alive || d > e.attackRange + 0.6) { emit('attackMiss', { enemy: e, target: tgt.nr }); return; }
     const pm = skills ? skills.getStatModifiers(e.id) : { attackPct: 0 };
     let dmg = e.attack * (1 + (pm.attackPct || 0)) * rnd(0.9, 1.1);
     dmg = Math.max(1, Math.round(dmg));
-    net.h.send({ k: 'ow_hurt', f: e.idx, d: dmg, x: r2(e.x), z: r2(e.z) }, tgt.nr);
+    net.h.send({ k: 'ow_hurt', f: wireId(e), d: dmg, x: r2(e.x), z: r2(e.z) }, tgt.nr);
     emit('remoteHit', { enemy: e, target: tgt.nr, amount: dmg });
   }
 
@@ -767,7 +881,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       let dy = e.nyaw - e.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); e.yaw += dy * k;
     }
     if (e.tele) {
-      if (e.windup > 0) { e.windup = Math.max(0, e.windup - dt); e.tele.visible = true; e.tele.material = PM.tele; const k = 1 - e.windup / TELEGRAPH; e.tele.scale.setScalar(0.8 + k * 0.6); }
+      if (e.windup > 0) { e.windup = Math.max(0, e.windup - dt); e.tele.visible = true; e.tele.material = PM.tele; const k = 1 - e.windup / warningFor(e); e.tele.scale.setScalar(0.8 + k * 0.6); }
       else e.tele.visible = false;
     }
     syncMesh(e);
@@ -1047,7 +1161,10 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (e.kx || e.kz) { e.x += e.kx * dt; e.z += e.kz * dt; const f = Math.exp(-8 * dt); e.kx *= f; e.kz *= f; if (Math.abs(e.kx) < 0.01) e.kx = 0; if (Math.abs(e.kz) < 0.01) e.kz = 0; }
     switch (e.state) {
       case 'idle': {
+        if(playerOK && e.team?.type==='ambush' && walkPack(e,tg,dp,dt,moveToward,enemies,aggro))break;
         if (playerOK && dp < e.aggroRadius) { aggro(e, 'proximity'); break; }
+        if(e.team && walkPack(e,tg,dp,dt,moveToward,enemies,aggro))break;
+        if(e.fieldKey && investigate(e,tg,sp,dt,dh))break;
         if (e.rareRoamer && e.rarePatrol && e.rarePatrol.length) {   // rare roamers walk long off-road patrol loops (ow_roamers_caches.js)
           const wp = e.rarePatrol[e.rarePi || 0];
           if (moveToward(e, wp.x, wp.z, sp * 0.5, dt) < 0.8) e.rarePi = ((e.rarePi || 0) + 1) % e.rarePatrol.length;
@@ -1062,8 +1179,10 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       case 'chase': case 'attack': {
         e.awake = true; markCombatSoft();
         if (!tg.alive || dh > e.leashRadius || dp > e.leashRadius + 6) { resetEnemy(e); break; }
-        e.yaw = Math.atan2(tg.x - e.x, tg.z - e.z);
-        if (mods.staggered || cm.staggered) { if (e.windup > 0 || e.chan) e.rend.interrupt?.(); e.windup = 0; e.chan = null; e.lungeT = 0; if (e.tele) e.tele.visible = false; break; }
+        const facing=e.windup>0&&e.aim?e.aim:tg;
+        e.yaw = Math.atan2(facing.x - e.x, facing.z - e.z);
+        if (mods.staggered || cm.staggered) { clearWild(e); if (e.windup > 0 || e.chan) e.rend.interrupt?.(); e.windup = 0; e.chan = null; e.lungeT = 0; if (e.tele) e.tele.visible = false; break; }
+        if((e.spring>0||tint(e.kind)) && wildStep(e,dt,tg,dp,roster,patternHit))break;
         if (e.lungeT > 0) {
           e.lungeT -= dt; e.x += e.lungeVx * dt; e.z += e.lungeVz * dt; e.moving = true;
           if (!e.lungeHit && tg.me && pdist(e) - e.radius <= 1.8) {
@@ -1082,11 +1201,11 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
         }
         if (e.windup > 0) {
           e.windup -= dt;
-          e.tele.visible = true; e.tele.material = PM.tele; const k = 1 - Math.max(0, e.windup) / TELEGRAPH; e.tele.scale.setScalar(0.8 + k * 0.6);
+          e.tele.visible = true; e.tele.material = PM.tele; const k = 1 - Math.max(0, e.windup) / warningFor(e); e.tele.scale.setScalar(0.8 + k * 0.6);
           if (e.windup <= 0) enemyStrike(e, tg);
           break;
         }
-        if (runEnemyKit(e, tg, dp, dt, cm)) break;
+        if (!tint(e.kind) && runEnemyKit(e, tg, dp, dt, cm)) break;
         let packMul = 1;
         if (e.kind === 'pulled_hound') {
           for (const o of enemies) if (o !== e && o.alive && o.awake && o.camp === e.camp && Math.hypot(o.x - e.x, o.z - e.z) <= 12) { packMul = 1.15; break; }
@@ -1099,8 +1218,8 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
           e.yaw = Math.atan2(tg.x - e.x, tg.z - e.z);
         } else if (dp - e.radius <= e.attackRange - 0.4) {
           e.state = 'attack';
-          if (e.atkCd <= 0) { e.windup = TELEGRAPH; e.tele.visible = true; emit('attackTelegraph', { enemy: e, windup: TELEGRAPH }); }
-          else if (e.kind === 'moor_stray' && e.atkCd > 0.5) {
+          if (e.atkCd <= 0) { beginSwing(e,tg); e.tele.visible = true; emit('attackTelegraph', { enemy: e, windup: warningFor(e) }); }
+          else if ((e.kind === 'moor_stray'||e.kind==='highwayman') && e.atkCd > 0.5) {
             // Skirmish flank sidestep
             e.flankT -= dt; if (e.flankT <= 0) { e.flankDir = -e.flankDir; e.flankT = rnd(1.4, 2.8); }
             const fx = -Math.cos(e.yaw) * e.flankDir, fz = Math.sin(e.yaw) * e.flankDir;
@@ -1116,7 +1235,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
         break;
       }
     }
-    separate(e);
+    if(!e.cast39)separate(e);
     syncMesh(e);
     if (e.rend && e.rend.update) { try { e.rend.update(dt, t, e); } catch (err) { /* renderer error */ } }
     decayFlash(e, dt);
@@ -1149,7 +1268,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       if (e.owExternal) continue;   // Cullane Grist uses the boss bar; his hounds draw their own plates (ow_boss.js)
       const el = e.plate, d = pdist(e);
       if (!e.alive || d > 34 || !player.alive) { el.style.display = 'none'; continue; }
-      project(e.x, gy(e.x, e.z) + e.height + 0.55, e.z);
+      project(e.x, gy(e.x, e.z) + (e.tapY!=null?e.tapY+.48:e.height) + 0.55, e.z);
       if (!sc.vis) { el.style.display = 'none'; continue; }
       el.style.display = 'block';
       el.style.opacity = String(Math.max(0.12, Math.min(1, (34 - d) / 12)));
@@ -1165,7 +1284,11 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       if (db.innerHTML !== wantHtml) db.innerHTML = wantHtml;
       const cb = el.querySelector('.castbar'), cl = el.querySelector('.castlbl');
       if (cb && cl) {
-        if (e.chan) {
+        if(e.cast39||e.spring>0){
+          cb.style.display='block';cl.style.display='block';
+          cb.querySelector('i').style.width=(100*(e.cast39?e.cast39.t/e.cast39.duration:1-e.spring/.84))+'%';
+          cl.textContent=e.spring>0?'Ambush':e.def.signature||({rook:'Dive',boar:'Charge',bear:'Maul',hart:'Antler rush',levy:'Thrust',crofter:'Blight',knight:'Ash ring'})[e.kind];
+        } else if (e.chan) {
           cb.style.display = 'block'; cl.style.display = 'block';
           cb.querySelector('i').style.width = (100 * Math.min(1, e.chan.t / Math.max(0.1, e.chan.dur))).toFixed(1) + '%';
           cl.textContent = (e.chan.interruptable ? '[INT] ' : '') + e.chan.name;
@@ -1187,7 +1310,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
         // Kill XP: small gold text floating up over the fallen enemy (replaces the old "<enemy> defeated" toast).
         project(f.x, f.y + k * 0.75, f.z);
       } else if (e && e.alive) {
-        project(e.x, gy(e.x, e.z) + e.height + 0.55, e.z);
+        project(e.x, gy(e.x, e.z) + (e.tapY!=null?e.tapY+.48:e.height) + 0.55, e.z);
         sc.y += 40 - k * 16;
       } else {
         project(f.x, f.y + k * 0.63, f.z);
@@ -1210,35 +1333,61 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
 
   // ---------- multiplayer messages ----------
   function snapshot() {
-    return enemies.filter((e) => !e.owExternal).map((e) => {
+    const base=[],fields=[];
+    for(const e of enemies){
+      if(e.owExternal)continue;
       const tags = skills ? skills.getEffects(e.id).filter((x) => x.kind !== 'buff').map((x) => x.name + (x.stacks > 1 ? ' ' + x.stacks : '')).join(' · ') : '';
-      return [r2(e.x), r2(e.z), r2(e.yaw), Math.round(e.hp * 10) / 10, Math.max(0, ST.indexOf(e.state)), e.alive ? 1 : 0, r2(e.windup || 0), e.moving ? 1 : 0, e.tgtNr || 0, tags];
-    });
+      const row=[r2(e.x), r2(e.z), r2(e.yaw), Math.round(e.hp * 10) / 10, Math.max(0, ST.indexOf(e.state)), e.alive ? 1 : 0, r2(e.windup || 0), e.moving ? 1 : 0, e.tgtNr || 0, tags];
+      if(e.windup>0 && e.aim)row.push([r2(e.aim.x),r2(e.aim.z),e.aim.nr]);
+      if(e.cast39||e.rest>0||e.spring>0||e.team||e.next39!=null){
+        row[10]??=null;
+        row[11]=[e.cast39?{...e.cast39}:null,e.rest||0,e.spring||0,e.team?.next||0,e.next39??null];
+      }
+      if(e.fieldKey)fields.push([e.fieldKey,row,r2(e.respawnIn)]);
+      else base.push(row);
+    }
+    return {k:'ow_snap',e:base,fields};
   }
-  function applySnapshot(A) {
-    const L = enemies.filter((x) => !x.owExternal);
-    for (let i = 0; i < A.length && i < L.length; i++) {
-      const a = A[i], e = L[i];
+  function applySnapshot(A,fields=[]) {
+    const L = enemies.filter((x) => !x.owExternal && !x.fieldKey);
+    for(let i=0;i<A.length && i<L.length;i++)applyRow(L[i],A[i]);
+    const seen=new Set();
+    for(const [key,row,remaining] of fields){
+      const m=activate(key);
+      if(!m)continue;
+      seen.add(key);
+      applyRow(m,row);
+      m.respawnIn=remaining;
+    }
+    for(const m of active.values())if(!seen.has(m.fieldKey))retire(m);
+  }
+  function applyRow(e,a){
       const alive = !!a[5];
-      if (!alive && e.alive) remoteKill(e, null, a[0], a[1]);   // ow_dead normally arrives first (with the contributor list)
+      if (!alive && e.alive) remoteKill(e, null, a[0], a[1], !e.fieldKey);   // ow_dead normally arrives first (with the contributor list)
       else if (alive && !e.alive) { e.rend.object.rotation.z = 0; respawn(e); }
       if (alive && a[3] < e.hp - 0.05) e.hitFlash = 0.15;
       e.hp = alive ? a[3] : 0;
       e.state = ST[a[4]] || (alive ? 'idle' : 'dead');
       e.awake = e.state === 'chase' || e.state === 'attack';
-      if (a[6] > 0 && !(e.windup > 0)) e.windup = a[6]; else if (!(a[6] > 0)) e.windup = 0;
+      if (a[6] > 0 && (a[10] || !(e.windup > 0))) e.windup = a[6]; else if (!(a[6] > 0)) e.windup = 0;
+      if(e.kind==='poacher')e.aim=a[10]?{x:a[10][0],z:a[10][1],nr:a[10][2]}:null;
+      if(tint(e.kind)||e.team){
+        const w=a[11];
+        e.cast39=w?.[0]?{...w[0]}:null;e.rest=w?.[1]||0;e.spring=w?.[2]||0;
+        if(e.team)e.team.next=w?.[3]||0;
+        e.next39=w?.[4]??undefined;
+      }
       e.moving = !!a[7]; e.tgtNr = a[8] || 0; e.tags = a[9] || '';
       e.nx = a[0]; e.nz = a[1]; e.nyaw = a[2];
       if (!alive) { e.x = a[0]; e.z = a[1]; }
-    }
   }
   function onNetMsg(d, nr) {
     if (!d || typeof d.k !== 'string') return;
-    const e = d.f !== undefined ? enemies[d.f] : null;
+    const e = d.f !== undefined ? byWire(d.f) : null;
     switch (d.k) {
       case 'ow_snap':
         if (isAuth() || !Array.isArray(d.e)) return;
-        net.rx++; applySnapshot(d.e); break;
+        net.rx++; applySnapshot(d.e,d.fields); break;
       case 'ow_hit': {
         if (!isAuth() || !e || !e.alive) return;
         net.hitsApplied++;
@@ -1249,7 +1398,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
           const final = Math.max(1, Math.round((+d.d || 0) * (1 - mit) * Math.max(0, 1 + (mods.damageTakenPct || 0)) * (1 - Math.min(0.9, Math.max(0, mods.damageTakenFlatPct || 0)))));
           if (d.n) { const l = Math.hypot(e.x - d.x, e.z - d.z) || 1; e.kx += (e.x - d.x) / l * d.n * 1.2; e.kz += (e.z - d.z) / l * d.n * 1.2; }
           applyDamage(e, final, { crit: !!d.c, source: 'basic', by: nr });
-          net.h.send({ k: 'ow_num', f: e.idx, d: final, c: d.c ? 1 : 0 }, nr);
+          net.h.send({ k: 'ow_num', f: wireId(e), d: final, c: d.c ? 1 : 0 }, nr);
         } else applyDamage(e, Math.min(5000, +d.d || 0), { crit: !!d.c, cls: d.s || '', dy: +d.y || 0, source: 'remote', by: nr });
         if (e.alive && nr) e.tgtNr = e.tgtNr || nr;
         break;
@@ -1295,20 +1444,27 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     if (net.h) {
       const on = net.h.online(), a = !on || net.h.isAuthority();
       if (a !== net.auth) { net.auth = a; for (const e of enemies) e.nx = null; }
-      if (on && net.auth && net.h.peers() > 0 && time - net.lastSnap >= 0.12) { net.lastSnap = time; net.snapN++; net.h.send({ k: 'ow_snap', e: snapshot() }); }
+      if (on && net.auth && net.h.peers() > 0 && time - net.lastSnap >= 0.12) { net.lastSnap = time; net.snapN++; net.h.send(snapshot()); }
     }
     conditions.update(dt);
     gearPerks.update(dt);
     hazards.update(dt);
     updateDuoBonds();
     const others = net.h?.remotes() || [];
+    if(!humanoidsReady && player.rig?.fitPeer){
+      for(const kind of Object.keys(KINDS).filter(k=>KINDS[k].human))registerEnemyRenderer(kind,humanRig);
+      humanoidsReady=true;
+    }
+    if(isAuth())streamFields(dt,others);
     const roster = isAuth() ? candidates(others) : null;
+    if(roster)sampleTravel(roster);
     for (const e of enemies) {
       if (e.owExternal) continue;
       updateEnemy(e, dt, time, roster);
       // Three still visits every bone of invisible objects during the
       // scene matrix pass. Park only the skin, leaving the target and
       // its warning mesh in place. The renderer still decides visibility.
+      signals.update(e);
       const skin = e.rend.object;
       if (!skin.visible || !e.group.visible) {
         if (skin.parent === e.group) e.group.remove(skin);

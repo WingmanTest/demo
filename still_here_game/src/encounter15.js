@@ -8,6 +8,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {hide} from './hide15.js?v=1';
 
 const species={
+  hart:{size:1.14,sole:.334,bite:.43,nose:.67,reach:.43,width:.4},
   silt_hound:{model:'pulled_hound',size:1.72,sole:.259,bite:.31,nose:.765,reach:.97,width:.36},
   mire_stalker:{model:'brush_prowler',size:1.92,sole:.259,bite:.31,nose:.76,reach:.8,width:.46},
   moor_stray:{size:1.43,sole:.216,bite:.335,nose:.66,reach:.91,width:.26},
@@ -76,7 +77,7 @@ function rig(enemy,asset,shadow,level,player,warn){
     if(once.has(clip.name)){ac.setLoop(T.LoopOnce,1);ac.clampWhenFinished=true;}
     actions[clip.name]=ac;
   }
-  const idle=enemy.kind==='moor_stray'?'Idle':'Idle_2_HeadLow';
+  const idle=['hart','moor_stray'].includes(enemy.kind)?'Idle':'Idle_2_HeadLow';
   let active='',impact=0,lastFlash=0,wasWinding=false,recovery=0,lunge=0;
   let elapsed=0,gradeClock=0,interrupt=false;
   function play(key,fade=.12,restart=false){
@@ -130,11 +131,12 @@ function rig(enemy,asset,shadow,level,player,warn){
     const flinch=enemy.hitFlash>lastFlash+.001;
     lastFlash=enemy.hitFlash;
     impact=Math.max(0,impact-dt);
-    if(enemy.windup>0){
+    const wind=enemy.cast39?Math.max(.001,enemy.cast39.duration-enemy.cast39.t):enemy.windup;
+    if(wind>0){
       // Sample the approach right up to the damage frame. The two rigs
       // reach maximum jaw extension at different points in their clips.
       if(!wasWinding)play('Attack',.095,true);
-      const phase=T.MathUtils.clamp(1-enemy.windup/warn,0,1);
+      const phase=T.MathUtils.clamp(1-wind/(enemy.cast39?.duration||warn),0,1);
       const hit=actions.Attack;
       hit.paused=true;hit.time=phase*def.bite*hit.getClip().duration;
       const dist=Math.max(0,Math.sqrt(d)-def.nose*def.size-.24);
@@ -163,7 +165,7 @@ function rig(enemy,asset,shadow,level,player,warn){
         if(enemy.moving)actions[key].setEffectiveTimeScale(key==='Walk'?1.03:enemy.def.speed/(def.size*2.05));
       }
     }
-    wasWinding=enemy.windup>0;
+    wasWinding=wind>0;
     body.position.z=lunge;foot.position.z=.085+lunge;
     stance?.clear();
     mixer.update(dt);
@@ -185,6 +187,20 @@ export async function dressRoad(api,gfx,level,player,warning){
   const sources=new Map();
   const ready=await Promise.all(Object.keys(species).map(async kind=>{
     try {
+      if(kind==='hart'){
+        const asset=await loader.loadAsync('./assets/open_world/animals/animal_stag.glb');
+        const clips=asset.animations.slice();
+        const headbutt=clips.find(c=>c.name==='Attack_Headbutt').clone();headbutt.name='Attack';clips.push(headbutt);
+        asset.scene.traverse(m=>{
+          if(!m.isMesh)return;
+          m.frustumCulled=false;
+          const material=gfx.lambert(m.material.color.clone(),{side:T.DoubleSide});
+          if(m.name==='Stag_Horns')material.emissive.setHex(0x4e2910);
+          m.material=material;
+        });
+        api.registerEnemyRenderer(kind,e=>rig(e,{scene:asset.scene,animations:clips},shadow,level,player,warning));
+        return kind;
+      }
       const model=species[kind].model||kind;
       if(!sources.has(model))sources.set(model,loader.loadAsync('./assets/open_world/corrick15/'+model+'.glb'));
       const asset=await sources.get(model);

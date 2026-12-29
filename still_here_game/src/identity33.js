@@ -46,7 +46,7 @@ function json(k){try{return JSON.parse(read(k))}catch{return null}}
 export const savedLook=()=>decode(json(key)?.look);
 export function creationDefaults(){
  const name=read('sh_player_name_v1')||read('sh_name')||'';
- return {name:/^(Traveler|Stonebearer)-\d+$/.test(name)?'':name.slice(0,14),job:json('sh_skills_v1')?.classId||'burden'};
+ return {name:/^(Traveler|Burden|Stonebearer)-\d+$/.test(name)?'':name.slice(0,14),job:json('sh_skills_v1')?.classId||'burden'};
 }
 export function saveLook(look,identity){
  const n=encode(look);

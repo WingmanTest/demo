@@ -68,7 +68,7 @@ export function crowdFeet(gfx, capacity) {
 const bounds = new Box3();
 export class RemotePlayer {
   constructor(g, nr, name) {
-    const P = CFG.player; this.g = g; this.nr = nr; this.name = name || ('Stonebearer-' + nr); this.cfg = P;
+    const P = CFG.player; this.g = g; this.nr = nr; this.name = name || ('Burden-' + nr); this.cfg = P;
     this.actor = makeActor(g.gfx, { radius: P.radius, height: P.height, color: 0x9fb0c9, noseColor: 0x6a8cc9, noseEmissive: 0x0a1426, shadow: 0.75 });
     this.rig = null;
     const inst = g.makeBurden && g.makeBurden();

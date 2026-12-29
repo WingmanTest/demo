@@ -57,7 +57,7 @@ function summarizeData(d) {
   if (stage === 7 && sv.marrow === 'done') stage = 8;
   if (stage === 8 && sv.causeway === 'done') stage = 9;
   return {
-    name: (typeof d.sh_player_name_v1 === 'string' && d.sh_player_name_v1.trim()) ? d.sh_player_name_v1.trim() : (typeof d.sh_name === 'string' && d.sh_name.trim() ? d.sh_name.trim() : 'Stonebearer'),
+    name: (typeof d.sh_player_name_v1 === 'string' && d.sh_player_name_v1.trim()) ? d.sh_player_name_v1.trim() : (typeof d.sh_name === 'string' && d.sh_name.trim() ? d.sh_name.trim() : 'Burden'),
     level: Math.max(1, Number(rpg.level) || 1),
     xp: Math.max(0, Number(rpg.xp) || 0),
     copper: Math.max(0, Number(rpg.copper) || 0),

@@ -53,7 +53,7 @@ export class Targeting {
     let b = null, bd = CFG.targeting.tapRadiusPx;
     for (const f of foes.list) {
       if (!f.targetable || this.edgeDist(p, f) > CFG.targeting.lockRange) continue;
-      camera.worldToScreen(f.x, this.level.terrainY(f.x, f.z) + f.height * 0.5, f.z, this.sc);
+      camera.worldToScreen(f.x, this.level.terrainY(f.x, f.z) + (f.tapY ?? f.height * 0.5), f.z, this.sc);
       const d = Math.hypot(this.sc.x - x, this.sc.y - y); if (d < bd) { bd = d; b = f; }
     }
     if (!b) return false; this.lock(b); return true;

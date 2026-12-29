@@ -16,8 +16,8 @@ const $ = (id) => document.getElementById(id);
 export function pickName(qs) {
   let n = (qs.get('name') || '').trim();
   if (!n) { try { n = localStorage.getItem('sh_name') || ''; } catch (e) { n = ''; } }
-  if (!n) { n = 'Stonebearer-' + (1000 + Math.floor(Math.random() * 9000)); try { localStorage.setItem('sh_name', n); } catch (e) { /* private mode */ } }
-  return n.replace(/[^\w .'\-]/g, '').slice(0, 16) || 'Stonebearer';
+  if (!n) { n = 'Burden-' + (1000 + Math.floor(Math.random() * 9000)); try { localStorage.setItem('sh_name', n); } catch (e) { /* private mode */ } }
+  return n.replace(/[^\w .'\-]/g, '').slice(0, 16) || 'Burden';
 }
 
 export class Multiplayer {

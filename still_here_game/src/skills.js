@@ -28,19 +28,19 @@ export const COOLDOWN_TIERS = { short: [0, 8], medium: [8.01, 20], long: [20.01,
 
 // ---------- classes & weapons ----------
 export const CLASSES = {
-  burden: { id: 'burden', name: 'Stonebearer', role: 'Heavy bruiser / front line', weapon: 'hammer',
+  burden: { id: 'burden', name: 'Burden', role: 'Heavy bruiser / front line', weapon: 'hammer',
     blurb: 'Granted the heaviest share. It settles into the shoulders like a load they can never put down; the heavier it sits, the harder they hit.' },
-  resonant: { id: 'resonant', name: 'Cantor', role: 'Shield and armor-breaking shock', weapon: null,
+  resonant: { id: 'resonant', name: 'Resonant', role: 'Shield and armor-breaking shock', weapon: null,
     blurb: 'Their grant listens back. They feel what is inside it and shape it into a shield, or a shock that splits armor.' },
-  bonded: { id: 'bonded', name: 'Oathwright', role: 'Bonds the living, raises them after death', weapon: null,
+  bonded: { id: 'bonded', name: 'Bonded', role: 'Bonds the living, raises them after death', weapon: null,
     blurb: 'Bonds one living target at a time. When a bonded target dies, Bonded briefly controls it.' },
-  keeper: { id: 'keeper', name: 'Hearthward', role: 'Dedicated healer and support', weapon: null,
+  keeper: { id: 'keeper', name: 'Keeper', role: 'Dedicated healer and support', weapon: null,
     blurb: 'The dedicated support and healing class: keeps allies standing and puts them back on their feet.' },
-  remnant: { id: 'remnant', name: 'Refrain', role: 'Skirmisher (identity in development)', weapon: null,
+  remnant: { id: 'remnant', name: 'Remnant', role: 'Skirmisher (identity in development)', weapon: null,
     blurb: 'Class identity still in development; these skills are a proposal built around what is left behind after a fight.' },
-  pursuer: { id: 'pursuer', name: 'Harrier', role: 'Hunter (identity in development)', weapon: null,
+  pursuer: { id: 'pursuer', name: 'Pursuer', role: 'Hunter (identity in development)', weapon: null,
     blurb: 'Class identity still in development; these skills are a proposal built around tracking and running quarry down.' },
-  siphon: { id: 'siphon', name: 'Tithehand', role: 'Drain and sustain (identity in development)', weapon: null,
+  siphon: { id: 'siphon', name: 'Siphon', role: 'Drain and sustain (identity in development)', weapon: null,
     blurb: 'Class identity still in development; these skills are a proposal built around drawing strength out of enemies and into allies.' },
 };
 export const CLASS_IDS = Object.keys(CLASSES);
@@ -102,7 +102,7 @@ export const EFFECTS = {
   second_draught: { id:'second_draught', name:'Second Cup', kind:'buff', on:'ally', duration:10, stackRule:'refresh', maxStacks:1,
     mods:{skillDrain:.2}, desc:'Skill damage restores 20% of the damage dealt for 10 s.' },
   bonded_mark: { id: 'bonded_mark', name: 'Oathbound', kind: 'debuff', on: 'enemy', duration: 30, stackRule: 'refresh', maxStacks: 1, mods: {},
-    desc: 'Oathbound to you for 30 s. If this target dies, an Oathwright can briefly control it.' },
+    desc: 'Oathbound to you for 30 s. If this target dies, a Bonded player can briefly control it.' },
   marked_quarry: { id: 'marked_quarry', name: 'Hunter’s Mark', kind: 'debuff', on: 'enemy', duration: 12, stackRule: 'refresh', maxStacks: 1, mods: { damageTakenPct: 0.08, moveSpeedPct: -0.1 },
     desc: 'Tracked: takes 8% more damage and moves 10% slower for 12 s.' },
 };
@@ -236,7 +236,7 @@ export const SKILLS = [
   C('resonant', { id: 'c_resonant_ring', name: 'Bronze Reply', unlockLevel: 6, cooldownSec: 14, powerMult: 1.2, targetType: 'enemies_aoe', effects: [E('stagger', 'targets')],
     description: 'Loose a sudden ringing burst that staggers every enemy around you.' }),
   C('resonant', { id: 'c_resonant_words', name: 'Words of Courage', unlockLevel: 8, cooldownSec: 30, targetType: 'allies_aoe', powerMult: 0, effects: [E('keen_edge', 'allies')],
-    description: 'The best Cantors swear they hear words in the grant. Share what you heard: allies gain True Edge.' }),
+    description: 'The best Resonants swear they hear words in the grant. Share what you heard: allies gain True Edge.' }),
   C('resonant', { id: 'u_resonant', name: 'Earth Answers', unlockLevel: 10, cooldownSec: 90, slot: 'ultimate', powerMult: 2.8, targetType: 'enemies_aoe', armorPen: 0.5, effects: [E('sunder', 'targets', { stacks: 3 })],
     description: 'The grant answers back all at once. A deep shock rolls through nearby enemies, ignoring half their armor and sundering it fully.' }),
   C('resonant', { id: 'ls_resonant', name: 'A Voice Remains', unlockLevel: 1, cooldownSec: 0, slot: 'last_stand', targetType: 'self', powerMult: 0, lastStandCutSec: 5, effects: [],
@@ -421,7 +421,7 @@ export function createSkills({ rpg = null, player = null, storage = null, busOve
 
   const level = () => (rpg && rpg.getLevel ? rpg.getLevel() : 1);
   function weaponFamily(id){
-    // Stonebearers use the hammer model for the shared legacy starter ID.
+    // Burden characters use the hammer model for the shared legacy starter ID.
     if(id && id!=='otis_sword' && WEAPON_ITEM_TYPES[id]) return WEAPON_ITEM_TYPES[id];
     return classId==='burden'?'hammer':'sword';
   }
