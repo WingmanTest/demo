@@ -22,7 +22,7 @@ function textures(){
   halo=new T.DataTexture(b,n,n);halo.magFilter=T.LinearFilter;
   grain.needsUpdate=halo.needsUpdate=true;
 }
-function batch(g,parent,seed){
+export function batch(g,parent,seed){
   textures();
   const root=new T.Group();parent.add(root);
   const rng=()=> (seed=seed*16807%2147483647)/2147483647;
@@ -34,7 +34,7 @@ function batch(g,parent,seed){
     pos.setXYZ(i,x*k+y*.22,y*k,z*k);
   }
   rock.computeVertexNormals();
-  const shapes={rock,block:new T.BoxGeometry(),stake:new T.CylinderGeometry(.85,1,1,8),shard:new T.ConeGeometry(1,1,5)};
+  const shapes={rock,ring:new T.TorusGeometry(1,.115,6,32),block:new T.BoxGeometry(),stake:new T.CylinderGeometry(.85,1,1,8),shard:new T.ConeGeometry(1,1,5)};
   const stone=g.bend(new T.MeshStandardMaterial({map:grain,roughness:.9,flatShading:true}),true);
   const bend=stone.onBeforeCompile;
   stone.customProgramCacheKey=()=> 'dunwold-stone';
@@ -241,7 +241,11 @@ export function makeDeep(g){
   });
   const result=b.finish();
   const key=new T.PointLight(0xff923f,12,8,1.67);root.add(key);
-  return {...result,fires,update(t,x,z){
+  return {...result,fires,dispose(){
+    path.geometry.dispose();path.material.dispose();
+    fires.forEach(f=>f.traverse(m=>{if(m.isMesh){m.geometry.dispose();m.material.dispose();}}));
+    result.dispose();
+  },update(t,x,z){
     result.update(t,x,z);
     const d=deep.z-z;
     const near=fires.find(f=>f.visible && Math.abs(f.position.z-z)<7);

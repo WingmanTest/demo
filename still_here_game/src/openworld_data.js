@@ -3,6 +3,7 @@
 // Post-60 sealed routes only: Ulgrath Mountain Pass (west of Z1) and The Sea Road (northeast of Z9).
 // Animals included per user's Dec 18 2:20 AM PT request.
 
+import {caveAt} from './caveRoutes.js?v=32';
 export const WORLD_BOUNDS = { minX: -3200, maxX: 3200, minZ: -5400, maxZ: 2200 };
 
 // The map and movement share the same playable fringe. Checking a destination
@@ -232,6 +233,8 @@ export function zoneById(id) {
 }
 
 export function zoneAt(x, z) {
+  const cave=caveAt(x,z);
+  if(cave)return zoneById(cave.zone);
   let best = ZONES[0], bestD = 1e12;
   for (const zDef of ZONES) {
     const dx = Math.max(0, Math.abs(x - zDef.cx) - zDef.hw);

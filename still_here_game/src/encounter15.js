@@ -40,7 +40,15 @@ function rig(enemy,asset,shadow,level,player,warn){
     body.traverse(m=>{
       if(!m.isSkinnedMesh)return;
       const original=m.material,coat=original.clone();
-      coat.customProgramCacheKey=()=> 'dunwold-ember-coat';
+      const id=enemy.inDeep.id;
+      const dye={
+        reed:['.22,.31,.09','.74,1.,.39'],
+        ice:['.14,.35,.59','.28,.95,1.'],
+        forge:['.15,.043,.015','1.,.11,.008'],
+        tide:['.03,.25,.27','.19,.94,.82'],
+        tomb:['.28,.08,.17','.94,.49,.23']
+      }[id];
+      coat.customProgramCacheKey=()=> 'cave-guardian-'+id;
       coat.onBeforeCompile=shader=>{
         original.onBeforeCompile(shader);
         shader.fragmentShader=shader.fragmentShader.replace('float edgeInk=',`
@@ -49,6 +57,11 @@ function rig(enemy,asset,shadow,level,player,warn){
           outgoingLight=outgoingLight*vec3(1.7,1.65,1.52)+crest*vec3(.11,.105,.09)
              +ember*vec3(1.,.215,.02);
           float edgeInk=`);
+        if(dye)shader.fragmentShader=shader.fragmentShader.replace('float edgeInk=',`
+            float patina=texture2D(grain15,pelt.yz*vec2(1.8,1.2)).r;
+            outgoingLight=outgoingLight*vec3(${dye[0]})*(1.15+patina)+vec3(${dye[1]})*
+              (ember*.8+.12*pow(1.-abs(dot(normal,normalize(vViewPosition))),2.));
+            float edgeInk=`);
       };
       m.material=coat;
     });

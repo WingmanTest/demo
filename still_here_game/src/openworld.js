@@ -1,5 +1,6 @@
-import { mouth, sites, trackGap, underground, onFloor, limit } from './westmarch.js?v=31';
-import { WesternReach } from './westernReach.js?v=31';
+import {caveAt, confine, walkInside, additions} from './caveRoutes.js?v=32';
+import { mouth, sites, trackGap } from './westmarch.js?v=31';
+import { WesternReach } from './westernReach.js?v=32';
 import {SHRINE_DEFS} from 'sh/ow_shrines';
 import {CACHE_SPOTS} from 'sh/ow_roamers_caches';
 import {arenaClearing} from './woods11.js?v=2';
@@ -185,7 +186,7 @@ export class OpenWorldLevel {
   }
 
   terrainY(x, z) {
-    if (underground(x,z)) return 0;
+    if (caveAt(x,z)) return 0;
     let y = groundY(x, z);
     for (const surface of this.climbables) {
       const dx = x - surface.x, dz = z - surface.z;
@@ -196,7 +197,8 @@ export class OpenWorldLevel {
   }
 
   walkable(x, z) {
-    if (underground(x,z)) return onFloor(x,z);
+    const c=caveAt(x,z);
+    if(c)return walkInside(c,x,z);
     if (!insideWorld(x,z,this.bounds)) return false;
     const barrier=sealedAt(x,z);
     if (barrier) { this.sealedHit=barrier; return false; }
@@ -204,7 +206,8 @@ export class OpenWorldLevel {
   }
 
   resolve(x, z, r) {
-    if (underground(x,z)) return limit(x,z,r);
+    const cave=caveAt(x,z);
+    if(cave)return confine(cave,x,z,r);
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < this.colliders.length; i++) {
         const c = this.colliders[i];
@@ -349,7 +352,7 @@ export class OpenWorldBuilder {
       if (px === null || (name.startsWith('tree_') && arenaClearing(px,z))) return null;
       if (/^(rock_boulder_|ph_mossy_boulder_cluster|tree_)/.test(name) &&
           fieldSites.some(s=>(s.x-px)**2+(s.z-z)**2<36)) return null;
-      if(trackGap(px,z)<3)return null;
+      if(trackGap(px,z)<3 || additions.some(({portal:p})=>(px-p.x)**2+(z-p.z)**2<256))return null;
       if(px < -1150 && z>1200 && sites.some(s=>(px-s.x)**2+(z-s.z)**2<(s===mouth?225:100))) return null;
       y += groundY(px, z) - groundY(x, z);
       x = px;

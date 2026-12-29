@@ -279,7 +279,7 @@ async function boot() {
   }
   try { footsteps = createFootsteps({ music, player, ui, isOpenWorld, qs: DBG.qs }); window.__game.footsteps = footsteps; } catch (e) { console.warn('[footsteps] skipped:', e); }
   let sfx = null;
-  try { sfx = createAudioSfx({ music, footsteps, player, isOpenWorld, qs: DBG.qs }); window.__game.sfx = sfx; } catch (e) { console.warn('[sfx] skipped:', e); }
+  try { sfx = createAudioSfx({ music, footsteps, player, isOpenWorld, qs: DBG.qs }); window.__game.sfx = sfx; if(ow)ow.west.sfx=sfx; } catch (e) { console.warn('[sfx] skipped:', e); }
   let saveSync = null;
   try { saveSync = createSaveSync(); window.__game.saveSync = saveSync; } catch (e) { console.warn('[saveSync] skipped:', e); }
   // boss death -> collapse -> scripted death
@@ -389,7 +389,7 @@ async function boot() {
     const talking = dlg || shown('rsDlg') || shown('svDlg') || shown('cfDlg');
     if (talking) { mv.x = 0; mv.y = 0; mv.mag = 0; events = events.filter((e) => e.type !== 'dodge'); }
     // Continuous steering compensates movement separately from live screen-space dodges.
-    if (ow?.west.travel(dt,player,camera,ui,owCombat,talking || navMap?.isOpen())) {
+    if (ow?.west.travel(dt,player,camera,ui,owCombat,talking || navMap?.isOpen(),mv.y)) {
       mv.x=mv.y=mv.mag=0;
       events.length=0;
     }

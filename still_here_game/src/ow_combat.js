@@ -1,4 +1,5 @@
-import { underground, exitPoint, limit } from './westmarch.js?v=31';
+import {caveAt,ledge,confine} from './caveRoutes.js?v=32';
+
 import {bondGeometry} from './hazards15.js?v=2ward';
 import { burdenPresentation } from './burden15.js?v=3focus';
 import { dressRoad } from './encounter15.js?v=21crowd';
@@ -161,8 +162,9 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       contrib: new Set(), tgtNr: 0, nx: null, nz: 0, nyaw: 0, tags: '',
       duoGroup: def.duoGroup || null, duoRole: def.duoRole || null, kitCd: rnd(2.2, 4.2), kitStep: 0, chan: null, ambushDone: false, lungeT: 0, lungeVx: 0, lungeVz: 0, flankDir: Math.random() < 0.5 ? 1 : -1, flankT: rnd(1.5, 3.0),
     };
-    if (underground(e.x,e.z)) {
-      e.inDeep=true;
+    const cave=caveAt(e.x,e.z);
+    if (cave) {
+      e.inDeep=cave;
       e.leashRadius=19;
       e.respawnIn=e.respawnDelay=180;
       if (camp.guardian) {
@@ -193,7 +195,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   const pdist = (e) => Math.hypot(e.x - player.x, e.z - player.z);
   function syncMesh(e) {
     if (!e.group) return;
-    if (e.inDeep) Object.assign(e,limit(e.x,e.z,e.radius));
+    if (e.inDeep) Object.assign(e,confine(e.inDeep,e.x,e.z,e.radius));
     e.group.position.set(e.x, gy(e.x, e.z), e.z);
     e.group.rotation.y = e.yaw;
   }
@@ -1129,7 +1131,8 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       const d = Math.hypot(s.x - player.x, s.z - player.z);
       if (d < bd) { bd = d; best = s; }
     }
-    if (underground(player.x,player.z)) best={...exitPoint,name:'Dunwold ledge'};
+    const cave=caveAt(player.x,player.z);
+    if(cave)best={...ledge(cave),name:cave.portal.name+' ledge'};
     player.teleport(best.x, best.z, Math.PI);
     player.fullRestore();
     player.locked = false;

@@ -1,3 +1,4 @@
+import {caveCamps} from './caveRoutes.js?v=32';
 import { westCamps } from './westmarch.js?v=31';
 // Still Here reusable Zone, Quest & Boss Template Registry (open world).
 // Declarative data-driven definitions so Z1 (Corrick), Z2 (Vessmoor Bog-Beds & Colony Garrison), and future zones (Z3+)
@@ -324,7 +325,7 @@ export function getAllCamps() {
     for (const c of tpl.camps) out.push({ ...c, zoneId: tpl.id });
   }
   // Append after both original zones to preserve existing network slots.
-  return out.concat(westCamps);
+  return out.concat(westCamps,caveCamps);
 }
 
 export function getAllSafeSpots() {

@@ -1,4 +1,5 @@
-import { sites, mouth, underground } from './westmarch.js?v=31';
+import {entrances,caveAt} from './caveRoutes.js?v=32';
+import { sites, mouth } from './westmarch.js?v=31';
 import { bearing, condition } from './partyGuide.js?v=3stand';
 import {atlas,regionAt} from './atlas20.js?v=2';
 import {STOPS} from 'sh/road_stops';
@@ -265,7 +266,7 @@ export const TOWNS = TOWN_DEFS.flatMap(t=>{
 
 // Selectable travel areas: every zone POI that is not itself a town, plus the two Corrick south road stops.
 const TOWN_POIS = new Set(TOWN_DEFS.map((t) => t.poi));
-export const AREAS = [mouth,...sites.filter(s=>s!==mouth)].map(s=>({...s,zone:'Z1',type:'area'}));
+export const AREAS = [...entrances,...sites.filter(s=>s!==mouth)].map(s=>({...s,zone:s.zone||'Z1',type:'area'}));
 for (const z of ZONES) for (const p of z.pois) if (!TOWN_POIS.has(p.name)) AREAS.push({ name: p.name, x: p.x, z: p.z, zone: z.id, type: 'area' });
 for(const [list,type] of [[SEALED_PASSES,'sealed'],[Object.values(STOPS),'stop']]){
   for(const {name,x,z} of list)AREAS.push({name,x,z,zone:zoneAt(x,z).id,type});
@@ -292,10 +293,10 @@ export const ROUTES=[
 ].filter(path=>path.length);
 
 const dist2 = (ax, az, bx, bz) => {
-  const a=underground(ax,az),b=underground(bx,bz);
+  const a=caveAt(ax,az),b=caveAt(bx,bz);
   if(a!==b){
-    if(a){ax=mouth.x;az=mouth.z;}
-    else {bx=mouth.x;bz=mouth.z;}
+    if(a){ax=a.portal.x;az=a.portal.z;}
+    else {bx=b.portal.x;bz=b.portal.z;}
   }
   return Math.hypot(ax-bx,az-bz);
 };
@@ -445,14 +446,14 @@ export function createNavMap({ player, camera, ui, west=null }) {
     return bearing(dx, dz, camYaw());
   }
 
-  const arrivalRange=t=>t.x===mouth.x&&t.z===mouth.z?7:ARRIVE_RADIUS;
+  const arrivalRange=t=>entrances.some(s=>t.x===s.x&&t.z===s.z)?7:ARRIVE_RADIUS;
   function currentTarget() {
     if(west?.inside && west.room){
       const dest=west.guidance(player);
       return {...dest,kind:'deep',dist:dist2(player.x,player.z,dest.x,dest.z)};
     }
-    if(track && !track.hold && underground(track.x,track.z))
-      return {...mouth,kind:'track',dist:dist2(player.x,player.z,mouth.x,mouth.z)};
+    const cave=track&&!track.hold&&caveAt(track.x,track.z);
+    if(cave)return {...cave.portal,kind:'track',dist:dist2(player.x,player.z,cave.portal.x,cave.portal.z)};
     if (track && !track.hold) return { ...track, kind: 'track', dist: dist2(player.x, player.z, track.x, track.z) };
     const n = pickNearbyTown(player.x, player.z);
     return n.town ? { ...n.town, kind: 'town' } : null;
@@ -545,7 +546,8 @@ export function createNavMap({ player, camera, ui, west=null }) {
     return Math.max((WORLD_BOUNDS.maxX - WORLD_BOUNDS.minX) / w, (WORLD_BOUNDS.maxZ - WORLD_BOUNDS.minZ) / h) * 1.02;
   }
   const toScreen = (x, z, w, h, mpp) => {
-    if (underground(x,z)) { x=mouth.x; z=mouth.z; }
+    const cave=caveAt(x,z);
+    if (cave) { x=cave.portal.x; z=cave.portal.z; }
     return [w / 2 + (x - viewX) / mpp, h / 2 + (z - viewZ) / mpp];
   };
   const toWorld = (sx, sy, w, h, mpp) => [viewX + (sx - w / 2) * mpp, viewZ + (sy - h / 2) * mpp];
@@ -559,7 +561,7 @@ export function createNavMap({ player, camera, ui, west=null }) {
     const g = mapCv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
     const mpp = metresPerPx();
     if (!panned) {
-      const centre=underground(player.x,player.z)?mouth:player;
+      const centre=caveAt(player.x,player.z)?.portal||player;
       viewX=centre.x;viewZ=centre.z;
     }
     if (!panned && !ZOOM_SPANS[zoom]) { viewX = (WORLD_BOUNDS.minX + WORLD_BOUNDS.maxX) / 2; viewZ = (WORLD_BOUNDS.minZ + WORLD_BOUNDS.maxZ) / 2; }
@@ -567,7 +569,7 @@ export function createNavMap({ player, camera, ui, west=null }) {
     paper.draw(g,w,h,viewX,viewZ,mpp,zoom,d);
     const current=zoneAt(player.x,player.z);
     const focus=panned&&zoom!==3?zoneAt(viewX,viewZ):current;
-    const title=west?.inside&&!panned ? mouth.name+' · '+west.lit.size+'/3 braziers · '+west.guidance(player).name
+    const title=west?.inside&&!panned ? west.zone.name+' · '+west.lit.size+'/'+west.active.chambers.length+' · '+west.guidance(player).name
       : (panned&&zoom!==3?'Viewing ':'')+focus.id+' · '+focus.name;
     if(region.textContent!==title)region.textContent=title;
     g.lineCap='round';g.lineJoin='round';
@@ -632,9 +634,11 @@ export function createNavMap({ player, camera, ui, west=null }) {
       if(zoom<=1 || zoom===2&&a.zone===focus.id){
         g.font='600 11px Georgia, serif';g.strokeStyle='#191716df';g.lineWidth=3;g.fillStyle='#f6e9c6';
         const half=g.measureText(a.name).width/2+3;
-        const lx=Math.max(half+4,Math.min(w-half-4,sx));
         for(const ly of [sy+15,sy-11]){
-          if(ly<15||ly>h-10||Math.abs(sx-lx)>half*.78||(lx+half>w-55&&ly<153))continue;
+          // Slide a cave name clear of the zoom buttons while keeping the pin fixed.
+          const right=w-half-(a.form==='mine' && ly<153 ? 56 : 4);
+          const lx=Math.max(half+4,Math.min(right,sx));
+          if(ly<15||ly>h-10||Math.abs(sx-lx)>(a.form==='mine' ? half+9 : half*.78)||(lx+half>w-55&&ly<153))continue;
           if(reserved.some(([x,y,rx,ry])=>Math.abs(lx-x)<rx+half&&Math.abs(ly-4-y)<ry+7))continue;
           g.strokeText(a.name,lx,ly);g.fillText(a.name,lx,ly);
           reserved.push([lx,ly-4,half,7]);break;
