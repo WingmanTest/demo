@@ -49,7 +49,7 @@ export const CFG = {
   },
 
   boss: {
-    name: 'Morveth, King Beneath',
+    name: 'Morveth, Ashbound Herald',
     hp: 220, radius: 1.0, height: 2.6, speed: 2.0, turnRate: 3.2,
     riseTime: 1.9, interruptible: false, knockMul: 0.15, cooldown: 1.1, attackGap: 0.35,
     attacks: {

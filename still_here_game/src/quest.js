@@ -77,7 +77,7 @@ export class Quest {
     } else {
       // revisit line: no recording, shown as a speech bubble that fades out by itself
       say(8);
-      this.ui.bubble(name, 'Down the trail. Nettle House. Please.');
+      this.ui.bubble(name, 'Down the trail. Ruin House. Please.');
       await new Promise((r) => setTimeout(r, 4000)); this.ui.bubbleFade();
     }
     say(-1);
@@ -98,7 +98,7 @@ export class Quest {
     const trashTotal = this.foes.trashTotal(), left = this.foes.trashLeft(), boss = this.foes.boss;
     return [
       { t: 'Talk to Edren Aulder', done: this.accepted },
-      { t: 'Follow the Lower Ruts to Nettle House', done: this.reachedHouse || this.started.size > 0 },
+      { t: 'Follow the South Trail to Ruin House', done: this.reachedHouse || this.started.size > 0 },
       { t: 'Put down Waylost Pilgrims (' + (trashTotal - left) + '/' + trashTotal + ')', done: left === 0 },
       { t: 'Find what happened to Moss', done: boss.state === 'dead' }
     ];

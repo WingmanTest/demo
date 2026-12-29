@@ -35,13 +35,13 @@ export const CART_STOCK = ['salve', 'kit', 'boots', 'jerkin', 'peatcutter_axe', 
 const GEAR_SLOTS = ['weapon', 'shoulders', 'chest', 'wrists', 'feet', 'trinket'];
 const LINES = {
   mabryBark: 'Mud\'s too deep for my knees today. Still needs cutting, though.',
-  mabryHook: 'You\'ve got young knees and dry boots—well, drier than mine. I\'ve Orris Bale, one of our Roadkin, in my cart with a hound bite and a worse fright. He swears he saw standing dead—Ironbidden—walking south off the moor in the grey before dawn, and hounds pulling after them. Three houses in Bellorn have new Nerai behind the curtain this week, and I\'m short on Widow’s Mint. Pull five tufts from the ditch up the lane and bring \'em back. I\'ll pay you fair.',
+  mabryHook: 'You\'ve got young knees and dry boots—well, drier than mine. I\'ve Orris Veld, one of our Errant, in my wagon with a hound bite and a worse fright. He swears he saw standing dead—Ironbidden—walking south off the moor in the grey before dawn, and hounds pulling after them. Three houses in Bellorn have new Nerai behind the curtain this week, and I\'m short on Widow’s Mint. Pull five tufts from the ditch up the lane and bring \'em back. I\'ll pay you fair.',
   mabryRemind: 'Pale-green leaves, smells like crushed pine and vinegar. Look where the ditch stays wet—five bundles, and keep an eye on the moor side while you cut.',
-  mabryTurn: 'Good roots on these. Thank you, Roadkin. Take the shoulder-wrap—my Fenn outgrew it years back, and you\'re walking into Bellorn in nothing but shirt-cloth. And take my warning north with the herbs: whatever stood up on the moor is walking this road. Ask after it in Bellorn.',
+  mabryTurn: 'Good roots on these. Thank you, Errant. Take the shoulder-wrap—my Fenn outgrew it years back, and you\'re walking into Bellorn in nothing but shirt-cloth. And take my warning north with the herbs: whatever stood up on the moor is walking this road. Ask after it in Bellorn.',
   mabryDone: 'Orris still won\'t sleep for thinking of those standing dead. Mind the moor side on your way north.',
   ruskBark: 'Need hide on your ribs, or wire for the shelf? Both keep things together.',
-  ruskGreet: 'Walking out of Aulder’s Crook in plain cloth—bold, or broke. Look over the cart. I don\'t ask whose grandfather fought who on this moor.',
-  ruskHook: 'Cart went over on its side two hundred paces north and dumped my wire-box into the ruts. I wasn\'t drunk, Roadkin—I was running. A crowned figure came down the verge after dark, standing dead, whistling, with Tracehounds loping at its heel. Good Vereu wire\'s hard to draw since Vereu went quiet. Grab four spools on your way up and I\'ll stitch you a pair of wrist-wraps—plus a fair cut on anything off my cart.',
+  ruskGreet: 'Walking out of Aulder’s Crook in plain cloth—bold, or broke. Look over the wagon. I don\'t ask whose grandfather fought who on this moor.',
+  ruskHook: 'Wagon went over on its side two hundred paces north and dumped my wire-box into the ruts. I wasn\'t drunk, Errant—I was running. A crowned figure came down the verge after dark, standing dead, whistling, with Tracehounds loping at its heel. Good Vereu wire\'s hard to draw since Vereu went quiet. Grab four spools on your way up and I\'ll stitch you a pair of wrist-wraps—plus a fair cut on anything off my wagon.',
   ruskRemind: 'Look in the deep wagon ruts north of here. Tarnished brass coils—mud hasn\'t swallowed them yet. And watch the verge.',
   ruskTurn: 'Still clean, barely bent. You\'ve got better eyes than half the garrison. See the drag marks beside them? Hound tracks, and bare bone feet, all heading north. That trail runs straight into Bellorn. Here—wrap your wrists before whatever\'s in the brush takes a piece of them.',
   ruskBye: 'Keep the straps tight. Mud takes anything you drop.',
@@ -343,7 +343,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
   function turnInMabry() {
     st.mabry = 'done'; st.fen = [1, 1, 1, 1, 1]; save(); syncPickups();
     rpg.addCoin(QUEST_COIN.mabry); rpg.addItem('broth', 2); const where = rpg.giveGear('shoulders');
-    ui.toast('Five Sprigs for the Dead · +' + coinText(QUEST_COIN.mabry) + ' · 2x Nel’s Peat Broth' + (where === 'bag' ? ' · Fenn’s Wool Mantle added to bag' : ''));
+    ui.toast('Five Sprigs for the Dead · +' + coinText(QUEST_COIN.mabry) + ' · 2x Salted Rations' + (where === 'bag' ? ' · Fenn’s Wool Mantle added to bag' : ''));
     rpg.addXp(QUEST_XP.mabry); try { bus.emit('story:stage', { key: 'mabry', stage: 2 }); } catch (e) {}
     panel = 'mabry'; dlg.innerHTML = ''; const who = mk('div', null, dlg); who.className = 'who'; who.textContent = 'Merren Sedge · Herb-Cutter';
     const tx = mk('div', null, dlg); tx.className = 'tx'; tx.textContent = 'Five Sprigs for the Dead complete. ' + LINES.mabryDone; const row = mk('div', null, dlg); row.className = 'row'; row.append(btn('Leave', closePanel));

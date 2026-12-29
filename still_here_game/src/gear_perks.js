@@ -12,7 +12,7 @@ export const GEAR_PERKS = {
   },
   peatcutter_axe: {
     id: 'peatcutter_axe',
-    title: 'Peat Bite',
+    title: 'Ward Bite',
     desc: 'Crits and every 3rd hit inflict Open Wound for 4s.',
     statMods: {},
     bleedEvery: 3,
@@ -41,7 +41,7 @@ export const GEAR_PERKS = {
   },
   jerkin: {
     id: 'jerkin',
-    title: 'Drover’s Grit',
+    title: 'Iron Grit',
     desc: 'Taking a hit below 50% HP cuts damage by 15% and heals 5 HP (6s CD).',
     statMods: {},
     gritBelowPct: 0.50,

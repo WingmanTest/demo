@@ -30,13 +30,13 @@ export const additions=[
     'Gather two lost lights and return to the boat','Boat lantern rekindled','lights',[
     [10,1.6,-2.9,'Boat lantern'],
     [32,4.6,4.4,'First lost light','silt_hound',12],
-    [59,5.7,-5.1,'Second lost light','mire_stalker',15,'Miren, Keeper of Reeds']
+    [59,5.7,-5.1,'Second lost light','mire_stalker',15,'Miren, Lantern of the Reeds']
   ],[1,2,0]),
   route('ice','Vaelglass Rift','Z5',-927,-2704,90,[23,26],[-2.3,.151,2.6],
     'Sound the ice chimes in the order shown','Ice chimes in harmony','chimes',[
     [22,4.9,-4.5,'Low chime','moor_stray',23],
     [47,4.5,4.3,'High chime','pulled_hound',24],
-    [76,6.2,-5.4,'Middle chime','brush_prowler',26,'Tharen, Voice of Winter']
+    [76,6.2,-5.4,'Middle prism','brush_prowler',26,'Tharen, Prism of Winter']
   ],[0,2,1]),
   route('forge','Cinder Vault','Z8',2050,-1526,82,[41,44],[0,0,0],
     'Close both vents, then quench the crucible','Furnace quenched','seals',[

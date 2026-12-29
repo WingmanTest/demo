@@ -833,7 +833,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       ui.toast('Voss casts Wake the Stones — interrupt him or smash the stone!');
     }
     if (kind === 'rally') {
-      ui.toast('Berric Pell channels Mill Cry — Interrupt him!');
+      ui.toast('Berric Pell channels Sluice Cry — Interrupt him!');
     }
     if (kind === 'mark' && hazards) {
       stats.marks++;
@@ -869,7 +869,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     else if (k === 'melee') resolveMelee(tgt);
     else if (k === 'rally') {
       if (conditions) conditions.apply(b.id, 'enraged', 8.0);
-      ui.toast('Berric Pell finishes Mill Cry — ENRAGED!');
+      ui.toast('Berric Pell finishes Sluice Cry — ENRAGED!');
     } else if (k === 'uproot' && hazards) {
       stats.uproots++;
       const dx = tgt ? (tgt.x - b.x) : Math.sin(b.castYaw);

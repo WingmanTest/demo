@@ -6,7 +6,7 @@ import {paint} from './homestead.js?v=23';
 const {sin,cos,PI}=Math;
 // Short errands use the verges. All motion is local scenery, with no
 // pathfinding, quest IDs or network entities. Static workers face their trade.
-const residentNames = ["Geth Coster", "Alda Rye", "Perra Linnet", "Winna Woad", "Barlo Linnet", "Elsa Saye", "Tommet Rye", "Joss Dene", "Rona Gant", "Osgar Senn", "Etta Barley", "Ludo Peel", "Osmund Fen", "Cilla Rush"];
+const residentNames = ["Geth Varos", "Alda Veld", "Perra Sol", "Winna Kest", "Barlo Durn", "Elsa Mor", "Torik Veld", "Joss Hald", "Rona Vess", "Osgar Senn", "Etta Drav", "Ludo Kar", "Osmund Orrel", "Cilla Vael"];
 export const staff=[
  // Costume, position, bearing, scale, wool dye, optional destination.
  ['miller',-670.72,1120.65,2.63,.967,0x99734f],

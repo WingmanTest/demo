@@ -20,10 +20,10 @@ export const SHRINE_DEFS = [
   { id: 'mossheart', kind: 'shrine', name: 'Green Heart', x: -790, z: 1030, buff: 'vigor',
     buffName: 'Green Vigour', pill: 'VIGOR', duration: 180, tone: 'emerald',
     desc: '+25 Max HP, 2 HP/s regen, -25% Slow/Open Wound duration', color: 0x5f8a4a, glow: 0x8fe08a },
-  { id: 'gilded', kind: 'shrine', name: 'Beggar’s Bell', x: -330, z: 1040, buff: 'fortune',
-    buffName: 'Beggar’s Luck', pill: 'LUCK', duration: 240, tone: 'gold',
+  { id: 'gilded', kind: 'shrine', name: 'Wayfarer’s Cairn', x: -330, z: 1040, buff: 'fortune',
+    buffName: 'Wayfarer’s Fortune', pill: 'LUCK', duration: 240, tone: 'gold',
     desc: '+25% XP from kills & quests, +25% copper looted', color: 0xc9a04a, glow: 0xffe08a },
-  { id: 'millrun_trail', kind: 'campfire', name: 'Ninewheel Fire', x: -380, z: 1330, color: 0xff8a3a, glow: 0xffb060 },
+  { id: 'millrun_trail', kind: 'campfire', name: 'Sluicegate Fire', x: -380, z: 1330, color: 0xff8a3a, glow: 0xffb060 },
   { id: 'overlook_watch', kind: 'campfire', name: 'Ord’s Watchfire', x: -905, z: 1410, color: 0xff8a3a, glow: 0xffb060 },
   { id: 'falls_ridge', kind: 'campfire', name: 'Veil Camp', x: -1010, z: 880, color: 0xff8a3a, glow: 0xffb060 },
 ];

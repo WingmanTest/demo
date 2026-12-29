@@ -70,11 +70,11 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
       return { stage: 1, title: 'Five Sprigs for the Dead', text: 'Talk to Merren Sedge on the east verge', target: MABRY };
     }
     if (s === 2) {
-      if (r.rusk === 'active' && spN < 4) { const f = nearestOpen(roadStops ? roadStops.spool : [], r.spool); return { stage: 2, title: 'Four Turns of Wire', text: 'Recover Vereu wire spools ' + spN + '/4 north of the cart', target: f ? { name: 'Vereu Wire Spool', x: f.x, z: f.z } : RUSK }; }
+      if (r.rusk === 'active' && spN < 4) { const f = nearestOpen(roadStops ? roadStops.spool : [], r.spool); return { stage: 2, title: 'Four Turns of Wire', text: 'Recover Vereu wire spools ' + spN + '/4 north of the wagon', target: f ? { name: 'Vereu Wire Spool', x: f.x, z: f.z } : RUSK }; }
       if (r.rusk === 'ready' || (r.rusk === 'active' && spN >= 4)) return { stage: 2, title: 'Four Turns of Wire', text: 'Return to Tovin Rill', target: RUSK };
-      return { stage: 2, title: 'Four Turns of Wire', text: 'Find Tovin Rill at his overturned cart, west verge', target: RUSK };
+      return { stage: 2, title: 'Four Turns of Wire', text: 'Find Tovin Rill at his overturned wagon, west verge', target: RUSK };
     }
-    if (s === 3) return { stage: 3, title: 'Six Went Down', text: st.nesta === 'heard' ? 'Hear Dessa Orrel out at Bellorn market stalls' : 'Ask after the peat-cut crew at Bellorn market stalls', target: SPOTS.nesta };
+    if (s === 3) return { stage: 3, title: 'Six Went Down', text: st.nesta === 'heard' ? 'Hear Dessa Orrel out at Bellorn market stalls' : 'Ask after the Six Wardens at Bellorn market stalls', target: SPOTS.nesta };
     if (s === 4) return { stage: 4, title: 'Whistle Across the Mere', text: 'Bring down Hadran Voss at Ithval (Group Encounter · 2–4 players)', target: SPOTS.grist };
     if (s === 7) return { stage: 7, title: 'Beyond Last Acre', text: 'Follow the Ironbidden trail north-east to the Parting Stone at Last Acre', target: SPOTS.marrow };
     if (s === 8) return { stage: 8, title: 'A Letter in the Rain', text: 'Read the Letter from Fort Arven a short way east of the Parting Stone', target: WATCH_DISPATCH };

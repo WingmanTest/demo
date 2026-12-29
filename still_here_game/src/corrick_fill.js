@@ -32,19 +32,19 @@ export const BLOCKS = [
   { id: 'estate_wall', label: 'Broken Course', x: -854, z: 828, w: 4.4, h: 2.0, d: 1.2, ry: 0.1, col: 0x595755 },
 
   // Spot 5: Mid-route camp on Grist -> Marrow-Sill walk (-740, 837)
-  { id: 'mid_tent', label: 'Carters’ Tent', x: -736, z: 834, w: 3.4, h: 2.3, d: 3.0, ry: -0.4, col: 0x766b56 },
+  { id: 'mid_tent', label: 'Supply Tent', x: -736, z: 834, w: 3.4, h: 2.3, d: 3.0, ry: -0.4, col: 0x766b56 },
   { id: 'mid_wagon', label: 'Stranded Wagon', x: -744, z: 840, w: 2.6, h: 2.1, d: 4.4, ry: 0.5, col: 0x5e4936 },
-  { id: 'mid_fire', label: 'Carters’ Coals', x: -740, z: 837, w: 1.3, h: 0.6, d: 1.3, ry: 0, col: 0x8f4e2b },
+  { id: 'mid_fire', label: 'Watch Coals', x: -740, z: 837, w: 1.3, h: 0.6, d: 1.3, ry: 0, col: 0x8f4e2b },
 
   // Spot 6: Peat-Rack Cut (-580, 780) — keeps climbable at (-580, 780) clear
-  { id: 'peat_racks', label: 'Black Racks', x: -573, z: 776, w: 4.6, h: 2.2, d: 2.0, ry: 0.2, col: 0x5e4a38 },
-  { id: 'peat_shed', label: 'Six Hooks', x: -587, z: 784, w: 3.8, h: 2.8, d: 3.2, ry: -0.25, col: 0x5c5347 },
+  { id: 'peat_racks', label: 'Iron Racks', x: -573, z: 776, w: 4.6, h: 2.2, d: 2.0, ry: 0.2, col: 0x5e4a38 },
+  { id: 'peat_shed', label: 'Ford Watchpost', x: -587, z: 784, w: 3.8, h: 2.8, d: 3.2, ry: -0.25, col: 0x5c5347 },
 
   // Spot 8: Sparse open-area structures and vistas (east road, far west, NW corner, north moor, SE/SW)
   { id: 'east_chapel', label: 'Chapel of First Answer', x: -290, z: 1145, w: 5.8, h: 4.8, d: 8.0, ry: 0.1, col: 0x676561 },
   { id: 'east_shrine', label: 'Listening Stone', x: -283, z: 1150, w: 1.8, h: 2.4, d: 1.8, ry: 0, col: 0x6e6d68 },
   { id: 'east_vista', label: 'Chapel Brow', x: -140, z: 1080, w: 4.2, h: 1.8, d: 4.2, ry: 0.3, col: 0x636b5e },
-  { id: 'west_hut', label: 'Axeman’s Cot', x: -1120, z: 1110, w: 4.4, h: 3.0, d: 3.8, ry: 0.4, col: 0x5b4837 },
+  { id: 'west_hut', label: 'Timber Hold', x: -1120, z: 1110, w: 4.4, h: 3.0, d: 3.8, ry: 0.4, col: 0x5b4837 },
   { id: 'west_woodpile', label: 'Winter Stack', x: -1114, z: 1113, w: 2.2, h: 1.2, d: 1.5, ry: 0.2, col: 0x6a5036 },
   { id: 'sw_vista', label: 'Burr Seat', x: -1160, z: 1280, w: 4.2, h: 1.8, d: 4.2, ry: -0.2, col: 0x636b5e },
   { id: 'nw_waterfall', label: 'Oren’s Veil', x: -1090, z: 740, w: 5.6, h: 6.4, d: 3.0, ry: 0.45, col: 0x4b6a7a },
@@ -52,7 +52,7 @@ export const BLOCKS = [
   { id: 'north_tower', label: 'Ral’s Tower', x: -618, z: 920, w: 3.8, h: 6.8, d: 3.8, ry: 0, col: 0x605e5b },
   { id: 'north_marker', label: 'North Finger', x: -612, z: 922, w: 1.0, h: 2.0, d: 1.0, ry: 0, col: 0x6e6a60 },
   { id: 'north_bridge', label: 'Old Span', x: -610, z: 650, w: 4.8, h: 1.6, d: 7.4, ry: 0.08, col: 0x64625e },
-  { id: 'se_mill', label: 'Ninewheel Mill', x: -240, z: 1440, w: 5.4, h: 5.2, d: 5.4, ry: -0.35, col: 0x665c4e },
+  { id: 'se_mill', label: 'Sluicegate', x: -240, z: 1440, w: 5.4, h: 5.2, d: 5.4, ry: -0.35, col: 0x665c4e },
   { id: 'sw_ridge_vista', label: 'Long View', x: -980, z: 1500, w: 4.2, h: 1.8, d: 4.2, ry: 0.2, col: 0x636b5e },
 ];
 
@@ -60,17 +60,17 @@ export const BLOCKS = [
 export const NPCS = {
   // Spot 1: Farm hamlet
   farm_elder: {
-    id: 'farm_elder', name: 'Tam Brindle', role: 'Barley End · Quest', x: -418, z: 1282, yaw: -0.3, color: 0x8f7a53,
+    id: 'farm_elder', name: 'Tamyr', role: 'Outer March · Quest', x: -418, z: 1282, yaw: -0.3, color: 0x8f7a53,
     questId: 'farm_pack', greeting: 'The fields out here used to be quiet. Since the hounds moved into the east ditch, nobody wants to walk the fence line.',
   },
   field_hand: {
-    id: 'field_hand', name: 'Sella Brindle', role: 'Barley End · Quest', x: -423.2, z: 1283.9, yaw: 0.78, color: 0x7e8759,
+    id: 'field_hand', name: 'Sella', role: 'Outer March · Quest', x: -423.2, z: 1283.9, yaw: 0.78, color: 0x7e8759,
     questId: 'farm_grain', greeting: 'We dropped three grain sacks when the dogs chased us off the terrace. They are still sitting just outside the yard.',
   },
   farm_peddler: {
-    id: 'farm_peddler', name: 'Jory Kett', role: 'Barley End · Trader', x: -414, z: 1284, yaw: -2.2, color: 0x5c768a,
+    id: 'farm_peddler', name: 'Jorath', role: 'Outer March · Trader', x: -414, z: 1284, yaw: -2.2, color: 0x5c768a,
     trader: true, stock: ['salve', 'broth', 'kit'],
-    greeting: 'Salves, warm broth, and repair kits for anyone working the east fields. I buy pelts and salvage too.',
+    greeting: 'Salves, salted rations, and repair kits for anyone holding the east fields. I buy pelts and salvage too.',
   },
 
   // Spot 2: Camp at Old Threshing Floor
@@ -94,7 +94,7 @@ export const NPCS = {
 
   // Spot 5: Mid-route camp
   wagon_guard: {
-    id: 'wagon_guard', name: 'Dobb Rill', role: 'Wheelwright’s Halt', x: -741, z: 839, yaw: 1.8, color: 0x627885,
+    id: 'wagon_guard', name: 'Dovar', role: 'Stoneway Halt', x: -741, z: 839, yaw: 1.8, color: 0x627885,
     greeting: 'Our supply wagon threw a wheel halfway between the hollow and the north turnback stone. Help hold off the packs if they rush the camp.',
   },
 
@@ -106,21 +106,21 @@ export const NPCS = {
   town_apothecary: {
     id:'town_apothecary', name:'Ilva Renn', role:'Bellorn · Apothecary', trade:'Apothecary',
     x:-647.15, z:1160.3, yaw:-1.52, color:0x52755a, trader:true, stock:['salve','broth','kit'],
-    greeting:'Balm for a cut, broth for the road. Keep the green jar out of the sun.',
+    greeting:'Balm for a cut, rations for the road. Keep the green jar out of the sun.',
   },
   barber: {
     id:'barber', name:'Maren Vale', role:'Bellorn · Barber', x:-652.7, z:1164.6, yaw:-1.43, color:0x496b6d,
     greeting:'Take a seat. I’ll turn the glass when you’re ready.',
   },
   market_factor: {
-    id: 'market_factor', name: 'Aunt Nel', role: 'Bellorn · Provisions', trade:'Provisions', x: -652.39, z: 1185.47, yaw: 1.42, color: 0x793d46,
+    id: 'market_factor', name: 'Nelyra', role: 'Bellorn · Quartermaster', trade:'Quartermaster', x: -652.39, z: 1185.47, yaw: 1.42, color: 0x793d46,
     trader: true, stock: ['broth','salve'],
-    greeting: 'Mind the lid. I can’t feel the heat anymore, but I’m told the broth is still boiling.',
+    greeting: 'Take what rations you need for the road. My hands are stiff from the frost—pack them tight before the cold gets in.',
   },
   // Corrick town
   town_mill_hand: {
-    id: 'town_mill_hand', name: 'Otta March', role: 'Town Resident · Quest', x: -653.5, z: 1159.5, yaw: 1.4, color: 0x917c54,
-    questId: 'town_farm_check', greeting: 'No grain cart came in from the east farm this morning. Could you jog out to Barley End and check in with Tam Brindle?',
+    id: 'town_mill_hand', name: 'Otta', role: 'Bellorn · Quest', x: -653.5, z: 1159.5, yaw: 1.4, color: 0x917c54,
+    questId: 'town_farm_check', greeting: 'No supply wagon came in from the east fields this morning. Head out to Outer March and check on Tamyr.',
   },
   town_smith: {
     id: 'town_smith', name: 'Osgar Senn', trade:'Weaponsmith', trader:true, stock:['peatcutter_axe','grist_iron_knife','kit'], role: 'Bellorn · Weaponsmith', x: -634.64, z: 1156.26, yaw: -1.5, color: 0x87684f,
@@ -132,9 +132,9 @@ export const NPCS = {
   },
   // Millrun Watch (second Z1 group boss quest)
   mill_watch: {
-    id: 'mill_watch', name: 'Hessa Dorn', role: 'Ninewheel Watch · Quest', x: -398, z: 1302, yaw: 0.72, color: 0x7d6552,
+    id: 'mill_watch', name: 'Hessa Dorn', role: 'Sluicegate Watch · Quest', x: -398, z: 1302, yaw: 0.72, color: 0x7d6552,
     questId: 'mill_boss',
-    greeting: 'Something crowned moved into the abandoned mill at Ninewheel southeast of here. Nobody goes past the fence line anymore.',
+    greeting: 'Something crowned moved into the ruined sluicehouse at Sluicegate southeast of here. Nobody goes past the boundary anymore.',
   },
 };
 
@@ -151,15 +151,15 @@ export const QUESTS = {
     reward: { xp: 70, coin: 45, items: [{ id: 'salve', qty: 1 }] },
   },
   farm_grain: {
-    id: 'farm_grain', title: 'A Loaf Short', giver: 'field_hand', estMin: '5 min',
+    id: 'farm_grain', title: 'Lost Provisions', giver: 'field_hand', estMin: '5 min',
     type: 'collect', need: 3, itemLabel: 'Grain Sack',
     pickups: [
       { x: -406, z: 1292 }, { x: -434, z: 1294 }, { x: -412, z: 1262 },
     ],
-    track: { name: 'Brindle Grain Sack', x: -406, z: 1292 },
-    offer: 'Three grain sacks fell off our handcart just outside the farm buildings. Grab all 3 before the rain ruins them.',
+    track: { name: 'Outer March Grain Sack', x: -406, z: 1292 },
+    offer: 'Three grain sacks fell off our wagon just outside the outer walls. Recover all 3 before the rain ruins them.',
     remind: 'The dropped grain sacks are just outside the farmhouse and barn.',
-    turnIn: 'Dry enough to mill! Here is your pay and some broth for the road.',
+    turnIn: 'Dry enough to store. Here is your coin and rations for the road.',
     done: 'Thanks again for saving those sacks.',
     reward: { xp: 65, coin: 40, items: [{ id: 'broth', qty: 1 }] },
   },
@@ -186,13 +186,13 @@ export const QUESTS = {
     reward: { xp: 125, coin: 90, items: [{ id: 'salve', qty: 1 }] },
   },
   town_farm_check: {
-    id: 'town_farm_check', title: 'Why the Cart Is Late', giver: 'town_mill_hand', estMin: '5–6 min',
-    type: 'visit_npc', targetNpc: 'farm_elder', targetLabel: 'Tam Brindle (east farm)',
-    track: { name: 'Barley End', x: -420, z: 1280 },
-    offer: 'Head east out of town to Barley End and check in with Tam Brindle. Come back and let me know if the road is open.',
-    remind: 'Barley End is about 260 m east-southeast of town. Speak with Tam Brindle.',
+    id: 'town_farm_check', title: 'Silence on the East Road', giver: 'town_mill_hand', estMin: '5–6 min',
+    type: 'visit_npc', targetNpc: 'farm_elder', targetLabel: 'Tamyr (Outer March)',
+    track: { name: 'Outer March', x: -420, z: 1280 },
+    offer: 'Head east out of Bellorn to Outer March and check on Tamyr. Come back and let me know if the road is open.',
+    remind: 'Outer March is about 260 m east-southeast of Bellorn. Speak with Tamyr.',
     turnIn: 'Good to hear they are still holding out. Here is coin for the run.',
-    done: 'Once the east road settles down we will send a cart out.',
+    done: 'Once the east road settles down we will send a wagon out.',
     reward: { xp: 75, coin: 50, items: [] },
   },
   town_estate_salvage: {
@@ -215,18 +215,18 @@ export const QUESTS = {
     track: { name: 'Ral’s Tower', x: -618, z: 920 },
     offer: 'Walk north along the moor road to check Ral’s Tower, and clear 3 enemies loitering near the road.',
     remind: 'Inspect Ral’s Tower on Watch Road and clear 3 enemies nearby.',
-    turnIn: 'Road is clearer already. Good work, Roadkin.',
+    turnIn: 'Road is clearer already. Good work, Errant.',
     done: 'Keep an eye out if you head farther north.',
     reward: { xp: 100, coin: 70, items: [] },
   },
   mill_boss: {
-    id: 'mill_boss', title: 'One Last Turn at Ninewheel', giver: 'mill_watch', estMin: '5–8 min',
+    id: 'mill_boss', title: 'Warden of the Sluice', giver: 'mill_watch', estMin: '5–8 min',
     type: 'boss', bossId: 'ow_boss_darragh_pell', targetLabel: 'Berric Pell (Group Boss)',
-    track: { name: 'Pell · Ninewheel', x: -230, z: 1418 },
-    offer: 'Berric Pell has claimed the old mill southeast of Loafstrips, and the curs answer his whistle. Bring him down at Ninewheel—take a friend if you can.',
-    remind: 'Berric Pell holds the yard by the abandoned mill at Ninewheel, southeast of here.',
-    turnIn: 'Ninewheel is clear, at least for now. Keep an eye on the yard—things like him do not stay down for long.',
-    done: 'Berric Pell returns to Ninewheel every ten minutes or so. Watch the map if you want another crack at him.',
+    track: { name: 'Pell · Sluicegate', x: -230, z: 1418 },
+    offer: 'Berric Pell has claimed the ruined sluicehouse southeast of Southfields, and the curs answer his whistle. Bring him down at Sluicegate—take a friend if you can.',
+    remind: 'Berric Pell holds the yard by the ruined sluicehouse at Sluicegate, southeast of here.',
+    turnIn: 'Sluicegate is clear, at least for now. Keep an eye on the yard—things like him do not stay down for long.',
+    done: 'Berric Pell returns to Sluicegate every ten minutes or so. Watch the map if you want another crack at him.',
     reward: { xp: 220, coin: 350, items: [{ id: 'salve', qty: 1 }] },
   },
 };
@@ -245,7 +245,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'mid_camp_defense', name: 'A Wheel in the Mud', x: -740, z: 837,
+    id: 'mid_camp_defense', name: 'Stand at Stoneway Halt', x: -740, z: 837,
     triggerRadius: 36, joinRadius: 48, cooldown: 90,
     reward: { xp: 140, coin: 100 },
     waves: [
@@ -254,7 +254,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'peat_rack_waves', name: 'Movement on the Racks', x: -580, z: 780,
+    id: 'peat_rack_waves', name: 'Stirring at Leth Mere', x: -580, z: 780,
     triggerRadius: 38, joinRadius: 50, cooldown: 105,
     reward: { xp: 175, coin: 125 },
     waves: [
@@ -265,7 +265,7 @@ export const EVENTS = [
   },
   // Three new events placed off the east-west town line (portrait-friendly narrow sideways offsets)
   {
-    id: 'south_road_ambush', name: 'Ambush on Crook Road', x: -650, z: 1410,
+    id: 'south_road_ambush', name: 'Ambush on South Road', x: -650, z: 1410,
     triggerRadius: 34, joinRadius: 46, cooldown: 90,
     reward: { xp: 75, coin: 55 },
     waves: [

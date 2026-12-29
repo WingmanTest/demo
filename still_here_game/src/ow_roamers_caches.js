@@ -45,7 +45,7 @@ export const CACHE_SPOTS = [
   { id: 'cairn_hollow_bend', name: 'Ithval Bend', x: -1060, z: 1010 },
   { id: 'brazen_marker_wall', name: 'Brass Hand Wall', x: -250, z: 990 },
   { id: 'sodden_flats_rise', name: 'Leth Bank', x: -520, z: 700 },
-  { id: 'grain_terrace_hedge', name: 'Bakers’ Hedge', x: -330, z: 1230 },
+  { id: 'grain_terrace_hedge', name: 'Southfields Hedge', x: -330, z: 1230 },
   { id: 'manor_west_ruin', name: 'Veyren West Wing', x: -960, z: 870 },
 ];
 export const CACHE_DROP = 'wayfarer_cinch';
@@ -337,7 +337,7 @@ export function createRoamersCaches({ gfx, level, player, rpg, ui, camera, owCom
     const got = [];
     const nSalve = 1 + (Math.random() < 0.5 ? 1 : 0);
     if (rpg.addItem('salve', nSalve) > 0) got.push(nSalve + 'x Sedge Balm');
-    if (Math.random() < 0.5 && rpg.addItem('broth', 1) > 0) got.push('Nel’s Peat Broth');
+    if (Math.random() < 0.5 && rpg.addItem('broth', 1) > 0) got.push('Salted Rations');
     const gear = grantGear(CACHE_DROP, 'Rare find');
     chime([880, 1174.66, 1567.98]);
     const msg = 'Opened ' + sp.name + ' cache · ' + formatCoin(copper) + ' · +' + xp + ' XP' + (got.length ? ' · ' + got.join(', ') : '') + (gear ? ' · ' + gear : '');

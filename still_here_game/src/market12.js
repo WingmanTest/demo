@@ -6,7 +6,7 @@ import * as T from 'three';
 import { neighbor } from './neighbors12.js?v=1';
 import { resident, loadResidents } from './residents16.js?v=1';
 import { district } from './district16.js?v=1';
-const residentNames = ["Oren Pace", "Dessa Orrel", "Bryn Cress", "Hett Barley", "Willen Thatch", "Sorell Woad", "Marden March"];
+const residentNames = ["Oren Kest", "Dessa Orrel", "Bryn Val", "Hett Dor", "Wilmar Senn", "Sorell Vane", "Mardor Vey"];
 const residents = [
   ['courier', -649.27, 1174.83, -1.03, 0.958],
   ['keeper', -650.41, 1175.07, 1.52, 0.96],

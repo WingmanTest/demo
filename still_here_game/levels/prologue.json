@@ -397,7 +397,7 @@
       "sy": 4.0,
       "sz": 5.0,
       "rot": -0.2,
-      "label": "Nettle House"
+      "label": "Ruin House"
     },
     {
       "id": "enemy_house_wall",
@@ -546,7 +546,7 @@
     {
       "id": "pocket_a",
       "kind": "pocket",
-      "name": "Ewe Gap",
+      "name": "Hollow Gap",
       "count": 2,
       "minute": "2:00-2:40",
       "spawns": [
@@ -569,7 +569,7 @@
     {
       "id": "pocket_b",
       "kind": "pocket",
-      "name": "Nettle Steps",
+      "name": "Briar Steps",
       "count": 3,
       "minute": "3:05-3:55",
       "spawns": [
@@ -596,7 +596,7 @@
     {
       "id": "pocket_c",
       "kind": "pocket",
-      "name": "Latchgate",
+      "name": "Iron Gate",
       "count": 1,
       "minute": "4:20-4:45",
       "spawns": [
@@ -615,7 +615,7 @@
     {
       "id": "crowned_corpse",
       "kind": "boss",
-      "name": "Morveth, King Beneath",
+      "name": "Morveth, Ashbound Herald",
       "count": 1,
       "minute": "5:00-6:30",
       "spawns": [
@@ -732,37 +732,37 @@
       "minute": "0:00",
       "x": 0,
       "z": 3,
-      "label": "Pear Garth · Edren Aulder"
+      "label": "Aulder Yard · Edren Aulder"
     },
     {
       "minute": "0:40",
       "x": -0.6,
       "z": -8,
-      "label": "Lower Ruts"
+      "label": "South Trail"
     },
     {
       "minute": "1:15",
       "x": -2.0,
       "z": -27,
-      "label": "Lower Ruts · Roadside"
+      "label": "South Trail · Roadside"
     },
     {
       "minute": "2:00",
       "x": -0.3,
       "z": -42,
-      "label": "Ewe Gap"
+      "label": "Hollow Gap"
     },
     {
       "minute": "3:05",
       "x": 2.0,
       "z": -64,
-      "label": "Nettle Steps"
+      "label": "Briar Steps"
     },
     {
       "minute": "4:20",
       "x": 1.2,
       "z": -85,
-      "label": "Latchgate"
+      "label": "Iron Gate"
     },
     {
       "minute": "5:00",
@@ -780,7 +780,7 @@
       "minute": "7:30",
       "x": 0,
       "z": -111,
-      "label": "Guest Right → Road to Bellorn"
+      "label": "Reprieve → Road to Bellorn"
     }
   ],
   "landmarks": [
@@ -821,14 +821,14 @@
     },
     {
       "id": "spur_rock_w",
-      "name": "Drover’s Thumb",
+      "name": "West Spur",
       "x": -30,
       "z": -62,
       "heightM": 13
     },
     {
       "id": "spur_rock_e",
-      "name": "Crooked Finger",
+      "name": "East Spur",
       "x": 32,
       "z": -88,
       "heightM": 11
@@ -842,7 +842,7 @@
     },
     {
       "id": "enemy_house",
-      "name": "Nettle House",
+      "name": "Ruin House",
       "x": 8.6,
       "z": -60.5,
       "heightM": 4.0

@@ -29,7 +29,7 @@ export const ZONES = [
     animals: ['horse', 'cow', 'hound', 'deer'],
     pois: [
       { name: 'Bellorn', x: -650, z: 1150, model: 'poi_corrick_lantern_post', scale: 1.15 },
-      { name: 'Loafstrips', x: -420, z: 1280, model: 'ruin_wall_broken', scale: 1.2 },
+      { name: 'Southfields', x: -420, z: 1280, model: 'ruin_wall_broken', scale: 1.2 },
       { name: 'Ord Circle', x: -880, z: 1320, model: 'stairs_stone_flight', scale: 1.1, climbable: { w: 4.6, d: 7.2, h: 3.0 } },
       { name: 'Ithval', x: -980, z: 960, model: 'poi_speaking_stones', scale: 1.1 },
       { name: 'Brass Hand', x: -320, z: 940, model: 'poi_corrick_lantern_post', scale: 1.1 },
@@ -71,7 +71,7 @@ export const ZONES = [
       { name: 'Steps of Appeal', x: -420, z: -20, model: 'stairs_stone_flight', scale: 1.2, climbable: { w: 4.8, d: 7.5, h: 3.2 } },
       { name: 'Ninewell Arch', x: -780, z: -120, model: 'ruin_aqueduct_arch', scale: 1.3 },
       { name: 'Pardon Stone', x: -520, z: -280, model: 'poi_turnback_cairn', scale: 1.2 },
-      { name: 'Royal Pear Garth', x: -260, z: -180, model: 'ruin_wall_broken', scale: 1.15 },
+      { name: 'Ashen Court', x: -260, z: -180, model: 'ruin_wall_broken', scale: 1.15 },
       { name: 'Underkilns', x: -920, z: 140, model: 'ruin_brick_kiln_wall', scale: 1.2 },
       { name: 'Widow’s Watch', x: -560, z: -460, model: 'poi_brazen_beacon', scale: 1.2 }
     ]
@@ -217,7 +217,7 @@ export const ZONES = [
     pois: [
       { name: 'Black Mile', x: 850, z: -4180, model: 'vaelmyr_marble_colonnade', scale: 1.3 },
       { name: 'Blackwater Cathedral', x: 850, z: -4450, model: 'poi_vaelmyr_crown_spire', scale: 1.3 },
-      { name: 'Othren’s Seat', x: 850, z: -4720, model: 'poi_empty_throne_dais', scale: 1.25 }
+      { name: 'Aldaroth’s Seat', x: 850, z: -4720, model: 'poi_empty_throne_dais', scale: 1.25 }
     ]
   }
 ];

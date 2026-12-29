@@ -172,7 +172,7 @@ function landscape(g,w,h,x0,z0,mpp,zoom,towns,areas){
  g.save();g.beginPath();g.rect(bx,bz,bw,bh);g.clip();
  // Forest and field marks are cartographic symbols, not collision geometry.
  const step=[10,30,72,196][zoom],icons=[];
- const farm=ZONES.find(q=>q.id==='Z1')?.pois.find(p=>p.name==='Loafstrips');
+ const farm=ZONES.find(q=>q.id==='Z1')?.pois.find(p=>p.name==='Southfields');
  for(let j=floor(z0/step)-2;j<=(z0+mpp*h)/step+4;j++)for(let i=floor(x0/step)-2;i<=(x0+mpp*w)/step+2;i++){
    const seed=hash(i,j),x=(i+seed)*step,y=(j+hash(j,i))*step;
    const q=regionAt(x,y);
@@ -251,9 +251,9 @@ function landscape(g,w,h,x0,z0,mpp,zoom,towns,areas){
  }
  if(zoom<3){
    for(const a of areas){
-     if(a.type==='sealed'||(zoom===0&&a.name==='Loafstrips'))continue;
+     if(a.type==='sealed'||(zoom===0&&a.name==='Southfields'))continue;
      if(/hall|gate|crown|fort|watch|bellward|cathedral|seat|forges/i.test(a.name))at(a.x,a.z,size,()=>keep(/crown|cathedral/i.test(a.name)));
-     else if(/Loafstrips|Tovin|Merren|kiln|court/i.test(a.name))at(a.x,a.z,size,()=>cottage());
+     else if(/Southfields|Tovin|Merren|kiln|court/i.test(a.name))at(a.x,a.z,size,()=>cottage());
      else if(/stone|circle|Ithval|rest/i.test(a.name))at(a.x,a.z,size,()=>{for(let i=0;i<7;i++){const k=i*PI*2/7;line(ink,.18,.66*cos(k),.33*sin(k),.66*cos(k),.33*sin(k)-.4);line('#b5b19c',.1,.66*cos(k)-.02,.33*sin(k)-.06,.66*cos(k)-.02,.33*sin(k)-.42)}});
    }
    if(millrun)at(millrun.x,millrun.z,size*1.37,mill);
