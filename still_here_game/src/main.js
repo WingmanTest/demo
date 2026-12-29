@@ -181,7 +181,7 @@ async function boot() {
   if (isOpenWorld && rpg) { try { roadStops = createRoadStops({ gfx, level, player, ui, camera, rpg, skills }); } catch (e) { console.warn('[road stops] skipped:', e); } }
   // Top-left town compass arrow + zoomable travel map: open world only, self-contained in nav_map.js (prologue untouched).
   let navMap = null;
-  if (isOpenWorld) { try { navMap = createNavMap({ player, camera, ui }); } catch (e) { console.warn('[nav map] skipped:', e); } }
+  if (isOpenWorld) { try { navMap = createNavMap({ player, camera, ui, west:ow.west }); } catch (e) { console.warn('[nav map] skipped:', e); } }
   // MMO social layer (player nameplates, quick-chat/emotes, party, party dots on the map): open world only, in mmo_social.js.
   let social = null;
   // social + party also run in the prologue so party members can see each other across maps and fast travel (party strip only matters there)
@@ -389,6 +389,10 @@ async function boot() {
     const talking = dlg || shown('rsDlg') || shown('svDlg') || shown('cfDlg');
     if (talking) { mv.x = 0; mv.y = 0; mv.mag = 0; events = events.filter((e) => e.type !== 'dodge'); }
     // Continuous steering compensates movement separately from live screen-space dodges.
+    if (ow?.west.travel(dt,player,camera,ui,owCombat,talking || navMap?.isOpen())) {
+      mv.x=mv.y=mv.mag=0;
+      events.length=0;
+    }
     const rawX = mv.x, rawY = mv.y;
     camera.syncTeleport(player.tpN || 0);
     camera.updateTurn(dt, rawX, rawY, mv.mag > 0.12 && !player.locked && player.alive && !player.dodging);
@@ -436,7 +440,7 @@ async function boot() {
     updateFadeHoles();
     if (env) env.update(player.x, player.z);
     if (isOpenWorld) { dayNight.update(dt); const zNow = ow.update(dt, player.x, player.z); owHud.update(time, zNow, py); }
-    if (isOpenWorld) mp?.present(ow.sight);
+    if (isOpenWorld) mp?.present(ow.west.inside ? ow.west.sight : ow.sight);
     if (roadStops) roadStops.update(dt, time);
     if (storyVein) storyVein.update(dt);
     if (skills) skills.tick(dt);

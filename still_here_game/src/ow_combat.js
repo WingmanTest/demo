@@ -1,3 +1,4 @@
+import { underground, exitPoint, limit } from './westmarch.js?v=31';
 import {bondGeometry} from './hazards15.js?v=2ward';
 import { burdenPresentation } from './burden15.js?v=3focus';
 import { dressRoad } from './encounter15.js?v=21crowd';
@@ -160,6 +161,20 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       contrib: new Set(), tgtNr: 0, nx: null, nz: 0, nyaw: 0, tags: '',
       duoGroup: def.duoGroup || null, duoRole: def.duoRole || null, kitCd: rnd(2.2, 4.2), kitStep: 0, chan: null, ambushDone: false, lungeT: 0, lungeVx: 0, lungeVz: 0, flankDir: Math.random() < 0.5 ? 1 : -1, flankT: rnd(1.5, 3.0),
     };
+    if (underground(e.x,e.z)) {
+      e.inDeep=true;
+      e.leashRadius=19;
+      e.respawnIn=e.respawnDelay=180;
+      if (camp.guardian) {
+        e.name=camp.guardian;
+        e.maxHp=Math.round(e.maxHp*2.1);
+        e.xpReward*=2;
+        e.height*=1.52;
+        e.radius*=1.52;
+        e.attackRange+=.45;
+        e.guardian=true;
+      }
+    }
     e.hp = e.maxHp;
     e.takeHit = (dmg, fx, fz, knock) => basicHit(e, dmg, fx, fz, knock);
     e.netState = () => [Math.round(e.x * 100) / 100, Math.round(e.z * 100) / 100, Math.round(e.yaw * 100) / 100, Math.round(e.hp * 10) / 10, 0, 0, 0, 0];   // mp foe stream safety (open-world enemies are simulated locally)
@@ -178,6 +193,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   const pdist = (e) => Math.hypot(e.x - player.x, e.z - player.z);
   function syncMesh(e) {
     if (!e.group) return;
+    if (e.inDeep) Object.assign(e,limit(e.x,e.z,e.radius));
     e.group.position.set(e.x, gy(e.x, e.z), e.z);
     e.group.rotation.y = e.yaw;
   }
@@ -479,6 +495,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     e.contrib.clear();
   }
   function respawn(e) {
+    if(e.inDeep)e.respawnIn=e.respawnDelay;
     e.alive = true; e.targetable = true; e.state = 'idle'; e.hp = e.maxHp; e.x = e.home.x; e.rewarded = false; e.contrib.clear(); e.tgtNr = 0; e.z = e.home.z; e.awake = false; e.windup = 0; e.kx = e.kz = 0; e.chan = null; e.ambushDone = false; e.kitCd = rnd(2.2, 4.2); e.kitStep = 0; e.lungeT = 0; conditions.clear(e.id);
     if (e.group) { e.group.visible = true; e.group.rotation.x = 0; e.group.scale.setScalar(1); }
     syncMesh(e);
@@ -1112,6 +1129,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       const d = Math.hypot(s.x - player.x, s.z - player.z);
       if (d < bd) { bd = d; best = s; }
     }
+    if (underground(player.x,player.z)) best={...exitPoint,name:'Dunwold ledge'};
     player.teleport(best.x, best.z, Math.PI);
     player.fullRestore();
     player.locked = false;

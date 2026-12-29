@@ -1,3 +1,4 @@
+import { sites,trackGap } from './westmarch.js?v=31';
 // Repeatable woodland cells. The forest canopy reuses a forked twig mask
 // on ridged boughs, not a flat tree facing the camera.
 import * as T from 'three';
@@ -305,7 +306,9 @@ export function groves(gfx) {
           const [d, fade] = trail(x, z, zone);
           const gap = Math.min(fade > 0 ? Math.abs(d) - halfWidth(zone) : 100, verge(x, z, zone));
           const grove = 0.5 + 0.26 * Math.sin(0.072 * x + 0.034 * z) + 0.28 * Math.sin(0.042 * z - 0.09 * x);
-          const chance = amount * (gap < 19 ? 0.65 + 0.29 * grove : Math.max(0, grove - 0.52) * 0.79);
+          const path=trackGap(x,z);
+          if(path<2.6 || (x < -1150 && z>1200 && sites.some(s=>(x-s.x)**2+(z-s.z)**2<100)))continue;
+          const chance = amount * (path<9?.37+.35*grove:gap < 19 ? 0.65 + 0.29 * grove : Math.max(0, grove - 0.52) * 0.79);
           const keep = R() < chance;
           if (
             !keep ||

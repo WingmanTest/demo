@@ -1,3 +1,4 @@
+import { sites, mouth, underground } from './westmarch.js?v=31';
 import { bearing, condition } from './partyGuide.js?v=3stand';
 import {atlas,regionAt} from './atlas20.js?v=2';
 import {STOPS} from 'sh/road_stops';
@@ -264,7 +265,7 @@ export const TOWNS = TOWN_DEFS.flatMap(t=>{
 
 // Selectable travel areas: every zone POI that is not itself a town, plus the two Corrick south road stops.
 const TOWN_POIS = new Set(TOWN_DEFS.map((t) => t.poi));
-export const AREAS = [];
+export const AREAS = [mouth,...sites.filter(s=>s!==mouth)].map(s=>({...s,zone:'Z1',type:'area'}));
 for (const z of ZONES) for (const p of z.pois) if (!TOWN_POIS.has(p.name)) AREAS.push({ name: p.name, x: p.x, z: p.z, zone: z.id, type: 'area' });
 for(const [list,type] of [[SEALED_PASSES,'sealed'],[Object.values(STOPS),'stop']]){
   for(const {name,x,z} of list)AREAS.push({name,x,z,zone:zoneAt(x,z).id,type});
@@ -290,7 +291,14 @@ export const ROUTES=[
   link('Bellorn','Kaross Gate'),link('Arroch Horn','Road of Sails')
 ].filter(path=>path.length);
 
-const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+const dist2 = (ax, az, bx, bz) => {
+  const a=underground(ax,az),b=underground(bx,bz);
+  if(a!==b){
+    if(a){ax=mouth.x;az=mouth.z;}
+    else {bx=mouth.x;bz=mouth.z;}
+  }
+  return Math.hypot(ax-bx,az-bz);
+};
 const SAVE_KEY = 'sh_nav_track_v1';
 
 export function pickNearbyTown(x, z, radius = NEAR_TOWN_RADIUS) {
@@ -299,7 +307,7 @@ export function pickNearbyTown(x, z, radius = NEAR_TOWN_RADIUS) {
   return { town: near[0] || null, candidates: near };
 }
 
-export function createNavMap({ player, camera, ui }) {
+export function createNavMap({ player, camera, ui, west=null }) {
   // ---------- DOM ----------
   const css = document.createElement('style');
   css.textContent = [
@@ -437,7 +445,14 @@ export function createNavMap({ player, camera, ui }) {
     return bearing(dx, dz, camYaw());
   }
 
+  const arrivalRange=t=>t.x===mouth.x&&t.z===mouth.z?7:ARRIVE_RADIUS;
   function currentTarget() {
+    if(west?.inside && west.room){
+      const dest=west.guidance(player);
+      return {...dest,kind:'deep',dist:dist2(player.x,player.z,dest.x,dest.z)};
+    }
+    if(track && !track.hold && underground(track.x,track.z))
+      return {...mouth,kind:'track',dist:dist2(player.x,player.z,mouth.x,mouth.z)};
     if (track && !track.hold) return { ...track, kind: 'track', dist: dist2(player.x, player.z, track.x, track.z) };
     const n = pickNearbyTown(player.x, player.z);
     return n.town ? { ...n.town, kind: 'town' } : null;
@@ -482,7 +497,7 @@ export function createNavMap({ player, camera, ui }) {
 
   function refreshButton() {
     const t = currentTarget();
-    const on = !!(track && !track.hold);
+    const on = t?.kind==='deep' || !!(track && !track.hold);
     if (on) mode = 'track'; else mode = t ? 'town' : 'map';
     btn.classList.toggle('track', on);
     btn.classList.toggle('map', mode === 'map');
@@ -491,8 +506,8 @@ export function createNavMap({ player, camera, ui }) {
       drawArrow(lastAngle, on);
       lastTargetName = t.name;
     }
-    if (on) { const d = dist2(player.x, player.z, track.x, track.z); distEl.textContent = d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'; }
-    btn.setAttribute('aria-label', on ? 'Tracking ' + track.name + ', open map' : (t ? 'Toward ' + t.name + ', open map' : 'Open map'));
+    if (on) { const d = t.dist; distEl.textContent = d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'; }
+    btn.setAttribute('aria-label', on ? 'Tracking ' + t.name + ', open map' : (t ? 'Toward ' + t.name + ', open map' : 'Open map'));
   }
 
   // ---------- tracking ----------
@@ -505,7 +520,7 @@ export function createNavMap({ player, camera, ui }) {
     if (dest.side) { track.side = String(dest.side); track.sidePhase = dest.sidePhase === 'return' ? 'return' : 'go'; }   // Corrick side quest (corrick_fill.js)
     saveTrack();
     // party tracking stays locked on the member (even when standing close) until you clear it or they leave
-    if (track.partyNr == null && !track.story && track.sidePhase !== 'return' && dist2(player.x, player.z, track.x, track.z) <= ARRIVE_RADIUS) { arrive(); return true; }
+    if (track.partyNr == null && !track.story && track.sidePhase !== 'return' && dist2(player.x, player.z, track.x, track.z) <= arrivalRange(track)) { arrive(); return true; }
     refreshButton();
     return true;
   }
@@ -529,7 +544,10 @@ export function createNavMap({ player, camera, ui }) {
     if (span) return span / Math.min(w, h);
     return Math.max((WORLD_BOUNDS.maxX - WORLD_BOUNDS.minX) / w, (WORLD_BOUNDS.maxZ - WORLD_BOUNDS.minZ) / h) * 1.02;
   }
-  const toScreen = (x, z, w, h, mpp) => [w / 2 + (x - viewX) / mpp, h / 2 + (z - viewZ) / mpp];
+  const toScreen = (x, z, w, h, mpp) => {
+    if (underground(x,z)) { x=mouth.x; z=mouth.z; }
+    return [w / 2 + (x - viewX) / mpp, h / 2 + (z - viewZ) / mpp];
+  };
   const toWorld = (sx, sy, w, h, mpp) => [viewX + (sx - w / 2) * mpp, viewZ + (sy - h / 2) * mpp];
   const paper=atlas(TOWNS,AREAS);
   const visibleArea=a=>zoom!==3||a.type==='sealed';
@@ -540,13 +558,17 @@ export function createNavMap({ player, camera, ui }) {
     if (mapCv.width !== Math.round(w * d) || mapCv.height !== Math.round(h * d)) { mapCv.width = Math.round(w * d); mapCv.height = Math.round(h * d); }
     const g = mapCv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
     const mpp = metresPerPx();
-    if (!panned) { viewX = player.x; viewZ = player.z; }
+    if (!panned) {
+      const centre=underground(player.x,player.z)?mouth:player;
+      viewX=centre.x;viewZ=centre.z;
+    }
     if (!panned && !ZOOM_SPANS[zoom]) { viewX = (WORLD_BOUNDS.minX + WORLD_BOUNDS.maxX) / 2; viewZ = (WORLD_BOUNDS.minZ + WORLD_BOUNDS.maxZ) / 2; }
     g.fillStyle = '#0c0e12'; g.fillRect(0, 0, w, h);
     paper.draw(g,w,h,viewX,viewZ,mpp,zoom,d);
     const current=zoneAt(player.x,player.z);
     const focus=panned&&zoom!==3?zoneAt(viewX,viewZ):current;
-    const title=(panned&&zoom!==3?'Viewing ':'')+focus.id+' · '+focus.name;
+    const title=west?.inside&&!panned ? mouth.name+' · '+west.lit.size+'/3 braziers · '+west.guidance(player).name
+      : (panned&&zoom!==3?'Viewing ':'')+focus.id+' · '+focus.name;
     if(region.textContent!==title)region.textContent=title;
     g.lineCap='round';g.lineJoin='round';
     if(zoom===3){
@@ -599,7 +621,12 @@ export function createNavMap({ player, camera, ui }) {
     for (const a of AREAS) {
       if(!visibleArea(a))continue;
       const [sx, sy] = toScreen(a.x, a.z, w, h, mpp); if (sx < -20 || sy < -20 || sx > w + 20 || sy > h + 20) continue;
-      if (a.type === 'stop') { g.fillStyle = '#c9a0ff'; g.beginPath(); g.arc(sx, sy, 3.5, 0, Math.PI * 2); g.fill(); }
+      if (a.form==='mine') {
+        g.save();g.translate(sx,sy);g.fillStyle='#211918';g.strokeStyle='#f6d598';g.lineWidth=1.6;
+        g.beginPath();g.moveTo(-7,4);g.lineTo(-3,-5);g.lineTo(1,-7);g.lineTo(7,4);g.closePath();g.fill();g.stroke();
+        g.fillStyle='#f7c47e';g.beginPath();g.arc(0,3,2.4,Math.PI,2*Math.PI);g.fill();g.restore();
+      }
+      else if (a.type === 'stop') { g.fillStyle = '#c9a0ff'; g.beginPath(); g.arc(sx, sy, 3.5, 0, Math.PI * 2); g.fill(); }
       else if (a.type === 'sealed') { g.strokeStyle = '#a8483a'; g.lineWidth = 2; g.beginPath(); g.moveTo(sx - 4, sy - 4); g.lineTo(sx + 4, sy + 4); g.moveTo(sx + 4, sy - 4); g.lineTo(sx - 4, sy + 4); g.stroke(); }
       else { g.fillStyle='#f1dba9';g.strokeStyle='#2d241c';g.lineWidth=1.2;g.beginPath();g.arc(sx,sy,2.6,0,Math.PI*2);g.fill();g.stroke(); }
       if(zoom<=1 || zoom===2&&a.zone===focus.id){
@@ -1079,7 +1106,7 @@ export function createNavMap({ player, camera, ui }) {
       if (m) { track.x = m.x; track.z = m.z; track.name = m.name; }
       else clearTrack(true);
     }
-    if (track && !track.hold && track.partyNr == null && !track.story && track.sidePhase !== 'return' && dist2(player.x, player.z, track.x, track.z) <= ARRIVE_RADIUS) arrive();
+    if (track && !track.hold && track.partyNr == null && !track.story && track.sidePhase !== 'return' && dist2(player.x, player.z, track.x, track.z) <= arrivalRange(track)) arrive();
     refreshButton();
     if (mapOpen) {
       if (selected?.partyNr != null) {

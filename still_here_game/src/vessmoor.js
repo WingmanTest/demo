@@ -186,7 +186,9 @@ export class Vessmoor {
   }
   update(dt,x,z,zone,chunks,cycle,sight) {
     const g=this.gfx, u=this.uniforms;
-    const border=min(zone.hw-abs(x-zone.cx),zone.hd-abs(z-zone.cz));
+    // Grade the walkable southwest fringe as Orlain without changing any zone boundaries.
+    const border=Math.max(min(zone.hw-abs(x-zone.cx),zone.hd-abs(z-zone.cz)),
+      min(x+2520,-x-930,z-915,2200-z));
     const k=u.moorWeight.value=zone.id==='Z1'?T.MathUtils.smoothstep(border,0,19):0;
     this.vista(dt,x,z);
     if(this.detail) this.detail.mesh.visible=k>0;

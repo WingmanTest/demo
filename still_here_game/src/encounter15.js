@@ -34,6 +34,25 @@ function rig(enemy,asset,shadow,level,player,warn){
   const object=new T.Group(),tilt=new T.Group(),foot=shadow.clone();
   object.name='Corrick '+enemy.name;
   object.add(tilt);tilt.add(body,foot);
+  if(enemy.guardian){
+    tilt.scale.setScalar(1.52);
+    // Ash-white guard coat and ember fissures, bound to the existing skin.
+    body.traverse(m=>{
+      if(!m.isSkinnedMesh)return;
+      const original=m.material,coat=original.clone();
+      coat.customProgramCacheKey=()=> 'dunwold-ember-coat';
+      coat.onBeforeCompile=shader=>{
+        original.onBeforeCompile(shader);
+        shader.fragmentShader=shader.fragmentShader.replace('float edgeInk=',`
+          float crest=smoothstep(.43,.75,pelt.y);
+          float ember=1.-smoothstep(.001,.006,abs(sin(pelt.z*37.+pelt.x*11.)*.019+pelt.y-.655));
+          outgoingLight=outgoingLight*vec3(1.7,1.65,1.52)+crest*vec3(.11,.105,.09)
+             +ember*vec3(1.,.215,.02);
+          float edgeInk=`);
+      };
+      m.material=coat;
+    });
+  }
   body.scale.setScalar(def.size);
   body.position.y=-def.sole*def.size;
   foot.scale.set(def.width*1.47,1,def.size*.47);
@@ -142,7 +161,7 @@ function rig(enemy,asset,shadow,level,player,warn){
     mixer.stopAllAction();
     mixer.uncacheRoot(body);
     // Only the cloned skin owns its bone texture. Geometry and maps are shared.
-    body.traverse(m=>m.skeleton?.dispose());
+    body.traverse(m=>{m.skeleton?.dispose();if(enemy.guardian && m.isSkinnedMesh)m.material.dispose();});
   }
   return {object,update,down,reset,dispose,interrupt(){interrupt=true;},get pose(){return active;}};
 }

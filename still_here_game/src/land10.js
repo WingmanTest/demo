@@ -1,3 +1,4 @@
+import { trackGap } from './westmarch.js?v=31';
 import {grassBatch,grassFade} from './grassHorizon.js?v=1';
 import {readShadow} from './hearthShade.js?v=1';
 import {roadBytes} from './streets18.js?v=1';
@@ -79,7 +80,7 @@ export function surfaceData(geo, x0, z0) {
     }else village.set([12,0,12,0],i*4);
     guide.set([guideX(z, zone), zone.spawn[1], zone.passCorridor ? 0.32 : 1], 3 * i);
     biomes.set(r.slice(0, 4), 4 * i);
-    lane.set([Math.max(-16, Math.min(16, d)), fade * r[4], r[5], zone.id === 'Z7' ? 1 : 0], 4 * i);
+    lane.set([Math.max(-16, Math.min(16, d)), fade * r[4], r[5], zone.id === 'Z7' ? 1 : -Math.max(0,1-trackGap(x,z)/3.4)], 4 * i);
   }
   geo.setAttribute('district',new T.BufferAttribute(village,4));
   geo.setAttribute('landClimate', new T.BufferAttribute(biomes, 4));
@@ -161,7 +162,10 @@ soil*=1.-.14*joint;
 vec3 localTint=clamp(sqrt(max(vColor.rgb,vec3(.001)))*2.56,vec3(.39),vec3(1.43));
 soil*=mix(vec3(1.),localTint,.50);
 soil*=mix(vec3(1.),vec3(.80,.93,1.12),turf);
-float salt=way.w*smoothstep(.21,.79,rh+mh+scatter*.64-road*.4);
+// Warm, broken dirt across the western peat. Positive w still denotes salt.
+float wear=smoothstep(.24,.81,-way.w+.25*(grass.r-.45));
+soil=mix(soil,clay*(.64+.62*grain)+vec3(.066,.042,.018)*rh,wear*.91);
+float salt=max(0.,way.w)*smoothstep(.21,.79,rh+mh+scatter*.64-road*.4);
 soil=mix(soil,vec3(.56,.50,.42)*(1.18-rh),salt*.86);
 soil=mix(soil,vec3(.23,.201,.175)*(.72+mh),paved*clamp(.5-rh,.0,.37));
 float snow=smoothstep(.18,.94,frost*1.25+.25*scatter-.47*road-.34*stone-.21*cobble);

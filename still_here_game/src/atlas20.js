@@ -1,3 +1,4 @@
+import { tracks } from './westmarch.js?v=31';
 // Terrain is sampled once per cached map sheet at world coordinates.
 // The same zone, trail and height functions drive the streamed world.
 import {ZONES,zoneAt,insideWorld,WORLD_BOUNDS,EDGE_INSET,SEALED_PASSES} from 'sh/openworld_data';
@@ -52,7 +53,7 @@ export function mapRoads(){
    }
    for(const pts of [route,branch])if(pts.length)roads.push({zone:q,width:halfWidth(q),pts});
  }
- return roads;
+ return roads.concat(tracks);
 }
 let paths;
 function relief(g,w,h,x0,z0,mpp){

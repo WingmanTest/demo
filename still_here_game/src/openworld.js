@@ -1,3 +1,5 @@
+import { mouth, sites, trackGap, underground, onFloor, limit } from './westmarch.js?v=31';
+import { WesternReach } from './westernReach.js?v=31';
 import {SHRINE_DEFS} from 'sh/ow_shrines';
 import {CACHE_SPOTS} from 'sh/ow_roamers_caches';
 import {arenaClearing} from './woods11.js?v=2';
@@ -8,7 +10,7 @@ import {scatterX, settle, fit} from './path105.js?v=3';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import {Sight} from './sight11.js?v=5pines';
 import {surfaceData,terrainPaint,drawSedge} from './land10.js?v=10grass';
-import { Vessmoor } from './vessmoor.js?v=6vista';
+import { Vessmoor } from './vessmoor.js?v=31';
 // Still Here Open World runtime: chunked streaming terrain, real elevation + climbable stairs/rocks,
 // mountain pass corridors with towering walls, POIs, ruins, trees, animated animals, and open travel across Z1-Z12.
 import * as THREE from 'three';
@@ -183,6 +185,7 @@ export class OpenWorldLevel {
   }
 
   terrainY(x, z) {
+    if (underground(x,z)) return 0;
     let y = groundY(x, z);
     for (const surface of this.climbables) {
       const dx = x - surface.x, dz = z - surface.z;
@@ -193,6 +196,7 @@ export class OpenWorldLevel {
   }
 
   walkable(x, z) {
+    if (underground(x,z)) return onFloor(x,z);
     if (!insideWorld(x,z,this.bounds)) return false;
     const barrier=sealedAt(x,z);
     if (barrier) { this.sealedHit=barrier; return false; }
@@ -200,6 +204,7 @@ export class OpenWorldLevel {
   }
 
   resolve(x, z, r) {
+    if (underground(x,z)) return limit(x,z,r);
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < this.colliders.length; i++) {
         const c = this.colliders[i];
@@ -308,6 +313,7 @@ export class OpenWorldBuilder {
     // Build static post-60 sealed pass barriers
     this.parish = new Parish(this,groundY,CHUNK_SIZE);
     if(this.moor && gfx.hearth && new URLSearchParams(location.search).get('woodland')!=='0') this.traces=traces(this,groundY,CHUNK_SIZE);
+    this.west=new WesternReach(gfx,level,this.root,groundY);
     this._placeSealedPasses();
   }
 
@@ -343,6 +349,8 @@ export class OpenWorldBuilder {
       if (px === null || (name.startsWith('tree_') && arenaClearing(px,z))) return null;
       if (/^(rock_boulder_|ph_mossy_boulder_cluster|tree_)/.test(name) &&
           fieldSites.some(s=>(s.x-px)**2+(s.z-z)**2<36)) return null;
+      if(trackGap(px,z)<3)return null;
+      if(px < -1150 && z>1200 && sites.some(s=>(px-s.x)**2+(z-s.z)**2<(s===mouth?225:100))) return null;
       y += groundY(px, z) - groundY(x, z);
       x = px;
     }
@@ -628,6 +636,7 @@ export class OpenWorldBuilder {
   }
 
   update(dt, px, pz) {
+    if (this.west.present(px,pz,dt,this.moor)) return this.west.zone;
     const cx = Math.round(px / CHUNK_SIZE);
     const cz = Math.round(pz / CHUNK_SIZE);
     const cKey = cx + ',' + cz;
