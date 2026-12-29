@@ -27,7 +27,7 @@ export function orlainFields(camps,safe){
   for(const c of camps)put(occupied,c);
   let seed=137035;
   function random(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;}
-  function place(px,pz,spacing){
+  function place(px,pz,spacing,crew){
     const x=Math.round(px),z=Math.round(pz);
     if(!insideWorld(x,z)||x< -3174||z>2174||reserved(x,z,25)||nearby(occupied,x,z,spacing,()=>true))return;
     if(buffer.some(p=>(x-p.x)**2+(z-p.z)**2<p.r*p.r))return;
@@ -44,6 +44,10 @@ export function orlainFields(camps,safe){
       const a=angle+(i-1)*2.35;
       members.push([kinds[Math.floor(random()*(lv<=2?2:3))],Math.max(1,lv-(i&&random()<.48?1:0)),
         i?Math.round(6*Math.cos(a)):0,i?Math.round(6*Math.sin(a)):0]);
+    }
+    if(crew){
+      members.length=0;
+      crew.forEach((kind,i)=>members.push([kind,Math.max(3,lv-i),i*3,i*2]));
     }
     const p={id:'orlain_'+packs.length,zoneId:'Z1',x,z,members,field:packs.length};
     packs.push(p);put(index,p);put(occupied,p);
@@ -85,5 +89,21 @@ export function orlainFields(camps,safe){
   function safePath(x,z){
     return !reserved(x,z,12)&&!buffer.some(p=>(x-p.x)**2+(z-p.z)**2<(p.r-9)**2);
   }
-  return {packs,safePath,around(x,z,r,fn){nearby(index,x,z,r,p=>{fn(p);return false;});}};
+  // Add these only after regular pack assignment. Existing field IDs and
+  // random draws must be identical for players already in the shared world.
+  function westCrossings(){
+    const posts=[
+      // West trail to Rowan Tor, then across the northern ridge.
+      [-1857,1437,'levy','crofter'],[-2203,1447,'boar'],[-2305,1449,'rook','moor_stray'],
+      [-1725,1163,'hart'],[-1711,872,'levy','crofter'],[-1727,778,'bear'],
+      // Harthfall and the direct route from Bellorn, away from the mine ledge.
+      [-1285,1336,'boar'],[-1465,1349,'crofter','rook'],
+      [-1543,1389,'deserter'],[-1617,1442,'levy'],
+      // South past Thornrest and the two kiln approaches.
+      [-1729,1652,'knight'],[-1713,2103,'boar'],
+      [-1394,1259,'hart'],
+    ];
+    for(const [x,z,...crew] of posts)place(x,z,37,crew);
+  }
+  return {packs,safePath,westCrossings,around(x,z,r,fn){nearby(index,x,z,r,p=>{fn(p);return false;});}};
 }

@@ -70,6 +70,7 @@ export class Multiplayer {
   owNet() {
     const mp = this;
     return {
+      setFieldCount: n => { mp.fieldCount=n; },
       online: () => mp.net.online,
       isAuthority: () => mp.net.isMaster,
       myNr: () => mp.net.myNr,
@@ -155,6 +156,7 @@ export class Multiplayer {
       let r = this.remotes.get(nr);
       if (!r) { const a = this.net.client && this.net.client.myRoomActors()[nr]; if (a) r = this.addRemote(a); }
       if (r) {
+        if(this.openWorld)r.fieldCount=data.fieldCount??876; // last build before count negotiation
         r.push(data, now);
         this.death?.field?.receive(r, data, now); this.stats.recvP++;
         if(data.v33!==undefined)this.getBurden()?.stylePeer?.(r.rig,data.v33);
@@ -189,6 +191,7 @@ export class Multiplayer {
   sendPlayer(now, force) {
     const p = this.player;
     const m = { ts: now, x: r2(p.x), z: r2(p.z), y: r2(p.yaw), s: Math.max(0, PSTATE.indexOf(p.state)), h: Math.round(p.hp), m: p.maxHp, a: p.atk.n & 255, i: p.atk.idx, d: p.animN.dodge & 255, n: p.animN.hit & 255, k: this.sk.n, q: this.sk.id, tp: (p.tpN || 0) & 255, sk: this.sk.real || '', tx: this.sk.tx, tz: this.sk.tz, mk: this.sk.mk || [], bw: p.bwNet ? 1 : 0, bf: p.bwNet ? r2(p.bwFrac || 0) : 0 };
+    if(this.openWorld && this.fieldCount)m.fieldCount=this.fieldCount;
     // Send appearance on join, on changes, and occasionally for late rigs.
     const appearance=this.getBurden()?.lookCode;
     if(appearance!==undefined&&(force||appearance!==this.sent33||now-this.at33>5)){

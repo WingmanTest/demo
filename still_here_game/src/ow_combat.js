@@ -2,7 +2,7 @@ import {spread,walkPack,wildStep,clearWild,tint} from './wild39.js?v=39';
 import {paintWild,warnings} from './wildArt39.js?v=39';
 import {roadfolk,settleRoads,warningFor,beginSwing,misses} from './roadfolk38.js?v=38';
 import {roadRenderer} from './roadArt38.js?v=39';
-import {orlainFields} from './field37.js?v=37';
+import {orlainFields} from './field37.js?v=40';
 import {caveAt,ledge,confine} from './caveRoutes.js?v=32';
 
 import {bondGeometry} from './hazards15.js?v=2ward';
@@ -47,6 +47,7 @@ export const CAMPS = getAllCamps();
 export const FIELDS = orlainFields(CAMPS, SAFE_SPOTS);
 settleRoads(FIELDS.packs);
 spread(FIELDS,CAMPS,KINDS);
+FIELDS.westCrossings();
 
 const BASIC_CD = 0.45;          // basic attack cadence (matches the swing animation)
 const SKILL_REACH = 4.4;        // single-target skill reach (edge distance)
@@ -424,6 +425,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   // ---------- multiplayer sync (mp.js wires this through api.setNet) ----------
   // The room's master client simulates every open-world enemy and broadcasts snapshots ~8 Hz. Other clients render those
   // snapshots (same enemies, same positions, same HP) and send their hits / skill damage / debuffs to the master.
+  let olderHost=0;
   const net = { h: null, auth: true, lastSnap: 0, snapN: 0, rx: 0, hitsSent: 0, hitsApplied: 0 };
   const ST = ['idle', 'chase', 'attack', 'return', 'dead'];
   const isAuth = () => !net.h || !net.h.online() || net.auth;
@@ -431,6 +433,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   function setNet(h) {
     net.h = h || null;
     if (!h) return;
+    h.setFieldCount?.(FIELDS.packs.length);
     h.onMsg = onNetMsg;
     h.onAuthority = (on) => { net.auth = !!on; for (const e of enemies) { e.nx = null; if (on) e.tgtNr = e.tgtNr || 0; } };
     h.onPeerJoin = () => { net.lastSnap = -99; };
@@ -771,30 +774,37 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
   }
   // Approach the path at a trot before normal aggro. Never start combat
   // at range, chase from behind, or keep following a player who veers off.
-  function investigate(e,tg,sp,dt,dh){
+  function investigate(e,tg,sp,dt,dh,west){
     const dir=tg.dir;
     if(dir && tg.alive){
       const dx=e.home.x-tg.x,dz=e.home.z-tg.z;
       const ahead=dx*dir.x+dz*dir.z,side=dx*dir.z-dz*dir.x;
-      if(ahead>1 && ahead<38 && Math.abs(side)<=21 && Math.abs(side)>3){
-        const shift=side-Math.sign(side)*2;
+      // A patrol may be 17 m off its route center. Account for its
+      // actual position even when the home is directly on the path.
+      if(ahead>1 && ahead<(west?46:38) && Math.abs(side)<=(west?23:21) && (west||Math.abs(side)>3)){
+        const shift=side-Math.sign(side)*Math.min(2,Math.abs(side));
         const x=e.home.x-shift*dir.z,z=e.home.z+shift*dir.x;
         if(FIELDS.safePath(x,z)){
           e.wanderTo=null;
-          moveToward(e,x,z,sp*.9,dt);
+          moveToward(e,x,z,sp*(west?1:.9),dt);
           return true;
         }
       }
     }
+    if(west&&e.team)return false;
     if(dh>3){moveToward(e,e.home.x,e.home.z,sp*.65,dt);return true;}
     return false;
+  }
+  // Never aim at or damage an older guest with a pack absent from their build.
+  function knowsPack(e,q){
+    return !e.fieldKey || q.me || e.fieldKey < fieldBase+4*(q.r.fieldCount??876);
   }
   function pickFoe(e, roster = candidates()) {
     const me = roster[0];
     me.x = player.x; me.z = player.z; me.alive = player.alive && !player.locked;
     let best = me, bestSq = Infinity, current, currentSq;
     for (const q of roster) {
-      if (!q.alive) continue;
+      if (!q.alive || !knowsPack(e,q)) continue;
       const sq = (q.x - e.x)**2 + (q.z - e.z)**2;
       if (sq < bestSq) { best = q; bestSq = sq; }
       if (e.tgtNr && e.tgtNr === q.nr) { current = q; currentSq = sq; }
@@ -804,6 +814,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     return best;
   }
   function patternHit(e,q,mul){
+    if(!knowsPack(e,q))return;
     const pm=skills?.getStatModifiers(e.id);
     const raw=e.attack*mul*conditions.modsFor(e.id).dmgOutMul*(1+(pm?.attackPct||0));
     if(q.me)hurtPlayerRaw(raw,e.x,e.z,e.kind);
@@ -1163,8 +1174,12 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       case 'idle': {
         if(playerOK && e.team?.type==='ambush' && walkPack(e,tg,dp,dt,moveToward,enemies,aggro))break;
         if (playerOK && dp < e.aggroRadius) { aggro(e, 'proximity'); break; }
+        // Watch the approach before resuming a western patrol. An idle
+        // group still has to get within ordinary aggro range to fight.
+        const west=e.fieldKey&&e.home.x< -900&&e.team?.type!=='ambush';
+        if(west && investigate(e,tg,sp,dt,dh,true))break;
         if(e.team && walkPack(e,tg,dp,dt,moveToward,enemies,aggro))break;
-        if(e.fieldKey && investigate(e,tg,sp,dt,dh))break;
+        if(e.fieldKey && !west && investigate(e,tg,sp,dt,dh,false))break;
         if (e.rareRoamer && e.rarePatrol && e.rarePatrol.length) {   // rare roamers walk long off-road patrol loops (ow_roamers_caches.js)
           const wp = e.rarePatrol[e.rarePi || 0];
           if (moveToward(e, wp.x, wp.z, sp * 0.5, dt) < 0.8) e.rarePi = ((e.rarePi || 0) + 1) % e.rarePatrol.length;
@@ -1346,7 +1361,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
       if(e.fieldKey)fields.push([e.fieldKey,row,r2(e.respawnIn)]);
       else base.push(row);
     }
-    return {k:'ow_snap',e:base,fields};
+    return {k:'ow_snap',e:base,fields,fieldCount:FIELDS.packs.length};
   }
   function applySnapshot(A,fields=[]) {
     const L = enemies.filter((x) => !x.owExternal && !x.fieldKey);
@@ -1387,6 +1402,11 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     switch (d.k) {
       case 'ow_snap':
         if (isAuth() || !Array.isArray(d.e)) return;
+        // Older masters either omit streamed packs entirely or know fewer
+        // shared homes. Keep one source of combat and loot for the room.
+        if(!Array.isArray(d.fields)||d.fieldCount<FIELDS.packs.length||d.fieldCount==null){
+          if(++olderHost===20)ui.toast('Older world host · Have the host reload for updated encounters');
+        }else olderHost=0;
         net.rx++; applySnapshot(d.e,d.fields); break;
       case 'ow_hit': {
         if (!isAuth() || !e || !e.alive) return;
@@ -1443,7 +1463,7 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     time += dt; clock += dt; combatT += dt; basicCd = Math.max(0, basicCd - dt);
     if (net.h) {
       const on = net.h.online(), a = !on || net.h.isAuthority();
-      if (a !== net.auth) { net.auth = a; for (const e of enemies) e.nx = null; }
+      if (a !== net.auth) { olderHost=0; net.auth = a; for (const e of enemies) e.nx = null; }
       if (on && net.auth && net.h.peers() > 0 && time - net.lastSnap >= 0.12) { net.lastSnap = time; net.snapN++; net.h.send(snapshot()); }
     }
     conditions.update(dt);
