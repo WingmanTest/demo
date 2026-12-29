@@ -5,6 +5,7 @@ import { bus } from 'sh/events';
 
 export const META_KEY = 'sh_save_meta_v1';
 export const SAVE_KEYS = [
+  'sh_visage_v1',
   'sh_rpg_v1',
   'sh_skills_v1',
   'sh_road_stops_v1',

@@ -17,7 +17,7 @@ export function pickName(qs) {
   let n = (qs.get('name') || '').trim();
   if (!n) { try { n = localStorage.getItem('sh_name') || ''; } catch (e) { n = ''; } }
   if (!n) { n = 'Stonebearer-' + (1000 + Math.floor(Math.random() * 9000)); try { localStorage.setItem('sh_name', n); } catch (e) { /* private mode */ } }
-  return n.replace(/[^\w .\-]/g, '').slice(0, 16) || 'Stonebearer';
+  return n.replace(/[^\w .'\-]/g, '').slice(0, 16) || 'Stonebearer';
 }
 
 export class Multiplayer {
@@ -157,6 +157,7 @@ export class Multiplayer {
       if (r) {
         r.push(data, now);
         this.death?.field?.receive(r, data, now); this.stats.recvP++;
+        if(data.v33!==undefined)this.getBurden()?.stylePeer?.(r.rig,data.v33);
         if (data.g19 !== undefined) this.getBurden()?.fitPeer?.(r.rig,data.g19);
       }
     } else if (code === EV.FOES) {
@@ -189,6 +190,10 @@ export class Multiplayer {
     const p = this.player;
     const m = { ts: now, x: r2(p.x), z: r2(p.z), y: r2(p.yaw), s: Math.max(0, PSTATE.indexOf(p.state)), h: Math.round(p.hp), m: p.maxHp, a: p.atk.n & 255, i: p.atk.idx, d: p.animN.dodge & 255, n: p.animN.hit & 255, k: this.sk.n, q: this.sk.id, tp: (p.tpN || 0) & 255, sk: this.sk.real || '', tx: this.sk.tx, tz: this.sk.tz, mk: this.sk.mk || [], bw: p.bwNet ? 1 : 0, bf: p.bwNet ? r2(p.bwFrac || 0) : 0 };
     // Send appearance on join, on changes, and occasionally for late rigs.
+    const appearance=this.getBurden()?.lookCode;
+    if(appearance!==undefined&&(force||appearance!==this.sent33||now-this.at33>5)){
+      m.v33=appearance;this.sent33=appearance;this.at33=now;
+    }
     const code=this.getBurden()?.outfitCode;
     if(code!==undefined&&(force||code!==this.lookSent||now-this.lookAt>5)){
       m.g19=code;this.lookAt=now;this.lookSent=code;

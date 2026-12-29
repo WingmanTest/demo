@@ -1,7 +1,7 @@
 // Corrick site definitions are shared with the illustrated map.
 import {siteKit} from './siteKit.js?v=1';
 import {corrickSite,questProps} from './corrickSites.js?v=1';
-import { corrickFolk } from './corrickFolk.js?v=21crowd';
+import { corrickFolk } from './corrickFolk.js?v=33';
 import * as THREE from 'three';
 import { bus } from 'sh/events';
 import { ITEMS, formatCoin as coinPlain, formatCoinHtml } from 'sh/rpg';
@@ -98,6 +98,10 @@ export const NPCS = {
   },
 
   // The stall at the southern approach uses the existing barter panel and prices.
+  barber: {
+    id:'barber', name:'Maren Vale', role:'Bellorn · Barber', x:-652.7, z:1164.6, yaw:-1.43, color:0x496b6d,
+    greeting:'Take a seat. I’ll turn the glass when you’re ready.',
+  },
   market_factor: {
     id: 'market_factor', name: 'Aunt Nel', role: 'Nella Kett · Trader', x: -652.39, z: 1185.47, yaw: 1.42, color: 0x793d46,
     trader: true, stock: ['broth','salve'],
@@ -896,6 +900,14 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
     } else {
       p.textContent = npc.greeting;
     }
+    if(npcId==='barber'){
+      // Finish the tap before replacing the dialogue. A synthesized click
+      // after pointerup can otherwise land on the editor's Cancel button.
+      const chair=mk('button',null,row);
+      chair.type='button';chair.textContent='Change appearance';
+      for(const k of ['pointerdown','pointerup'])chair.addEventListener(k,e=>e.stopPropagation());
+      chair.addEventListener('click',e=>{stop(e);closePanel();player.visitBarber?.()});
+    }
     if (npc.trader) row.append(btn('Trade', () => { shopTab = 'buy'; openShop(npcId); }));
     row.append(btn('Leave', closePanel, 'sec'));
     return true;
@@ -914,6 +926,7 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
         return { text: '?', cls: 'turn' };
       }
     }
+    if(npc.id==='barber')return {text:'BARBER',cls:'shop'};
     if (npc.trader) return { text: 'TRADE', cls: 'shop' };
     return { text: '·', cls: '' };
   }

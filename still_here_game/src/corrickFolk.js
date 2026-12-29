@@ -1,11 +1,11 @@
-import {fitHearth,hearthMaterial} from './tailoring18.js?v=1';
+import {fitHearth,hearthMaterial} from './tailoring18.js?v=33';
 // Corrick's side-quest cast shares one small wardrobe and the local 17-joint rig.
 // The existing forge worker owns the smith's visible body and hammer animation.
 import * as T from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 
 const outfits={
-  farm_elder:['elder',.995], field_hand:['field',.95], farm_peddler:['herbalist',1.01],
+  barber:['trader',.98], farm_elder:['elder',.995], field_hand:['field',.95], farm_peddler:['herbalist',1.01],
   overlook_scout:['scout',.95], roadside_guard:['soldier',.982], estate_scout:['scout',1.016],
   wagon_guard:['soldier',.96], town_mill_hand:['mill',.98], town_watchman:['soldier',1.032],
   mill_watch:['scout',1.035], market_factor:['trader',1.014], mabry:['herbalist',.946], rusk:['scout',1.02]

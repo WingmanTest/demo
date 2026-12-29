@@ -3,6 +3,7 @@
 import { Box3, InstancedMesh, Matrix4, DynamicDrawUsage } from 'three';
 import { CFG } from 'sh/config';
 import { clamp, lerp, damp, angDiff } from 'sh/util';
+import {freeLook} from './visage33.js?v=34fit';
 import { makeActor } from 'sh/actor';
 import { pickClip } from 'sh/burden';
 
@@ -217,6 +218,7 @@ export class RemotePlayer {
   dispose() {
     const A = this.actor; A.root.parent && A.root.parent.remove(A.root);
     if(this.rig){
+      freeLook(this.rig.inner);
       for(const m of this.rig.mats)m.dispose();
       if(this.rig.dress)this.rig.inner.traverse(m=>{if(m.geometry?.userData.fitted19)m.geometry.dispose()});
       const skins=new Set();

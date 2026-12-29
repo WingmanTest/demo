@@ -112,8 +112,17 @@ function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui)
   };
 }
 
+import {createHero,editing,leaveChair} from './creator33.js?v=34fit';
+import {initial,savedLook,raceOf,encode,decode} from './identity33.js?v=33';
+import {loadParts,styleRig} from './visage33.js?v=34fit';
+
 async function boot() {
   const isOpenWorld = DBG.qs.get('world') === '1' || DBG.qs.get('mode') === 'open_world' || DBG.qs.has('zone');
+  // No prologue timer, controls, world renderer or room connection until confirmation.
+  let look=savedLook();
+  if(!look&&!isOpenWorld&&!window.__partyTp&&!window.__arriveFromPrologue)look=await createHero();
+  look??=initial();
+  const bank=loadParts().catch(error=>{console.warn('[appearance] fallback',error);return null});
   if (DBG.safe) document.documentElement.classList.add('sim');
   const V = DBG.qs.get('v') || '1';
   document.body.classList.toggle('world20', isOpenWorld);
@@ -134,13 +143,22 @@ async function boot() {
   const input = new Input(); input.camera = camera;   // slow world drags orbit the camera (input.js -> camera.orbitDrag)
   const tele = new Telegraphs(gfx, level);
   const player = new Player(gfx, level, tele, { god: DBG.god });
-  // The current playable slot is Human. Preserve any race supplied by the player system.
-  player.race ??= 'human';
+  player.race=raceOf(look);
+  player.look=look;
   // Burden (animated player model). Loads in parallel with the rest of boot; any failure keeps the placeholder capsule.
   let burdenModel = null;
   const burdenInfo = { race: player.race, state: DBG.qs.has('nomodel') ? 'skipped' : 'loading', texMode: '', err: '' };
   const burdenP = DBG.qs.has('nomodel') ? Promise.resolve() : loadBurdenModel(gfx, { race: player.race, forceJpg: DBG.qs.has('jpg'), base: DBG.qs.get('burdenbase') || undefined })
-    .then((b) => { burdenModel = b; player.attachBurden(b); Object.assign(burdenInfo, { state: 'ok', texMode: b.texMode, ms: b.loadMs, scale: b.scale, naturalH: b.naturalH, parts: b.parts }); })
+    .then(async b=>{
+      const parts=await bank;
+      b.preserveBase();
+      b.stylePeer=(peer,code)=>{
+        if(!peer||peer.lookCode===code)return;
+        const choice=decode(code);if(!choice)return;
+        styleRig(peer.inner,parts,choice);peer.lookCode=code;
+      };
+      b.stylePeer(b,encode(player.look));
+      burdenModel=b;player.attachBurden(b); Object.assign(burdenInfo, { state: 'ok', texMode: b.texMode, ms: b.loadMs, scale: b.scale, naturalH: b.naturalH, parts: b.parts }); })
     .catch((e) => { burdenInfo.state = 'failed'; burdenInfo.err = String(e && e.message || e); console.warn('[burden] load failed, keeping the capsule:', e); });
   const foes = isOpenWorld ? { list: [], boss: { targetable: false, state: 'idle', hp: 1, maxHp: 1 }, update() {}, dropAggro() {}, resetLiving() {}, setAuthority() {}, engaged() { return false; } } : new FoeManager(gfx, level, tele);
   const quest = isOpenWorld ? { checkpoint: { x: 0, z: 0, yaw: Math.PI }, onTap() { return false; }, update() {}, refresh() {}, setCheckpoint() {} } : new Quest(gfx, level, player, foes, ui, camera);
@@ -221,6 +239,14 @@ async function boot() {
   let corrickFill = null;
   if (isOpenWorld && owCombat && rpg) { try { corrickFill = createCorrickFill({ world: ow, roadCast: roadStops?.cast, gfx, level, player, camera, ui, rpg, owCombat, navMap, mp }); } catch (e) { console.warn('[corrick fill] skipped:', e); } }
   window.__game.corrickFill = corrickFill;
+  if(corrickFill)player.visitBarber=()=>{
+    if(!player.alive||player.locked||editing)return;
+    createHero({barber:true,equipment:rpg.getEquipment(),apply:choice=>{
+      player.look=choice;player.race=raceOf(choice);
+      burdenModel?.stylePeer?.(burdenModel,encode(choice));
+      ui.toast('Appearance saved');
+    }});
+  };
   // Extra Z1 group bosses (Darragh Pell at Millrun — 10-min rolling timer after quest)
   const extraBosses = [];
   if (isOpenWorld && owCombat && rpg && skills) {
@@ -380,13 +406,15 @@ async function boot() {
     // Quest dialogue no longer freezes the game (Dec 15 backlog #3): the world keeps running and the joystick keeps moving the
     // player while a quest / NPC dialogue is up. Real locks (death, collapse, boss burial, bag drawer) still use player.locked.
     const dlg = ui.dialogueOpen;
-    input.setEnabled(!player.locked);
+    if(editing&&(!player.alive||player.state==='downed'||player.state==='dead'))leaveChair();
+    input.setEnabled(!player.locked&&!editing);
     { const cl = document.getElementById('cluster'); if (cl) { if (dlg) cl.style.pointerEvents = 'auto'; else if (cl.style.pointerEvents) cl.style.pointerEvents = ''; } }   // body.dlg disables cluster touches in CSS; re-enable hit-testing only (look unchanged)
     const mv = input.poll(); let events = input.drain();
     // Dec 22: while a quest giver / NPC dialogue is up, the player stands still and plays the idle animation, and the world keeps
     // running. Movement, camera turns from the stick, and dodges are ignored until the dialogue closes. The world is not paused.
     const shown = (id) => { const el = document.getElementById(id); return !!el && el.style.display !== 'none' && getComputedStyle(el).display !== 'none'; };
-    const talking = dlg || shown('rsDlg') || shown('svDlg') || shown('cfDlg');
+    if(editing)events.length=0;
+    const talking = editing || dlg || shown('rsDlg') || shown('svDlg') || shown('cfDlg');
     if (talking) { mv.x = 0; mv.y = 0; mv.mag = 0; events = events.filter((e) => e.type !== 'dodge'); }
     // Continuous steering compensates movement separately from live screen-space dodges.
     if (ow?.west.travel(dt,player,camera,ui,owCombat,talking || navMap?.isOpen(),mv.y)) {
@@ -475,7 +503,7 @@ async function boot() {
         r.rig?.carry?.before(r.carryElapsed,r.time<r.poseUntil);
         r.carryElapsed=0;
       }
-      gfx.renderer.render(gfx.scene, gfx.camera);
+      if(!editing)gfx.renderer.render(gfx.scene, gfx.camera);
     } finally {
       burdenModel?.carry?.after();
       if(mp)for(const r of mp.remotes.values())if(r.actor.root.visible)r.rig?.carry?.after();

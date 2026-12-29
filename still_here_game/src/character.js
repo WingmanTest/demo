@@ -162,7 +162,7 @@ export function outline(gfx, root, fitted = false) {
     if (!n.isSkinnedMesh || /Hair|Eyes/.test(n.name)) return;
     // On the fitted kit the relief, facial features and belts share a silhouette
     // with larger pieces. Avoid tracing individual stitches, rivets and eyelids.
-    if (fitted && /Brass|Garnet|Head|Hide|Eyebrows|Iris|Groom13/.test(n.name)) return;
+    if (fitted && /Brass|Garnet|Head|Hide|Eyebrows|Iris|Groom13|FaceFur|BareArms/.test(n.name)) return;
     source = n;
     const g = new T.BufferGeometry();
     for (const k of ['position', 'normal', 'skinIndex', 'skinWeight'])

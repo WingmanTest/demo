@@ -1,6 +1,6 @@
 import {wind} from "./wind22.js";
 import {fitBurdenHammer} from './gear20/weaponScale.js?v=22carry';
-import { directClips, armor, outline, mantle } from './character.js?v=23';
+import { directClips, armor, outline, mantle } from './character.js?v=33';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Grounded uses the Human 13 rig and equipment pipeline. Keep the previous model as a fallback.
 // Keep the original v8 loader for custom asset roots and as a network fallback.
@@ -13,7 +13,7 @@ import { CFG } from 'sh/config';
 export { ANIM_AUTHORED_SPEED, ANIM_HIT_TIME };
 
 async function loadPlayerAsset(gfx, o) {
-  if (!o.base && (o.race ?? 'human') === 'human') {
+  if (!o.base && ['human','eryndor'].includes(o.race ?? 'human')) {
     for (const url of ['./assets/burden/grounded26.glb?v=29waist', './assets/burden/human13.glb']) {
       try {
         const gltf = await new GLTFLoader().loadAsync(url);
@@ -104,7 +104,15 @@ export async function loadBurdenModel(gfx, o = {}) {
   // another Burden for a remote player: cloned skeleton + skinned meshes (shared geometry and textures), own materials (flash/tint are per player) and own animator
   // A remote without its own equipment snapshot must never inherit local swaps.
   let template;
-  const preserveBase=()=>{template ??= cloneSkinned(wrap);};
+  const preserveBase=()=>{
+    if(template)return;
+    template=cloneSkinned(wrap);
+    // Local face and hair maps can change after the first peer joins.
+    // Keep the authored maps for every subsequent skeleton clone.
+    template.traverse(m=>{
+      if(m.isSkinnedMesh&&m.material.name.startsWith('Human'))m.material=m.material.clone();
+    });
+  };
   const makeInstance = () => {
     const w = cloneSkinned(template||wrap), inner2 = w.children[0], mats2 = [];
     // SkeletonUtils makes a palette per mesh. When the source had one

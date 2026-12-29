@@ -4,7 +4,7 @@ import * as T from 'three';
 import {bus} from 'sh/events';
 import masks from './groups.js';
 import {wearsHide,showPart} from './forms.js?v=19';
-import {fittings,weather} from './forge19.js?v=22carry';
+import {fittings,weather} from './forge19.js?v=34fit';
 import {outfit,pack,unpack} from './appearance19.js?v=1';
 
 // Share the expensive attributes. Each rig owns its triangle index.
@@ -60,18 +60,23 @@ export function wardrobe(root,hide,mat){
  const hammer=root.getObjectByName('Hammer'),ink=root.getObjectByName('Burden_Ink');
  const hair=root.getObjectByName('Groom13'),updates=[];
  root.traverse(m=>{
-   if(m.isSkinnedMesh&&(groundedSlots[m.name]||masks[m.name]?.match(/[1-4]/)))updates.push(selector(m,[[m.name,m.geometry.index.count]],hide));
+   if(!m.isSkinnedMesh)return;
+   // Whole Ranger pieces toggle without capturing a particular frame's indices.
+   if(groundedSlots[m.name])updates.push(eq=>{m.visible=!!eq[groundedSlots[m.name]]});
+   else if(masks[m.name]?.match(/[1-4]/))updates.push(selector(m,[[m.name,m.geometry.index.count]],hide));
  });
  if(ink)updates.push(selector(ink,ink.userData.inkParts,null));
  weather(mat);weather(hide);
  const dress=fittings(hammer,mat);
+ root.getObjectByName('Fittings19').userData.fitFrame?.(root.userData.femaleFrame);
  let last=-1;
  return eq=>{
    const code=pack(eq);
    if(last!==code){
      for(const update of updates)update(eq,eq.weapon);
+     if(ink&&root.userData.femaleFrame)ink.visible=false;
      hammer.visible=eq.weapon==='hammer';
-     if(hair)hair.visible=!eq.helm;
+     if(hair){hair.userData.helmet=!!eq.helm;hair.visible=!eq.helm&&!hair.userData.shaved;}
      hide.color.setHex(eq.chest==='sporehide_jerkin'?0x57432a:0x81452e);
      dress(eq);last=code;
    }
@@ -181,7 +186,8 @@ function carryPose(model,poses){
      const target=item==='otis_sword'?poses.long:polearm?poses.pole:poses.short;
      for(let i=0;i<links.length;i++){
        const {bone,p,q}=links[i];p.copy(bone.position);q.copy(bone.quaternion);
-       bone.position.lerp(target[i][0],weight);bone.quaternion.slerp(target[i][1],weight);
+       if(!root.userData.femaleFrame||i!==1)bone.position.lerp(target[i][0],weight);
+       bone.quaternion.slerp(target[i][1],weight);
      }
      if(lifted){
        const store=item==='otis_sword'||item==='grist_iron_knife'?sword:

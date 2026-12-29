@@ -1,3 +1,4 @@
+import {styleRig,loadParts} from '../visage33.js?v=34fit';
 import {wind} from "../wind22.js";
 import {createBag} from './bag.js?v=21bag';
 import {bus} from 'sh/events';
@@ -33,7 +34,9 @@ sun(-3,5,4,0xffe2c3,2.5);sun(3,3,-3,0xc5dfff,5.2);sun(3,1,2,0xcecdff,.67);
 const preview={wind22:{value:0}};
 let mixer,avatar,dress,hammer,stances,equippedWeapon,relaxed;
 const mark=(s)=>{clearTimeout(timer);const span=document.createElement('span');span.textContent=s;$('#note').replaceChildren(span);timer=setTimeout(()=>$('#note').innerHTML='',1600)};
+let bank;
 function fit(){
+ if(player.look&&bank)styleRig(avatar,bank,player.look);
  const eq=outfit(rpg,skills);
  equippedWeapon=eq.weapon;
  dress(eq);
@@ -242,7 +245,10 @@ const modelLoader=new GLTFLoader();
 modelLoader.loadAsync('./assets/burden/grounded26.glb?v=29waist').catch(error=>{
  console.warn('[Gear] Grounded unavailable, loading Human 13',error);
  return modelLoader.loadAsync('./assets/burden/human13.glb');
-}).then(prepare).catch(err=>{
+ }).then(async gltf=>{
+ bank=await loadParts().catch(()=>null);
+ prepare(gltf);
+}).catch(err=>{
  console.warn('[Gear] model unavailable',err);
  $('#notice').textContent='3D preview unavailable';
 });

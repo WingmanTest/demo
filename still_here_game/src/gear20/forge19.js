@@ -24,12 +24,12 @@ const coal=0x251f28,iron=0x4b515f,silver=0xabb2c3,edge=0xe2ded1,brass=0xc18a47,
   gilt=0xe8bc6e,ox=0x722e2a,hide=0x663922,umber=0x3f2723,ice=0x8bd1e7,
   amber=0xffa439,fen=0x52b0a1,bone=0xdacba4;
 const {PI,sin,cos}=Math;
-let library;
-function build(skeleton){
+let library,femaleLibrary;
+function build(skeleton,female=false){
  const pos=[],rgb=[],skin=[],weights=[],parts=new Map(),color=new T.Color();
  const joints=Object.fromEntries(skeleton.bones.map((b,i)=>[b.name,i]));
- let faces,joint,shape;
- function begin(id,j){parts.set(id,faces=[]);joint=j;shape=null}
+ let faces,joint,shape,piece;
+ function begin(id,j){piece=id;parts.set(id,faces=[]);joint=j;shape=null}
  const shaft=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),direction);
  const v=new T.Vector3();
  function point(x,y,z,c,f=1){
@@ -37,6 +37,21 @@ function build(skeleton){
    if(joint==='hammer'){
      shapeWeapon(shape,v);
      v.applyQuaternion(shaft).addScaledVector(grip,1000);
+   }
+   if(female&&joint!=='hammer'){
+     const sign=Math.sign(x);
+     if(piece==='corded_girdle'){v.x*=.90;v.z*=.90}
+     if(piece==='jerkin'||piece==='sporehide_jerkin'){v.x*=.81;v.z*=.86}
+     if(piece==='shoulders'||piece==='ashmane_mantle'){
+       v.x=sign*232+(x-sign*249)*.68;v.z=z*.68;v.y=1534+(y-1534)*.76;
+     }
+     if(piece==='wrists'||piece==='twinbound_grips'||piece==='wayfarer_cinch'){
+       v.x=sign*325+(x-sign*330)*.82;v.z=28+(z-28)*.86;
+     }
+     if(piece==='boots'||piece==='rimeglass_boots'){
+       v.x=sign*133+(x-sign*133)*.90;v.y=y<550?y*.91:y;
+       v.z=(z-25)*.86+25;
+     }
    }
    const i=pos.length/3;
    pos.push(v.x*.001,v.y*.001,v.z*.001);
@@ -240,7 +255,7 @@ function build(skeleton){
  };
  const all=new T.BufferGeometry();all.attributes=attributes;
  all.setIndex([...parts.values()].flat());all.computeVertexNormals();
- return {parts,attributes,capacity:all.index.count};
+ return {parts,attributes:all.attributes,capacity:all.index.count};
 }
 
 export function fittings(hammer,material){
@@ -252,6 +267,14 @@ export function fittings(hammer,material){
  mesh.name='Fittings19';mesh.frustumCulled=false;
  mesh.position.copy(hammer.position);mesh.quaternion.copy(hammer.quaternion);mesh.scale.copy(hammer.scale);
  mesh.bind(hammer.skeleton,hammer.bindMatrix);hammer.parent.add(mesh);
+ // Positions and normals are frame-specific. The active index range, ID
+ // order, sheathing state, skinning and animation are unchanged.
+ mesh.userData.fitFrame=frame=>{
+   const source=frame?(femaleLibrary??=build(hammer.skeleton,true)).attributes:attributes;
+   geo.setAttribute('position',source.position);
+   geo.setAttribute('normal',source.normal);
+   geo.boundingBox=geo.boundingSphere=null;
+ };
  let open=0,closed=0;
  mesh.userData.sheath=state=>{const count=state?closed:open;if(geo.drawRange.count!==count)geo.setDrawRange(0,count)};
  return function apply(eq){
