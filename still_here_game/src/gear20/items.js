@@ -27,9 +27,15 @@ const original={weapon:'hammer',chest:'jerkin',shoulders:'shoulders',wrists:'wri
 const visual=id=>visualItem(id,skills);
 // Burden's starter uses a legacy sword ID. Follow the skill engine without changing the save.
 const itemLabel=id=>id==='otis_sword'&&visual(id)==='hammer'?'Ward Hammer':ITEMS[id]?.name;
+// Profile and stone colours follow the matching weapon meshes in forge19.
+const spearHeads={
+ houndbane_pike:'<path fill="#c5ccda" d="M32 24L32 3 36 22 32 32 28 22Z M28 32L19 17 22 11 24 19Z M36 32L45 17 42 11 40 19Z"/><path fill="#ffc365" d="M32 22L36 29 32 35 28 29Z"/>',
+ mirefang_spear:'<path fill="#e1d2b9" d="M27 30Q36 16 27 4Q46 13 34 31Z"/><path fill="#52b8a0" d="M28 20L21 33 24 22Z M37 23L43 33 42 20Z M32 23L36 29 31 35 28 30Z"/>',
+ barrowhand_pike:'<path fill="#9393ad" d="M32 3L37 15 43 22 37 21 45 30 37 27 42 36 32 30 22 36 27 27 19 30 27 21 21 22 27 15Z"/><path fill="#be9af5" d="M32 12L36 25 32 32 28 25Z"/>'
+};
 function tile(id,empty=false){
- if(visual(id)==='spear')return '<i class="tile"><svg aria-hidden="true" viewBox="0 0 64 64" style="width:100%;background:#100e14"><path d="M7 57L40 24" stroke="#bb7952" stroke-width="5"/><path d="M10 55L39 26" stroke="#573324" stroke-width="2"/><path d="M7 52L12 57M29 30L34 35M33 26L38 31" stroke="#e1b772" stroke-width="3"/><path fill="#a2a7b4" stroke="#dde1e3" d="M28 23L39 10L59 5L39 18ZM41 36L54 25L59 5L46 25Z"/><path fill="#6ed5be" d="M35 29L40 19L52 12L45 24Z"/></svg></i>';
- const n=data[visual(id)]??data[original[ITEMS[id]?.slot]]??0;return '<i class="tile '+(empty?'empty':'')+'"><i class="icon" style="--x:'+(n%3*50)+'%;--y:'+Math.floor(n/3)*50+'%"></i></i>';
+ if(spearHeads[id])return '<i class="tile"><svg aria-hidden="true" viewBox="0 0 64 64" style="width:100%;background:#100e14"><g transform="rotate(45 32 32) translate(0 -7)" stroke="#ede3d9" stroke-width=".65"><path d="M32 31V75" stroke="#875334" stroke-width="5"/><path d="M31 31V75" stroke="#d89e66" stroke-width="1.3"/><path d="M28 36h8m-8 4h8m-8 29h8" stroke="#e1b772" stroke-width="2"/>'+spearHeads[id]+'</g></svg></i>';
+ const n=data[visual(id)]??data[original[ITEMS[id]?.slot]]??0;return '<i class="tile '+(empty?'empty':id)+'"><i class="icon" style="--x:'+(n%3*50)+'%;--y:'+Math.floor(n/3)*50+'%"></i></i>';
 }
 function comparison(id) {
  const next=rpg.previewEquip(id), result=[];

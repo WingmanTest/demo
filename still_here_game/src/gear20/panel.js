@@ -12,7 +12,7 @@ import {gearIdle} from './upright.js';
 import {ITEMS,SLOT_NAMES,formatCoin,getItemPerk} from 'sh/rpg';
 import {createStances} from './rest.js?v=22carry';
 
-import {layout} from './layout.js?v=21bag';
+import {layout} from './layout.js?v=35market';
 
 export function createGearPanel({rpg,skills,player,close,openTab}) {
 const host=document.createElement('div');
@@ -38,6 +38,10 @@ let bank;
 function fit(){
  if(player.look&&bank)styleRig(avatar,bank,player.look);
  const eq=outfit(rpg,skills);
+ // Preview only. Dress the local paper doll without changing the RPG, peers or HUD.
+ if(pick&&ITEMS[pick]?.slot===slot&&rpg.getCount(pick)){
+   eq[slot]=pick==='otis_sword'&&visual(pick)==='hammer'?'hammer':pick;
+ }
  equippedWeapon=eq.weapon;
  dress(eq);
 }
@@ -91,7 +95,20 @@ function animate(t){
  if(ready&&tab==='Gear'&&!document.hidden&&t-last>=33)draw(t);
  frameId=requestAnimationFrame(animate);
 }
-const bag=createBag(tile,visual,itemLabel,player,comparison);
+const family=id=>ITEMS[id]?.slot==='weapon'&&skills?skills.weaponFamily(id):'';
+const skillName=id=>family(id)?skills.getWeaponSkill(family(id))?.name:'';
+const bag=createBag(tile,visual,itemLabel,player,comparison,skillName,family);
+function totals(id){
+ const bar=$('#totals');bar.replaceChildren();
+ const stats=rpg.getStats(),projected=id?rpg.previewEquip(id):stats;
+ for(const [key,title] of [['attack','Attack'],['defense','Defense'],['maxHp','Health'],['critChance','Critical']]){
+   const cell=document.createElement('div'),value=document.createElement('b'),name=document.createElement('small');
+   const n=projected[key],delta=n-stats[key];
+   name.textContent=title;value.textContent=key==='critChance'?+(n*100).toFixed(1)+'%':+n.toFixed(1);
+   if(Math.abs(delta)>.00001)value.className=delta>0?'up':'down';
+   cell.append(name,value);bar.append(cell);
+ }
+}
 function drawList(){
  const panel=$('#other'),snapshot=rpg.getSnapshot();
  const oldScroll=panel.scrollTop;panel.classList.toggle('bag',tab==='Bag');
@@ -153,13 +170,23 @@ function refresh(){
  $('#helm').checked=!showHelm();
  const eq=rpg.getEquipment(),gear=eq[slot];
  const options=Object.keys(ITEMS).filter(k=>ITEMS[k].slot===slot&&(gear===k||rpg.getCount(k)>0));
- if(!options.includes(pick))pick=gear||options[0]||null;
+ if(!options.includes(pick))pick=gear||null;
  const it=ITEMS[pick],current=!!it&&pick===gear;
  $('#level span').textContent=rpg.getLevel();
  $('#coinCount').textContent=formatCoin(rpg.getSnapshot().copper);   // money count lives in the bag / inventory screen (moved off the HUD)
- $('#slots').innerHTML=fields.map(k=>'<button data-slot="'+k+'" aria-pressed="'+(slot===k)+'" class="slot '+(slot===k?'on':'')+'" aria-label="'+SLOT_NAMES[k]+', '+(itemLabel(eq[k])||'Empty')+'">'+tile(eq[k]||original[k],!eq[k])+'<span>'+SLOT_NAMES[k]+'</span></button>').join('');
+ const carried=rpg.getInventory();
+ $('#slots').innerHTML=fields.map(k=>'<button data-slot="'+k+'" aria-pressed="'+(slot===k)+'" class="slot '+(slot===k?'on':'')+'" aria-label="'+SLOT_NAMES[k]+', '+(itemLabel(eq[k])||'Empty')+'">'+tile(eq[k]||original[k],!eq[k])+'<span>'+SLOT_NAMES[k]+'</span>'+badge(k)+'</button>').join('');
+ function badge(k){
+   const count=carried.filter(b=>b.item.slot===k).length;
+   return count?'<small class="count">'+count+'</small>':'';
+ }
  $('#options').innerHTML=options.map(k=>'<button data-item="'+k+'" class="item '+(pick===k?'on':'')+'" aria-label="'+itemLabel(k)+'" aria-pressed="'+(pick===k)+'">'+tile(k)+(gear===k?'<b class="check">✓</b>':'')+'</button>').join('');
- $('#tag').textContent=SLOT_NAMES[slot]+'   ·   '+(!it?'Empty':current?'Equipped':'In bag');
+ $('#tag').textContent=SLOT_NAMES[slot]+'   ·   '+(!it?'Empty':current?'Equipped':'Preview');
+ $('#technique').textContent=skillName(pick)?'Weapon skill  ·  '+skillName(pick):'';
+ $('#technique').hidden=!skillName(pick);
+ $('#revert').hidden=!it||current;
+ $('#totals').hidden=tab!=='Gear';
+ if(tab==='Gear')totals(it&&!current?pick:null);
  $('#title').textContent=itemLabel(pick)||'Nothing equipped';
  const pk=pick?getItemPerk(pick):null;
  const bonus=$('#bonus');bonus.replaceChildren();
@@ -175,7 +202,7 @@ function refresh(){
  }
  if(!changes.length){
    const summary=it?.stats?Object.entries(it.stats).map(([k,v])=>k==='critChance'?'+'+(v*100).toFixed(2).replace(/\.00$/,'')+'% Crit':'+'+v+' '+({maxHp:'Max HP',attack:'Attack',defense:'Defense'}[k]||k)).join(' · '):'';
-   bonus.append(!it?'No matching items in your bag.':current?summary||'No stat bonuses':'No stat change');
+   bonus.append(!it?(options.length?'Select a piece above to try it on.':'No matching items in your bag.'):current?summary||'No stat bonuses':'No stat change');
  }
  if(pk){
    const name=document.createElement('b');name.textContent=pk.title;
@@ -203,18 +230,32 @@ view.addEventListener('click',e=>{
  if(b.id==='closeGear'){close();return}
  if(b.dataset.open){openTab(b.dataset.open);return}
  $('#note').replaceChildren();
- if(bag.click(b)){refresh();return}
- if(b.dataset.wear){rpg.equip(b.dataset.wear);return}
- if(b.dataset.slot){slot=b.dataset.slot;pick=null}
+ if(bag.click(b)){
+   const before=$('#other').scrollTop;
+   refresh();
+   if(b.dataset.cell){
+     const panel=$('#other'),end=$('.bagActions')||$('.details');
+     const gap=end.getBoundingClientRect().bottom-panel.getBoundingClientRect().bottom;
+     if(gap>0)panel.scrollTop=before+gap+8;
+   }
+   return;
+ }
+ if(b.dataset.wear){
+   const id=b.dataset.wear;
+   if(rpg.equip(id).ok){pick=id;slot=ITEMS[id].slot;tab='Gear';zoom=false;refresh();mark('Equipped · '+itemLabel(id))}
+   return;
+ }
+ if(b.id==='revert'){pick=null}
+ else if(b.dataset.slot){slot=b.dataset.slot;pick=null}
  else if(b.dataset.item){pick=b.dataset.item;slot=ITEMS[pick].slot;tab='Gear';zoom=false}
  else if(b.dataset.use){rpg.useItem(b.dataset.use)}
- else if(b.closest('nav')){tab=b.textContent;zoom=false;$('#other').scrollTop=0}
+ else if(b.closest('nav')){pick=null;tab=b.textContent;zoom=false;$('#other').scrollTop=0}
  else if(b.id==='action'){
   if(!pick){tab='Bag';zoom=false}
   else {
    const id=pick,current=rpg.getEquipment()[slot]===id;
    const result=current?rpg.unequip(slot):rpg.equip(id);
-   if(result.ok)mark((current?'Removed · ':'Equipped · ')+itemLabel(id));
+   if(result.ok){pick=null;mark((current?'Removed · ':'Equipped · ')+itemLabel(id))}
   }
  }else if(b.id==='zoom'){zoom=!zoom}
  else if(b.id==='left'||b.id==='right')yaw+=(b.id==='left'?-1:1)*Math.PI/4;

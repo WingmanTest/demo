@@ -1,3 +1,4 @@
+import {protectedItem} from './gear20/locks.js?v=35market';
 import { shortcut } from './shortcuts24.js';
 // Corrick south road stops (open world only): Mabry Tull (Stop 1, east verge) and Rusk (Stop 2, west verge).
 // Self-contained so Astra's Phase 18 (rigged NPC / stall replacement) and Phase 20 (HUD / inventory / vendor UI) can swap
@@ -318,7 +319,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
         who.textContent = 'Tovin’s Cart · Sell';
         tx.textContent = 'Tovin Rill pays fair coin for salvage, spare goods and gear you are not wearing.';
         shop.innerHTML = '';
-        const bag = rpg.getInventory().filter((b) => sellValue(b.item) > 0);
+        const bag = rpg.getInventory().filter((b) => !protectedItem(b.id) && sellValue(b.item) > 0);
         if (!bag.length) { const e = mk('div', null, shop); e.className = 'it'; e.innerHTML = '<div class="n"><b>Nothing to sell</b><span>Salvage from roadside kills and spare goods show up here.</span></div>'; }
         for (const b of bag) {
           const it = b.item, v = sellValue(it);
@@ -368,7 +369,7 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     const it = ITEMS[id], v = sellValue(it);
     const have = (rpg.getInventory().find((b) => b.id === id) || { qty: 0 }).qty;   // bag only, never worn gear
     qty = Math.min(qty, have);
-    if (!it || v <= 0 || qty <= 0) { ui.toast('Tovin Rill will not buy that'); return false; }
+    if (protectedItem(id) || !it || v <= 0 || qty <= 0) { ui.toast('Tovin Rill will not buy that'); return false; }
     if (!rpg.removeItem(id, qty)) return false;
     rpg.addCoin(v * qty);
     ui.toast('Sold ' + (qty > 1 ? qty + 'x ' : '') + it.name + ' · +' + coinText(v * qty));
@@ -480,7 +481,6 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
       for (const w of Object.values(skills.weapons)) chips.append(btn(w.name + (w.id === skills.getWeaponType() ? ' ●' : ''), () => { skWeapon = w.id; renderDrawer(); }, skWeapon === w.id ? 'on' : ''));
       const w = skills.weapons[skWeapon];
       note.textContent = w.name + ' · ' + w.group + ' weapon. Each weapon grants one skill. Other techniques are previews.' + (skWeapon === skills.getWeaponType() ? '' : ' (Browsing only.)');
-      if (skWeapon !== skills.getWeaponType()) { const pb = btn('Test ' + w.name, () => { skills.setWeaponType(skWeapon); renderDrawer(); }); pb.style.marginTop = '6px'; drawer.append(pb); }
       list = skills.listSkills({ category: 'weapon', weaponType: skWeapon });
     }
     const order = { weapon: 0, class: 1, weapon_variant: 2, ultimate: 3, last_stand: 4 };
@@ -700,15 +700,17 @@ export function createRoadStops({ gfx, level, player, ui, camera, rpg, skills = 
     if (lockedByDrawer) { player.locked = false; lockedByDrawer = false; }
   }
   const toggleDrawer = () => (drawerOpen ? closeDrawer() : openDrawer());
-  bagBtn.addEventListener('pointerdown', stop);
-  bagBtn.addEventListener('pointerup', (e) => { stop(e); toggleDrawer(); });
-  bagBtn.addEventListener('click', (e) => { e.stopPropagation(); if (e.detail === 0) toggleDrawer(); });
+  // A touch can generate a click with detail=0. Activate this native
+  // button once, regardless of touch, keyboard or assistive input.
+  for(const type of ['pointerdown','pointerup'])bagBtn.addEventListener(type,e=>e.stopPropagation());
+  bagBtn.addEventListener('click',e=>{e.stopPropagation();toggleDrawer()});
   // Keep overlay touches away from the game's zone/joystick handlers, but never cancel them (cancelling freezes iOS scrolling).
   for (const el of [drawer, dlg]) for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend']) el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
   rpg.onChange(snap => {
     updateBagButton(snap.bag);
     refreshHud();
     if (!drawerOpen) return;
+    if (snap.slot==='weapon' && skills) skWeapon=skills.getWeaponType();
     if (drawerTab === 'character' || drawerTab === 'skills') renderDrawer();
     else if (drawerTab === 'save' && !svPending) {
       const field = drawer.querySelector('.svta[readonly]');

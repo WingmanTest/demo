@@ -150,10 +150,63 @@ footer>*{flex:none}
 .compare20 small,#bonus small{display:block;margin-bottom:.8cqw;color:#d9be8e;font:3cqw/1.3 system-ui,sans-serif}
 .compare20 span,#bonus .difference{display:inline-block;white-space:nowrap;margin-right:2cqw}
 .compare20 .gain{color:#abddb4}.compare20 .loss{color:#ffafa0}
+/* The six worn slots flank the live model. Totals are calculated from the preview. */
+#coinCount{top:6.7cqh;font-size:min(3.45cqw,1.75cqh);letter-spacing:.035em}
+main>header{padding-top:1.65cqh;height:14.3cqh}
+h1{font-size:min(6.7cqw,3.65cqh);letter-spacing:.17em}
+nav{height:5.25cqh}
+nav button{font-size:min(4cqw,2.25cqh)}
+#totals{position:absolute;inset:14.35% 4% auto;height:5.85cqh;display:grid;grid-template-columns:repeat(4,1fr);align-items:center;background:linear-gradient(90deg,transparent,#10131bd4 18% 82%,transparent);border-bottom:1px solid #a88a5440}
+#totals div{display:grid;text-align:center;gap:.15cqh}
+#totals div+div{border-left:1px solid #97806259}
+#totals small{font:500 min(2.6cqw,1.43cqh) system-ui;letter-spacing:.11em;text-transform:uppercase;color:#c3b8a5}
+#totals b{font:400 min(4.65cqw,2.35cqh) Georgia;color:#fff0ce}
+#totals .up{color:#99e3b5}#totals .down{color:#ff9b89}
+#stage{top:19%;height:45.3%}
+#slots{top:22.4%;height:35.4%;inset-inline:4%}
+.slot{position:relative;gap:.35cqh}
+.slot .tile{width:min(14.25cqw,7.1cqh)}
+.slot .count{position:absolute;right:-.15cqw;top:-.45cqh;color:#eddcb6;background:#171d23;border:1px solid #98784c;border-radius:50%;font:600 2.95cqw/1.55 system-ui;min-width:5cqw}
+#spinbar{bottom:34.1%;background:linear-gradient(transparent,#070a10a1)}
+#spinbar em,#helmOption{font-size:min(3.45cqw,1.8cqh)}
+footer{height:34%;padding-top:1.25cqh; background:radial-gradient(ellipse at 50% 0,#27252b,#11141c 40%,#090b11 84%)}
+#options{width:100%;overflow-x:auto;justify-content:safe center;gap:2.1cqw;padding:.48cqh 1.5cqw 1cqh;margin:0;touch-action:pan-x;scrollbar-width:thin}
+.item{flex:none}
+#title{font-size:min(5.65cqw,2.85cqh);margin:.44cqh 0 .45cqh;color:#f4e7d0}
+#technique{font:italic min(3.95cqw,1.99cqh) Georgia;color:#e8c98e;margin-bottom:.5cqh}
+#tag{font-size:min(2.65cqw,1.4cqh)}
+#bonus{line-height:1.35;font-size:min(3.6cqw,1.84cqh)}
+#bonus small{margin:0;font-size:min(3.1cqw,1.54cqh)}
+#revert{position:absolute;bottom:1.8cqh;left:6%;width:27%;height:6.4cqh;border-block:1px solid #87704d;color:#e1cba6;font-size:4.1cqw}
+#revert:not([hidden])+#action{left:36%;width:58%}
+#totals[hidden],#slots[hidden],#spinbar[hidden],#stage[hidden],#revert[hidden]{display:none}
+#other{top:15.7%;bottom:1.7%}
+.bagTools{display:flex;gap:2cqw;margin-bottom:1.6cqw}
+.bagTools input,.bagTools select{border:1px solid #6c5b43;background:#0d1016;color:#eaddc8;font:16px Georgia;border-radius:3px;height:max(36px,4.7cqh);padding-inline:2.1cqw;min-width:0}
+.bagTools input{width:66%;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+.bagTools select{flex:1;font-size:3.6cqw}
+.bagTools input::placeholder{color:#aba497;font-size:3.6cqw}
+.filters button{height:max(36px,4.65cqh)}
+.filters button:last-child{color:#efca80;font-size:4.8cqw}
+.bagGrid .cell{min-height:0;aspect-ratio:1;overflow:visible}
+.gainBadge,.pin{position:absolute;left:1px;top:0;font:700 3.6cqw/1.15 system-ui;color:#97fac4;text-shadow:0 1px 2px #000,1px 0 1px black}
+.pin{left:auto;right:1px;color:#ffd375}
+.protect{font:500 3.4cqw system-ui;min-height:9cqw;padding:0 1cqw;color:#cbb892}
+.protect[aria-pressed=true]{color:#fcd589}
+.weaponName{color:#e6c68e;font-size:3.8cqw;margin-top:1cqw}
+.details{padding:1.5cqw 2.5cqw 2.5cqw;margin-top:2.1cqw}
+@media(max-height:670px){.bagGrid{max-height:30cqh;overflow:auto;align-content:start;padding:1cqw}.details{margin-top:1.4cqw}#slots{height:36.5%}.slot{font-size:3cqw}}
+.tile.cairnbreaker_maul .icon{filter:brightness(1.2) sepia(.32) saturate(1.8)}
+.tile.grist_iron_knife .icon{transform:scale(.8);filter:brightness(1.25) hue-rotate(135deg)}
+.tile.sporehide_jerkin .icon,.tile.twinbound_grips .icon{filter:hue-rotate(75deg)}
+.tile.rimeglass_boots .icon,.tile.ashmane_mantle .icon{filter:hue-rotate(195deg) brightness(1.3)}
+#options .item .tile{width:min(10.5cqw,5.6cqh)}
+#options{gap:2cqw}
+#other .bagTools input{font-size:16px}
 </style>
 <main>
 <header><div id="level"><span></span></div><h1>Inventory</h1><div id="coinCount"></div><button id="closeGear" aria-label="Close inventory"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4l16 16M20 4L4 20"/></svg></button><nav><button>Bag</button><button class="selected">Gear</button><button>Stats</button></nav></header>
-<div id="stage"><div id="shadow"></div></div><div id="notice">Fitting armor…</div><div id="slots"></div>
+<div id="totals"></div><div id="stage"><div id="shadow"></div></div><div id="notice">Fitting armor…</div><div id="slots"></div>
 <div id="spinbar"><label id="helmOption"><input id="helm" type="checkbox">Hide helmet</label><button id="left" aria-label="Turn left">‹</button><em>Drag to rotate</em><button id="right" aria-label="Turn right">›</button><button id="zoom" aria-label="Inspect selected slot"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M6 10h8M10 6v8"/></svg></button></div>
 <section id="other" hidden></section><div id="note" role="status"></div>
-<footer><div id="options"></div><div id="tag"></div><h2 id="title"></h2><div id="bonus"></div><button id="action" ><i></i><span>Equip</span><i></i></button></footer></main>`;
+<footer><div id="options"></div><div id="tag"></div><h2 id="title"></h2><div id="technique"></div><div id="bonus"></div><button id="revert" hidden>Cancel</button><button id="action" ><i></i><span>Equip</span><i></i></button></footer></main>`;

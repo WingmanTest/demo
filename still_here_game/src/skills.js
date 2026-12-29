@@ -60,7 +60,10 @@ export const WEAPONS = {
 };
 export const WEAPON_IDS = Object.keys(WEAPONS);
 // RPG item id -> weapon family, so the equipped weapon decides which weapon skill is available.
-export const WEAPON_ITEM_TYPES = { otis_sword: 'sword' };
+export const WEAPON_ITEM_TYPES = {
+  otis_sword:'sword', grist_iron_knife:'sword', peatcutter_axe:'cleaver', cairnbreaker_maul:'hammer',
+  houndbane_pike:'spear', mirefang_spear:'spear', barrowhand_pike:'spear'
+};
 
 // ---------- status effect library ----------
 // kind: dot | hot | debuff | buff | shield | control.  on: who it lands on relative to the skill.
@@ -394,7 +397,8 @@ export function createSkills({ rpg = null, player = null, storage = null, busOve
 
   const saved = read(SAVE_KEY) || {};
   let classId = CLASS_IDS.includes(saved.classId) ? saved.classId : 'burden';
-  let weaponOverride = WEAPON_IDS.includes(saved.weaponType) ? saved.weaponType : null;
+  // Old saves can contain a catalog test selection. Never let it override a real loadout.
+  let weaponOverride = null;
   const loadouts = {};
   let revision = 0;
   const save = () => write(SAVE_KEY, { v: 1, classId, weaponType: weaponOverride, loadouts });
@@ -416,17 +420,19 @@ export function createSkills({ rpg = null, player = null, storage = null, busOve
   const bonds = new Map();       // casterId -> targetId (Bonded: one bond at a time)
 
   const level = () => (rpg && rpg.getLevel ? rpg.getLevel() : 1);
-  function equippedWeaponType() {
-    if (weaponOverride) return weaponOverride;
-    try {
-      const eq = rpg && rpg.getEquipment ? rpg.getEquipment() : null; const id = eq && eq.weapon;
-      // A real equipped weapon (anything other than the starter otis_sword) keeps its own family.
-      if (id && id !== 'otis_sword' && WEAPON_ITEM_TYPES[id]) return WEAPON_ITEM_TYPES[id];
-    } catch (e) { /* ignore */ }
-    // Burden carries a hammer on the character model; the starter otis_sword is only a placeholder item.
-    if (classId === 'burden') return 'hammer';
-    return 'sword';
+  function weaponFamily(id){
+    // Stonebearers use the hammer model for the shared legacy starter ID.
+    if(id && id!=='otis_sword' && WEAPON_ITEM_TYPES[id]) return WEAPON_ITEM_TYPES[id];
+    return classId==='burden'?'hammer':'sword';
   }
+  function equippedWeaponType() {
+    return rpg?.getEquipment ? weaponFamily(rpg.getEquipment().weapon) : weaponOverride || weaponFamily();
+  }
+  rpg?.onChange?.(snap=>{
+    if(snap.reason!=='reset' && (snap.slot!=='weapon'||!['equip','unequip'].includes(snap.reason)))return;
+    ++revision;
+    emit('skills:loadout',{classId,weaponType:equippedWeaponType(),slots:getLoadout()});
+  });
   const emit = (name, data) => { try { ev.emit(name, data); } catch (e) { /* listener error */ } };
 
   // ----- effects -----
@@ -649,7 +655,7 @@ export function createSkills({ rpg = null, player = null, storage = null, busOve
     return true;
   }
   function setClass(id) { if (!CLASS_IDS.includes(id)) return false; classId = id; save(); emit('skills:loadout', { classId, weaponType: equippedWeaponType() }); return true; }
-  function setWeaponType(id) { if (id == null) { weaponOverride = null; save(); emit('skills:loadout', { classId, weaponType: equippedWeaponType() }); return true; } if (!WEAPON_IDS.includes(id)) return false; weaponOverride = id; save(); emit('skills:loadout', { classId, weaponType: id }); return true; }
+  function setWeaponType(id) { if(rpg?.getEquipment && id!=null)return false; if (id == null) { weaponOverride = null; save(); emit('skills:loadout', { classId, weaponType: equippedWeaponType() }); return true; } if (!WEAPON_IDS.includes(id)) return false; weaponOverride = id; save(); emit('skills:loadout', { classId, weaponType: id }); return true; }
 
   // ----- catalog views -----
   function describeEffect(es) {
@@ -691,7 +697,7 @@ export function createSkills({ rpg = null, player = null, storage = null, busOve
     applyEffect, removeEffect, clearEffects, getEffects, getStatModifiers, absorbDamage,
     canUse, isReady, getCooldown, getGcd, resetCooldowns,
     getLoadout, assignClassSkill, loadoutRevision: () => revision,
-    setClass, getClass: () => classId, setWeaponType, getWeaponType: equippedWeaponType,
+    setClass, getClass: () => classId, setWeaponType, weaponFamily, getWeaponType: equippedWeaponType,
     listSkills, getSkill, getWeaponSkill, getSnapshot, mathSummary,
     skills: SKILLS, effects: EFFECTS, classes: CLASSES, weapons: WEAPONS, saveKey: SAVE_KEY, gcdSec: gcd,
   };

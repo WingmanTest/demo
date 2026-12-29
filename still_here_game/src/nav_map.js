@@ -1,4 +1,5 @@
-import {entrances,caveAt} from './caveRoutes.js?v=32';
+import {NPCS} from 'sh/corrick_fill';
+import {entrances,caveAt,caves,ledge} from './caveRoutes.js?v=32';
 import { sites, mouth } from './westmarch.js?v=31';
 import { bearing, condition } from './partyGuide.js?v=3stand';
 import {atlas,regionAt} from './atlas20.js?v=2';
@@ -264,6 +265,14 @@ export const TOWNS = TOWN_DEFS.flatMap(t=>{
   return p?[{...t,x:p.x,z:p.z,zone:zoneAt(p.x,p.z).id,type:'town'}]:[];
 });
 
+// The directory uses the same coordinates as interaction and the cave transitions.
+const PORTALS=caves.map(c=>({...c.portal,type:'cave',detail:'Lv '+c.levels.join('–'),landing:ledge(c)}));
+const SHOPS=Object.values(NPCS).filter(n=>n.trader||n.id==='barber')
+  .map(n=>({name:n.name,x:n.x,z:n.z,type:'shop',detail:n.trade||(n.id==='barber'?'Barber':n.role.split(' · ')[0])}))
+  .concat({...STOPS.rusk,type:'shop',detail:'Road cart'});
+const samePlace=(a,b)=>a.x===b.x&&a.z===b.z;
+const portalAt=t=>PORTALS.find(c=>samePlace(c,t));
+
 // Selectable travel areas: every zone POI that is not itself a town, plus the two Corrick south road stops.
 const TOWN_POIS = new Set(TOWN_DEFS.map((t) => t.poi));
 export const AREAS = [...entrances,...sites.filter(s=>s!==mouth)].map(s=>({...s,zone:s.zone||'Z1',type:'area'}));
@@ -349,6 +358,13 @@ export function createNavMap({ player, camera, ui, west=null }) {
     '#nmMap .chips button.town{border-color:rgba(240,196,106,.75)}',
     '#nmMap .chips button.side{border-color:rgba(168,224,112,.7)}',
     '#nmMap .chips button.party{border-color:#4cc9ff;background:rgba(16,50,80,.85)}#nmMap .chips button.party b{color:#bfeeff}',
+    '#nmMap .browsers{display:grid;grid-template-columns:repeat(4,1fr);margin:6px 0 4px;border-block:1px solid #92754b66}',
+    '#nmMap .browsers button{height:37px;font:14px Georgia;color:#c3c0bc;background:none;border:none;touch-action:manipulation;padding:0}',
+    '#nmMap .browsers button[aria-pressed=true]{color:#f3d89e;background:linear-gradient(transparent,#af80412b);box-shadow:inset 0 -2px #d2a663}',
+    '#nmMap .ft .chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;max-height:min(142px,20dvh);touch-action:pan-y;overscroll-behavior:contain}',
+    '#nmMap .ft .chips button{min-height:43px;padding:4px 7px;text-align:left;white-space:normal;line-height:1.15}',
+    '#nmMap .ft .chips button span{font-size:10.5px}#nmMap .ft .chips button.shop b{color:#9cdbc9}',
+    '#nmMap .ft .chips button.cave b{color:#ecc892}#nmMap .ft .btns .ftr{border-color:#dfb773;color:#fff1c9;background:#574128}',
     '#nmMap .chips button.act{background:rgba(201,154,74,.25);border-color:var(--amber)}',
     // map fast travel (town + party pins): self-contained popover, party row and hint
     '#nmMap .nmFtPop{position:absolute;z-index:3;display:none;min-width:150px;max-width:210px;padding:8px 9px 9px;border-radius:12px;background:rgba(12,13,18,.96);border:1px solid rgba(240,196,106,.8);box-shadow:0 6px 18px #000;color:var(--bone);pointer-events:auto;touch-action:manipulation}',
@@ -398,8 +414,8 @@ export function createNavMap({ player, camera, ui, west=null }) {
     '<div class="wrap"><canvas class="mc"></canvas><div class="north">▲ N</div>' +
     '<div class="zc"><button type="button" class="zi" aria-label="Zoom in">+</button><button type="button" class="zo" aria-label="Zoom out">−</button><button type="button" class="rc" aria-label="Recenter">◎</button></div></div>' +
     '<div class="nmFtRow"></div>' +
-    '<div class="ft"><div class="sel"></div><div class="btns"><button type="button" class="go">Track</button><button type="button" class="ftr" style="display:none">Fast Travel</button><button type="button" class="clr">Clear Track</button></div><div class="chips"></div></div>' +
-    '<div class="nmFtHint">Tap a town or party member to Fast Travel</div>';
+    '<div class="ft"><div class="sel"></div><div class="btns"><button type="button" class="go">Track</button><button type="button" class="ftr" style="display:none">Fast Travel</button><button type="button" class="clr">Clear Track</button></div><div class="browsers"><button>Nearby</button><button>Towns</button><button>Caves</button><button>Shops</button></div><div class="chips"></div></div>' +
+    '<div class="nmFtHint">Choose a town or cave to fast travel</div>';
   for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchmove', 'touchend']) modal.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
   const region=modal.querySelector('.region');
   const mapCv = modal.querySelector('canvas.mc'), zlEl = modal.querySelector('.zl'), selEl = modal.querySelector('.sel'), chipsEl = modal.querySelector('.chips');
@@ -446,7 +462,7 @@ export function createNavMap({ player, camera, ui, west=null }) {
     return bearing(dx, dz, camYaw());
   }
 
-  const arrivalRange=t=>entrances.some(s=>t.x===s.x&&t.z===s.z)?7:ARRIVE_RADIUS;
+  const arrivalRange=t=>SHOPS.some(n=>samePlace(n,t))?3.5:entrances.some(s=>t.x===s.x&&t.z===s.z)?7:ARRIVE_RADIUS;
   function currentTarget() {
     if(west?.inside && west.room){
       const dest=west.guidance(player);
@@ -552,7 +568,7 @@ export function createNavMap({ player, camera, ui, west=null }) {
   };
   const toWorld = (sx, sy, w, h, mpp) => [viewX + (sx - w / 2) * mpp, viewZ + (sy - h / 2) * mpp];
   const paper=atlas(TOWNS,AREAS);
-  const visibleArea=a=>zoom!==3||a.type==='sealed';
+  const visibleArea=a=>zoom!==3||a.type==='sealed'||a.form==='mine';
 
   function drawMap() {
     if (!mapOpen) return;
@@ -644,6 +660,14 @@ export function createNavMap({ player, camera, ui, west=null }) {
           reserved.push([lx,ly-4,half,7]);break;
         }
       }
+    }
+    // At town zoom, show a hanging shop sign. The directory can still
+    // select individual services when adjacent signs overlap.
+    if(zoom===0)for(const shop of SHOPS){
+      const [x,y]=toScreen(shop.x,shop.z,w,h,mpp);
+      g.save();g.translate(x,y);g.fillStyle='#182326';g.strokeStyle='#9cdbc9';g.lineWidth=1.35;
+      g.fillRect(-5,-3,10,8);g.strokeRect(-5,-3,10,8);
+      g.beginPath();g.moveTo(-7,-3);g.lineTo(-5,-7);g.lineTo(5,-7);g.lineTo(7,-3);g.closePath();g.fill();g.stroke();g.restore();
     }
     // towns sized by tier
     for (const t of TOWNS) {
@@ -829,7 +853,16 @@ export function createNavMap({ player, camera, ui, west=null }) {
     g.restore();
   }
 
+  let section='Nearby';
+  const sections=modal.querySelector('.browsers');
+  sections.onclick=e=>{
+    const button=e.target.closest('button');if(!button)return;
+    section=button.textContent;selected=null;closePop();chipsEl.scrollTop=0;
+    renderFooter();drawMap();
+  };
   function renderFooter() {
+    for(const b of sections.children)b.setAttribute('aria-pressed',b.textContent===section);
+    modal.querySelector('.nmFtHint').textContent=section==='Shops'?'Track a service · Scroll for more':section==='Caves'?'Travel ends outside the entrance':'Choose a town or cave to fast travel';
     zlEl.textContent = ZOOM_LABELS[zoom];
     btnIn.disabled = zoom === 0; btnOut.disabled = zoom === ZOOM_SPANS.length - 1;
     btnRec.style.visibility = panned ? 'visible' : 'hidden';
@@ -842,7 +875,7 @@ export function createNavMap({ player, camera, ui, west=null }) {
       const d = dist2(player.x, player.z, selected.x, selected.z);
       selEl.innerHTML = '<span><b></b> <small></small></span><span class="d"></span>';
       selEl.querySelector('b').textContent = selected.name;
-      selEl.querySelector('small').textContent = selected.type === 'sealed' ? '· Sealed' : selected.type === 'side' ? '· side quest' : selected.type === 'town' ? '· town' : selected.type === 'waypoint' ? '· waypoint' : selected.partyNr != null ? '· ' + (condition(selected.state) || 'party member') : '';
+      selEl.querySelector('small').textContent = selected.type==='shop'||selected.type==='cave'?'· '+selected.detail:selected.type === 'sealed' ? '· Sealed' : selected.type === 'side' ? '· side quest' : selected.type === 'town' ? '· town' : selected.type === 'waypoint' ? '· waypoint' : selected.partyNr != null ? '· ' + (condition(selected.state) || 'party member') : '';
       selEl.querySelector('.d').textContent = Math.round(d) + ' m';
     } else {
       selEl.innerHTML = '<small></small>';
@@ -854,28 +887,36 @@ export function createNavMap({ player, camera, ui, west=null }) {
     btnClear.disabled = !track || !!track.hold;
     if (btnFt) {
       const canFt = !!(partyTravel && selected && selected.partyNr != null && partyTravel.can(selected.partyNr));
-      btnFt.style.display = canFt ? '' : 'none';
+      const travel=selected?.type==='town'||selected?.type==='cave';
+      const here=travel&&dist2(player.x,player.z,selected.x,selected.z)<(selected.type==='town'?12:4);
+      btnFt.style.display = canFt||travel ? '' : 'none';
+      btnFt.disabled=!!here;btnFt.textContent=here?'Here':'Fast Travel';
     }
     // The separate travel row already lists every party member.
     const sideItems = sideQuests().map((q) => ({ ...q, type: 'side' }));
-    const items = [
-      ...TOWNS.map((t) => ({ ...t })),
-      ...AREAS.map((a) => ({ ...a })),
-    ].map((it) => ({ ...it, dist: dist2(player.x, player.z, it.x, it.z) }));
-    const towns = items.filter((i) => i.type === 'town').sort((a, b) => a.dist - b.dist);
-    const rest = items.filter((i) => i.type !== 'town').sort((a, b) => a.dist - b.dist).slice(0, 8);
-    chipsEl.innerHTML = '';
-    for (const it of [...sideItems.map((q) => ({ ...q, dist: dist2(player.x, player.z, q.x, q.z) })), ...towns, ...rest]) {
-      const b = document.createElement('button'); b.type = 'button'; if (it.type === 'town') b.className = 'town'; if (it.type === 'side') b.className = 'side';
-      if (selected && selected.partyNr == null && selected.x === it.x && selected.z === it.z) b.classList.add('act');
+    const ordered=rows=>rows.map(it=>({...it,dist:dist2(player.x,player.z,it.x,it.z)})).sort((a,b)=>a.dist-b.dist);
+    const nearby=ordered([...TOWNS,...AREAS.map(a=>portalAt(a)||a)]).slice(0,10);
+    const rows=section==='Nearby'?[...ordered(sideItems),...nearby]:
+      ordered(section==='Towns'?TOWNS:section==='Caves'?PORTALS:SHOPS);
+    const top=chipsEl.scrollTop;
+    chipsEl.replaceChildren();
+    for (const it of rows) {
+      const b=document.createElement('button');b.type='button';b.className=it.type;
+      if (selected && selected.partyNr == null && samePlace(selected,it)) b.classList.add('act');
       const bb = document.createElement('b'); bb.textContent = it.name; const ss = document.createElement('span');
-      ss.textContent = (it.type === 'side' ? (it.ready ? 'side quest · ready, return · ' : 'side quest · ') : it.type === 'town' ? it.kind + ' · ' : it.type === 'stop' ? 'road stop · ' : '') + (it.dist >= 1000 ? (it.dist / 1000).toFixed(1) + ' km' : Math.round(it.dist) + ' m');
+      ss.textContent = (it.detail ? it.detail+' · ':it.type === 'side' ? (it.ready ? 'side quest · ready, return · ' : 'side quest · ') : it.type === 'town' ? it.kind + ' · ' : it.type === 'stop' ? 'road stop · ' : '') + (it.dist >= 1000 ? (it.dist / 1000).toFixed(1) + ' km' : Math.round(it.dist) + ' m');
       b.append(bb, ss);
-      b.addEventListener('click', () => { selected = { name: it.name, x: it.x, z: it.z, type: it.type }; if (it.type === 'side') { selected.side = it.side; selected.sidePhase = it.sidePhase; } if (it.type === 'town') openPop({ kind: 'town', name: it.name, x: it.x, z: it.z }); else closePop(); renderFooter(); drawMap(); });
+      b.addEventListener('click', () => {
+        selected={...it};closePop();
+        if(['shop','town','cave'].includes(it.type)){
+          viewX=it.x;viewZ=it.z;panned=true;zoom=it.type==='shop'?0:1;
+        }
+        renderFooter();drawMap();
+      });
       chipsEl.appendChild(b);
     }
+    chipsEl.scrollTop=top;
   }
-
 
   // ---------- map fast travel (town pins + party pins) ----------
   const fmtD = (d) => (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m');
@@ -899,10 +940,10 @@ export function createNavMap({ player, camera, ui, west=null }) {
     pop.querySelector('.pn').textContent = (party ? '\u2605 ' : '') + popTarget.name;
     let sub;
     if (popTarget.away) sub = 'Party \u00b7 ' + (popTarget.away.map === 'prologue' ? 'Aulder’s Crook' : 'Aderren') + (popTarget.away.zone ? ' \u00b7 ' + popTarget.away.zone : '');
-    else sub = fmtD(dist2(player.x, player.z, popTarget.x, popTarget.z)) + ' away' + (party ? ' · '+(condition(popTarget.state) || 'party') : '');
+    else sub = (popTarget.kind==='cave'?popTarget.detail+' · Entrance · ':'')+fmtD(dist2(player.x, player.z, popTarget.x, popTarget.z)) + ' away' + (party ? ' · '+(condition(popTarget.state) || 'party') : '');
     pop.querySelector('.pd').textContent = sub;
     const go = pop.querySelector('.pg');
-    const here = !party && !popTarget.away && dist2(player.x, player.z, popTarget.x, popTarget.z) < 12;
+    const here = !party && !popTarget.away && dist2(player.x, player.z, popTarget.x, popTarget.z) < (popTarget.kind==='cave'?4:12);
     go.disabled = !!here; go.textContent = here ? 'You are here' : 'Fast Travel';
     const pw = pop.offsetWidth || 160, ph = pop.offsetHeight || 96;
     let left, top;
@@ -917,11 +958,12 @@ export function createNavMap({ player, camera, ui, west=null }) {
   pop.querySelector('.px').addEventListener('click', (e) => { e.stopPropagation(); closePop(); });
 
   // safe, grounded, obstacle-free arrival spot near a town centre
-  function safeSpot(tx, tz) {
+  function safeSpot(tx, tz, portal=null) {
     const L = (typeof window !== 'undefined' && window.__game && window.__game.level) || null;
     const foes = [];
     try { const g = window.__game; if (g && g.owCombat && g.owCombat.enemies) for (const e of g.owCombat.enemies) if (e.alive) foes.push(e); if (g && g.owBoss && g.owBoss.home) foes.push({ x: g.owBoss.home.x, z: g.owBoss.home.z, big: true }); } catch (e) {}
     const clear = (x, z) => {
+      if(portal && z < portal.z+4)return false;
       if (!L) return true;
       if (L.walkable && !L.walkable(x, z)) return false;
       if (L.resolve) { const q = L.resolve(x, z, 0.9); if (Math.hypot(q.x - x, q.z - z) > 0.02) return false; }
@@ -954,6 +996,8 @@ export function createNavMap({ player, camera, ui, west=null }) {
     setTimeout(tick, 350);
   }
   function townFastTravel(t) {
+    if(!mapOpen)return;
+    const cave=portalAt(t),dest=cave?.landing||t;
     closeMap();
     if (!player.alive) return;
     let f = document.getElementById('nmFtFade');
@@ -961,7 +1005,7 @@ export function createNavMap({ player, camera, ui, west=null }) {
     f.classList.add('on');
     setTimeout(() => {
       if (!player.alive) { f.classList.remove('on'); return; }
-      const s = safeSpot(t.x, t.z), g = window.__game;
+      const s = safeSpot(dest.x,dest.z,cave), g = window.__game;
       try { if (g && g.foes && g.foes.dropAggro) g.foes.dropAggro(); } catch (e) {}
       player.teleport(s.x, s.z, Math.PI);
       if (g && g.camera && g.level) g.camera.y = g.level.terrainY(s.x, s.z);
@@ -974,7 +1018,7 @@ export function createNavMap({ player, camera, ui, west=null }) {
     e.stopPropagation();
     const t = popTarget; if (!t) return;
     closePop();
-    if (t.kind === 'town') { townFastTravel(t); return; }
+    if (t.kind === 'town'||t.kind==='cave') { townFastTravel(t); return; }
     if (!partyTravel) return;
     closeMap();
     if (t.away) { if (partyTravel.goAway) partyTravel.goAway(t.away.id); return; }
@@ -1050,6 +1094,14 @@ export function createNavMap({ player, camera, ui, west=null }) {
       const d = Math.hypot(mx - sx, my - sy) - 2;
       if (d < ftD) { ftD = d; ft = { kind: 'town', name: t.name, x: t.x, z: t.z }; }
     }
+    if(zoom===0 && ft?.kind!=='party'){
+      let shop=null,d=Math.min(14,ftD+2);
+      for(const n of SHOPS){
+        const [x,y]=toScreen(n.x,n.z,w,h,mpp),r=Math.hypot(sx-x,sy-y);
+        if(r<d){shop=n;d=r}
+      }
+      if(shop){selected={...shop};section='Shops';closePop();renderFooter();drawMap();return}
+    }
     // Give the closest visible landmark priority inside a town's large touch radius.
     const targets=mapBosses();
     if(ft&&ft.kind==='town'){
@@ -1079,6 +1131,9 @@ export function createNavMap({ player, camera, ui, west=null }) {
     }
     const seal=sealedAt(Math.round(wx),Math.round(wz));
     if(seal)best={...seal,type:'sealed'};
+    if(best&&best.type==='area'&&portalAt(best)){
+      selected={...portalAt(best)};renderFooter();openPop({...selected,kind:'cave'});drawMap();return;
+    }
     if (best) { selected = { name: best.name, x: best.x, z: best.z, type: best.type }; }
     else { selected = { name: 'Waypoint', x: Math.round(wx), z: Math.round(wz), type: 'waypoint' }; }
     renderFooter(); drawMap();
@@ -1093,7 +1148,9 @@ export function createNavMap({ player, camera, ui, west=null }) {
   btnRec.addEventListener('click', () => { panned = false; viewX = player.x; viewZ = player.z; renderFooter(); drawMap(); });
   btnTrack.addEventListener('click', () => { if (!selected) return; setTrack(selected); closeMap(); });
   btnClear.addEventListener('click', () => { clearTrack(true); });
-  if (btnFt) btnFt.addEventListener('click', () => { if (partyTravel && selected && selected.partyNr != null) { closeMap(); partyTravel.go(selected.partyNr); } });
+  if (btnFt) btnFt.addEventListener('click', () => {
+    if(selected?.type==='town'||selected?.type==='cave'){townFastTravel(selected);return}
+    if (partyTravel && selected && selected.partyNr != null) { closeMap(); partyTravel.go(selected.partyNr); } });
 
   function openMap() {
     mapOpen = true; zoom = 2; panned = false; viewX = player.x; viewZ = player.z;

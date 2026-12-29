@@ -1,7 +1,8 @@
+import {protectedItem} from './gear20/locks.js?v=35market';
 // Corrick site definitions are shared with the illustrated map.
 import {siteKit} from './siteKit.js?v=1';
 import {corrickSite,questProps} from './corrickSites.js?v=1';
-import { corrickFolk } from './corrickFolk.js?v=33';
+import { corrickFolk } from './corrickFolk.js?v=35market';
 import * as THREE from 'three';
 import { bus } from 'sh/events';
 import { ITEMS, formatCoin as coinPlain, formatCoinHtml } from 'sh/rpg';
@@ -97,13 +98,22 @@ export const NPCS = {
     greeting: 'Our supply wagon threw a wheel halfway between the hollow and the north turnback stone. Help hold off the packs if they rush the camp.',
   },
 
-  // The stall at the southern approach uses the existing barter panel and prices.
+  town_outfitter: {
+    id:'town_outfitter', name:'Bran Tarrow', role:'Bellorn · Outfitter', trade:'Outfitter',
+    x:-652.8, z:1146.5, yaw:1.48, color:0x415779, trader:true, stock:['jerkin','boots','corded_girdle','lantern_charm'],
+    greeting:'Try the seams before you pay. Every mile north will find a weak stitch.',
+  },
+  town_apothecary: {
+    id:'town_apothecary', name:'Ilva Renn', role:'Bellorn · Apothecary', trade:'Apothecary',
+    x:-647.15, z:1160.3, yaw:-1.52, color:0x52755a, trader:true, stock:['salve','broth','kit'],
+    greeting:'Balm for a cut, broth for the road. Keep the green jar out of the sun.',
+  },
   barber: {
     id:'barber', name:'Maren Vale', role:'Bellorn · Barber', x:-652.7, z:1164.6, yaw:-1.43, color:0x496b6d,
     greeting:'Take a seat. I’ll turn the glass when you’re ready.',
   },
   market_factor: {
-    id: 'market_factor', name: 'Aunt Nel', role: 'Nella Kett · Trader', x: -652.39, z: 1185.47, yaw: 1.42, color: 0x793d46,
+    id: 'market_factor', name: 'Aunt Nel', role: 'Bellorn · Provisions', trade:'Provisions', x: -652.39, z: 1185.47, yaw: 1.42, color: 0x793d46,
     trader: true, stock: ['broth','salve'],
     greeting: 'Mind the lid. I can’t feel the heat anymore, but I’m told the broth is still boiling.',
   },
@@ -113,7 +123,7 @@ export const NPCS = {
     questId: 'town_farm_check', greeting: 'No grain cart came in from the east farm this morning. Could you jog out to Barley End and check in with Tam Brindle?',
   },
   town_smith: {
-    id: 'town_smith', name: 'Osgar Senn', role: 'Town Resident · Quest', x: -634.64, z: 1156.26, yaw: -1.5, color: 0x87684f,
+    id: 'town_smith', name: 'Osgar Senn', trade:'Weaponsmith', trader:true, stock:['peatcutter_axe','grist_iron_knife','kit'], role: 'Bellorn · Weaponsmith', x: -634.64, z: 1156.26, yaw: -1.5, color: 0x87684f,
     questId: 'town_estate_salvage', greeting: 'Running low on decent iron. Veyren Hall north-west of here still has loose iron fittings lying around the yard.',
   },
   town_watchman: {
@@ -803,7 +813,7 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
     if (!panelFrom) panelFrom = { x: player.x, z: player.z };
     act.style.display = 'none';
     dlg.style.display = 'block'; dlg.innerHTML = '';
-    const h = mk('h3', null, dlg); h.textContent = npc.name + ' · Trade';
+    const h = mk('h3', null, dlg); h.textContent = npc.name + ' · ' + (npc.trade||'Trade');
     const rl = mk('div', null, dlg); rl.className = 'role'; rl.innerHTML = 'Your coin: ' + formatCoinHtml(rpg.getCopper());
     const tabs = mk('div', null, dlg); tabs.className = 'row';
     tabs.append(
@@ -820,8 +830,10 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
         info.innerHTML = '<b></b><span></span>';
         info.querySelector('b').textContent = it.name;
         info.querySelector('span').textContent = coinPlain(price) + (it.tip ? ' · ' + it.tip : '');
-        const can = rpg.getCopper() >= price && !(it.kind === 'equipment' && rpg.owns(id));
-        r.append(btn(it.kind === 'equipment' && rpg.owns(id) ? 'Owned' : 'Buy', () => {
+        const full = it.stackable && rpg.getCount(id)>=(it.maxStack||99);
+        const can = !full && rpg.getCopper() >= price && !(it.kind === 'equipment' && rpg.owns(id));
+        r.append(btn(full ? 'Full' : it.kind === 'equipment' && rpg.owns(id) ? 'Owned' : 'Buy', () => {
+          if(it.stackable ? rpg.getCount(id)>=(it.maxStack||99) : rpg.owns(id))return;
           if (rpg.spendCoin && !rpg.spendCoin(price)) return;
           if (!rpg.spendCoin) rpg.addCoin(-price);
           rpg.addItem(id, 1);
@@ -832,11 +844,11 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
     } else {
       const bag = (rpg.getInventory ? rpg.getInventory() : []).filter((b) => {
         const it = ITEMS[b.id];
-        return it && it.kind !== 'quest' && !it.starter && (it.sell || Math.floor((it.price || 0) * 0.4)) > 0;
+        return !protectedItem(b.id) && it && it.kind !== 'quest' && !it.starter && (it.sell || Math.floor((it.price || 0) * 0.4)) > 0;
       });
       if (!bag.length) {
         const r = mk('div', null, list); r.className = 'it';
-        r.innerHTML = '<div class="n"><b>Nothing to sell</b><span>Enemy pelts, fangs, and spare items show up here.</span></div>';
+        r.innerHTML = '<div class="n"><b>Nothing to sell</b><span>Protected items stay in your bag.</span></div>';
       } else {
         for (const b of bag) {
           const it = ITEMS[b.id];
@@ -847,7 +859,7 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
           info.querySelector('b').textContent = it.name + (b.qty > 1 ? ' ×' + b.qty : '');
           info.querySelector('span').textContent = 'Sell for ' + coinPlain(val);
           r.append(btn('Sell 1', () => {
-            if (rpg.removeItem(b.id, 1)) {
+            if (!protectedItem(b.id) && rpg.removeItem(b.id, 1)) {
               rpg.addCoin(val);
               if (ui && ui.toast) ui.toast('Sold ' + it.name + ' · +' + coinPlain(val));
               openShop(npcId);
@@ -927,7 +939,7 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
       }
     }
     if(npc.id==='barber')return {text:'BARBER',cls:'shop'};
-    if (npc.trader) return { text: 'TRADE', cls: 'shop' };
+    if (npc.trader) return { text: (npc.trade || 'Trader').toUpperCase(), cls: 'shop' };
     return { text: '·', cls: '' };
   }
 
@@ -935,7 +947,12 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
   let targetAct = null; // { kind: 'npc'|'pickup'|'inspect', id/node, label }
   function triggerAction() {
     if (!targetAct) return;
-    if (targetAct.kind === 'npc') { openNpc(targetAct.id); return; }
+    if (targetAct.kind === 'npc') {
+      const n=NPCS[targetAct.id];
+      if(n.trade&&!n.questId){ shopTab='buy'; openShop(n.id); }
+      else openNpc(n.id);
+      return;
+    }
     if (targetAct.kind === 'pickup') {
       const p = targetAct.node, qs = st.quests[p.questId];
       if (!qs || qs.status !== 'active' || qs.collected[p.idx]) return;
@@ -1049,7 +1066,7 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
       }
       for (const n of Object.values(NPCS)) {
         const d = Math.hypot(n.x - player.x, n.z - player.z);
-        if (d < 4.4 && d < bestD) { bestD = d; best = { kind: 'npc', id: n.id, label: 'Talk · ' + n.name }; }
+        if (d < 4.4 && d < bestD) { bestD = d; best = { kind: 'npc', id: n.id, label: (n.trade&&!n.questId ? 'Trade · ' : 'Talk · ') + n.name }; }
       }
     }
     targetAct = best;
@@ -1062,10 +1079,11 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
     for (const n of Object.values(NPCS)) {
       const el = plates[n.id];
       const d = Math.hypot(n.x - player.x, n.z - player.z);
-      if (d > 23 || blocked || (n.id === "town_smith" && d > 16)) { el.style.display = 'none'; continue; }
+      if (d > (n.trader ? 33 : 23) || blocked) { el.style.display = 'none'; continue; }
       camera.worldToScreen(n.x, gy(n.x, n.z) + 2.1, n.z, sc);
       if (!sc.vis) { el.style.display = 'none'; continue; }
       const mkInfo = npcMarker(n);
+      if(n.trader&&mkInfo.cls!=='shop')mkInfo.text+=' · '+(n.trade||'Trade').toUpperCase();
       const mkEl = el.querySelector('.mk');
       if (mkEl.textContent !== mkInfo.text) mkEl.textContent = mkInfo.text;
       mkEl.className = 'mk' + (mkInfo.cls ? ' ' + mkInfo.cls : '');
