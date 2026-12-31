@@ -10,6 +10,63 @@
 <meta name="theme-color" content="#0b0d12">
 <meta name="format-detection" content="telephone=no">
 <script>
+/* One-time clean start for saves from the pre-4.8 public build. Runs before any game module reads storage.
+   The previous save is kept in a separate local backup; audio and display preferences are preserved.
+   ?fresh=1 starts a new character on request (also with a backup). */
+(function () {
+  var GEN = 'sh_save_generation', BACKUP = 'sh_previous_save_backup_v1', CURRENT = '4.8-opening';
+  var KEEP = { sh_audio_mute_v1: 1, sh_show_helm_19: 1, sh_open_loot_nearby_v1: 1, sh_save_generation: 1, sh_previous_save_backup_v1: 1 };
+  var qs = new URLSearchParams(location.search);
+  var manual = qs.get('fresh') === '1';
+  function cleanUrl() {
+    try {
+      var u = new URL(location.href);
+      ['fresh', 'world', 'mode', 'zone', 'tp', 'arrive', 'at', 'p46_checkpoint'].forEach(function (k) { u.searchParams.delete(k); });
+      history.replaceState(null, '', u.pathname + u.search + u.hash);
+    } catch (e) {}
+  }
+  try {
+    var ls = window.localStorage;
+    var parse = function (raw) { try { return raw ? JSON.parse(raw) : null; } catch (e) { return null; } };
+    var keys = [], i;
+    for (i = 0; i < ls.length; i++) { var k = ls.key(i); if (k && k.indexOf('sh_') === 0 && !KEEP[k]) keys.push(k); }
+    var legacy = false;
+    if (ls.getItem(GEN) !== CURRENT) {
+      var qRaw = ls.getItem('sh_quests_v1'), q = parse(qRaw);
+      if (keys.length) {
+        if (!q || typeof q !== 'object') legacy = true;
+        else {
+          var claims = q.rewardClaims || {}, flags = q.flags || {};
+          legacy = ['rw_pro_sword', 'rw_pro_satchel', 'rw_pro_complete'].some(function (id) { return !!(claims[id] && claims[id].migrated); });
+          var mig = Array.isArray(q.migratedFrom) ? q.migratedFrom : [];
+          // Already migrated by the first 4.8 release, which marked the old prologue complete.
+          if (!legacy && mig.length && flags.flag_prologue_done && !flags.flag_pro_morveth_slain) legacy = true;
+          // Migrated old character that never completed Merren's quest: no prologue milestone yet.
+          if (!legacy && mig.length && !flags.flag_pro_accepted && !flags.flag_pro_sword_granted && !flags.flag_pro_morveth_slain) legacy = true;
+          // Old character (level above 1 or currency) that entered the new prologue without having completed it there.
+          var rpg = parse(ls.getItem('sh_rpg_v1'));
+          if (!legacy && rpg && !flags.flag_pro_morveth_slain && !flags.flag_prologue_done &&
+              ((Number(rpg.level) || 1) > 1 || (Number(rpg.copper) || 0) > 0)) legacy = true;
+        }
+      }
+    }
+    if (manual || legacy) {
+      var data = {};
+      keys.forEach(function (key) { data[key] = ls.getItem(key); });
+      if (keys.length) {
+        ls.setItem(BACKUP, JSON.stringify({ v: 1, savedAt: Date.now(), reason: manual ? 'fresh-link' : 'legacy-save', data: data }));
+        keys.forEach(function (key) { ls.removeItem(key); });
+      }
+      try { sessionStorage.removeItem('sh_arrive_ow'); } catch (e) {}
+      cleanUrl();
+    }
+    ls.setItem(GEN, CURRENT);
+  } catch (e) {
+    // Storage unavailable or backup could not be written: leave the save untouched.
+  }
+})();
+</script>
+<script>
 /* Prologue -> open world arrival: if this load comes straight from the end of the prologue's Reprieve, paint black from the
    very first frame (before the intro or loading screen can show) and remember it for the intro controller and main.js. */
 (function () {
@@ -501,5 +558,5 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
 <div id="load"><div>Loading</div><div class="b"><i></i></div></div>
 <div id="err"></div>
 <div id="sim-island"></div>
-<script type="module" src="./src/main.js?v=45iron"></script>
+<script type="module" src="./src/main.js?v=48fresh"></script>
 </body></html>

@@ -203,6 +203,22 @@ async function boot() {
     questEngine.migrateLegacySaves();
   } catch (e) { console.warn('[rpg] skipped:', e); }
 
+  // Legacy migration runs after the first reload guard above. If it marked this character's prologue complete,
+  // continue that character in the open world instead of leaving them in a prologue where Morveth's death cannot count.
+  if (!isOpenWorld && (questEngine.state.flags.flag_first_reprieve_seen || questEngine.state.flags.flag_prologue_done) && !DBG.at && !DBG.qs.has('tp')) {
+    questEngine.recordEvent('prologue:reload_forward_to_dawn', {
+      flag_first_reprieve_seen: !!questEngine.state.flags.flag_first_reprieve_seen,
+      flag_prologue_done: !!questEngine.state.flags.flag_prologue_done,
+      afterMigration: true,
+    });
+    try { sessionStorage.setItem('sh_arrive_ow', '1'); } catch (e) {}
+    const u = new URL(location.href);
+    u.searchParams.set('world', '1'); u.searchParams.set('arrive', 'prologue');
+    for (const k of ['at', 'zone', 'mode', 'tp']) u.searchParams.delete(k);
+    location.replace(u.toString());
+    return;
+  }
+
   if (!isOpenWorld) questEngine.ensurePrologueActive(player.race);
 
   const foes = isOpenWorld ? { list: [], boss: { targetable: false, state: 'idle', hp: 1, maxHp: 1 }, update() {}, dropAggro() {}, resetLiving() {}, setAuthority() {}, engaged() { return false; } } : new FoeManager(gfx, level, tele);
