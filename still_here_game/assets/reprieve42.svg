@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 470" preserveAspectRatio="xMidYMax slice">
+  <defs>
+    <radialGradient id="sky" cx=".5" cy=".68" r=".59">
+      <stop stop-color="#b6a095"/><stop offset=".24" stop-color="#746f7d"/>
+      <stop offset=".56" stop-color="#39394e"/><stop offset=".85" stop-color="#151620"/>
+      <stop offset="1" stop-color="#06070c"/>
+    </radialGradient>
+    <linearGradient id="veil" x2="0" y2="1">
+      <stop stop-color="#06070c"/><stop offset=".38" stop-color="#070810" stop-opacity="0"/>
+      <stop offset=".68" stop-color="#06070c" stop-opacity="0"/><stop offset=".94" stop-color="#06070c"/>
+    </linearGradient>
+    <linearGradient id="shaft" x2=".2" y2="1">
+      <stop stop-color="#d2c8bb" stop-opacity="0"/><stop offset="1" stop-color="#f3d5ae" stop-opacity=".23"/>
+    </linearGradient>
+    <radialGradient id="haze"><stop stop-color="#f0d4a7" stop-opacity=".72"/><stop offset="1" stop-color="#978e92" stop-opacity="0"/></radialGradient>
+    <filter id="diffuse" x="-30%" width="160%" y="-50%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="soft"><feGaussianBlur stdDeviation="1.4"/></filter>
+    <path id="bank" d="M-20 367V97l32 18 13 131 14 60 11-56-2-96 7-17 2 85 7 21 8 6 4 44 21 17 5-120 9-46-2 132 14 24 5 24 5-26 3-98 5 69 2 40 7 9 5 32z"/>
+    <path id="wood" d="M-10 0h52L25 62l6 94 9 27 13-53 4-59 8-37-4 72-1 44-14 54 5 49 18-25 8-40 3-56 14-18-9 28-2 62-9 31-22 35 15 36 17 25 28 9 21 34H-10Z"/>
+    <g id="sparks" fill="#ffdaad">
+      <circle cx="0" cy="0" r=".8"/><circle cx="33" cy="23" r="1.1"/><circle cx="46" cy="-41" r=".6"/>
+      <circle cx="126" cy="88" r=".9"/><circle cx="142" cy="-9" r="1"/><circle cx="206" cy="42" r=".7"/>
+      <circle cx="101" cy="-92" r=".7"/><circle cx="172" cy="-36" r=".6"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H390V470H0z"/>
+  <g fill="url(#shaft)" filter="url(#diffuse)">
+    <path d="M270 30 114 340h70L286 30zM305 52 194 354h28L315 52z"/>
+    <path d="M214 106 85 340h14l124-234z"/>
+  </g>
+  <g fill="#212333" opacity=".53" filter="url(#diffuse)">
+    <use href="#bank"/><use href="#bank" transform="translate(399 40) scale(-1.12 .87)"/>
+  </g>
+  <ellipse cx="194" cy="326" rx="154" ry="53" fill="url(#haze)"/>
+  <g fill="#11121f" filter="url(#soft)" opacity=".82">
+    <use href="#wood"/><use href="#wood" transform="translate(415 6) scale(-1.3 1)"/>
+  </g>
+  <path fill="#151622" d="M0 302q78 38 172 39l93-4 125-42v175H0z"/>
+  <path fill="#625a62" opacity=".55" d="m190 342-92 74 174 2-73-76z" filter="url(#diffuse)"/>
+  <g filter="url(#diffuse)" fill="#a49ba5" opacity=".54">
+    <path d="m-6 286 198 53-201-32zM402 287l-206 55 65-28z"/>
+    <path d="M-13 338q94-24 211 5l212-24-9 23-249 10z"/>
+  </g>
+  <!-- Keep the distant figure completely unlit. -->
+  <g filter="url(#soft)" fill="#10101b">
+    <path d="M184 283q-3-7 0-14 3-10 12-10 10 0 12 12l-1 13-4 3 8 6 4 24-4 1-4-12 4 24-7 1-1 13h-6l-2-13-3 13h-6l1-14-8-2 5-23-5 13-3-2 5-23 8-6z"/>
+    <path d="M186 341l-27 51h53l-9-52z" opacity=".48"/>
+  </g>
+  <ellipse cx="171" cy="344" rx="115" ry="11" fill="url(#haze)" opacity=".63"/>
+  <g opacity=".82"><use href="#sparks" x="87" y="222"/><use href="#sparks" transform="translate(312 295) scale(-1 .94)"/></g>
+  <path fill="url(#veil)" d="M0 0H390V470H0z"/>
+</svg>

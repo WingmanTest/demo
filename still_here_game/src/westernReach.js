@@ -3,6 +3,25 @@ import {sites} from './westmarch.js?v=31';
 import {makeSite,makeDeep} from './dunwoldArt.js?v=32';
 import {caveAt,at,ledge,confine,caves,original,additions,clearedFor} from './caveRoutes.js?v=32';
 import {makePortal,makeInterior,paints} from './caveArt.js?v=32';
+import {bus} from './events.js?v=1';
+
+const CAVE_SAVE_KEY = 'sh_caves_v1';
+const CAVE_KEY_ALIASES = { chimes: 'ice', ice_chimes: 'ice', reed_lights: 'reed' };
+function loadCaveSave(){
+  try{
+    const raw = localStorage.getItem(CAVE_SAVE_KEY);
+    if(!raw) return { v: 1, caves: {} };
+    const p = JSON.parse(raw);
+    if(!p || typeof p !== 'object') return { v: 1, caves: {} };
+    const out = { v: 1, caves: Object.assign({}, p.caves || {}) };
+    for(const [oldK, newK] of Object.entries(CAVE_KEY_ALIASES)){
+      if(out.caves[oldK] && !out.caves[newK]) out.caves[newK] = out.caves[oldK];
+      if(out.caves[oldK]) delete out.caves[oldK];
+    }
+    return out;
+  }catch(e){ return { v: 1, caves: {} }; }
+}
+function saveCaveSave(st){ try{ localStorage.setItem(CAVE_SAVE_KEY, JSON.stringify(st)); }catch(e){} }
 
 const landmarks=sites.concat(additions.map(c=>c.portal));
 // Avoid loading a second page, resetting combat or resubscribing to the room.
@@ -13,7 +32,10 @@ export class WesternReach {
     this.active=null;
     this.landmarks=new Map();
     this.lit=new Set();
+    this.saveState=loadCaveSave();
+    this.lastWrongToast=0;
     this.lastTeleport=-1;
+    this.dunwoldExternalInteract=false;
     // Use the same distance cull for peers, independent of surface terrain.
     this.sight={enabled:true,visible:box=>caveAt(box.min.x,box.min.z)===this.active};
     for(const {portal:mouth} of caves){
@@ -99,16 +121,56 @@ export class WesternReach {
     return best||{...at(c,p.z<c.z-c.length/2?c.length-1:1),name:'Way out'};
   }
 
+  syncDunwoldBraziers(litIndices, { done = false, clue = null, orvenDefeated = false, schema = 'p45_shared' } = {}){
+    const sorted = Array.from(new Set((litIndices || []).filter((i) => Number.isInteger(i) && i >= 0 && i < 3))).sort((a,b)=>a-b);
+    const rec = this.saveState.caves.dunwold || { lit: [], done: false, clue: null };
+    rec.lit = sorted;
+    rec.schema = schema;
+    if (orvenDefeated) rec.orvenDefeated = true;
+    if (done) rec.done = true;
+    else if (!rec.done) rec.done = false;
+    if (clue) rec.clue = clue;
+    else if (!rec.done) rec.clue = null;
+    this.saveState.caves.dunwold = rec;
+    saveCaveSave(this.saveState);
+    if (this.active && this.active.id === 'dunwold') {
+      this.lit.clear();
+      for (const idx of sorted) this.lit.add(idx);
+      if (this.room && Array.isArray(this.room.fires)) {
+        this.room.fires.forEach((f, idx) => { f.visible = this.lit.has(idx); });
+      }
+    }
+  }
+
   interact(p,ui,combat){
     const c=this.active,{chambers}=c;
+    if(c.id==='dunwold' && this.dunwoldExternalInteract) return;
     for(let i=0;i<chambers.length;i++){
-      if(!clearedFor(c,i,this.lit))continue;
       const fire=this.room.fires[i];
       if(Math.hypot(fire.position.x-p.x,fire.position.z-p.z)>3.2)continue;
       const pack=combat.enemies.filter(e=>e.camp===chambers[i].id);
       if(pack.length<chambers[i].members.length||pack.some(e=>e.alive))continue;
+      if(!clearedFor(c,i,this.lit)){
+        if(!this.lit.has(i) && c.order && this.time - this.lastWrongToast > 2.5){
+          this.lastWrongToast = this.time;
+          const nextIdx = c.order[this.lit.size];
+          const nextName = nextIdx != null && chambers[nextIdx] ? chambers[nextIdx].name : 'next step';
+          ui.toast('Wrong alignment · align ' + nextName + ' first');
+          try{ bus.emit('cave:wrong_alignment', { caveId: c.id, attempted: i, expected: nextIdx }); }catch(e){}
+        }
+        continue;
+      }
       fire.visible=true;this.lit.add(i);
       const complete=this.lit.size===chambers.length;
+      const rec = this.saveState.caves[c.id] || { lit: [], done: false, clue: null };
+      rec.lit = [...this.lit].sort((a,b)=>a-b);
+      if(complete){
+        rec.done = true;
+        if(c.clue) rec.clue = c.clue.id;
+      }
+      this.saveState.caves[c.id] = rec;
+      saveCaveSave(this.saveState);
+      try{ bus.emit('cave:stage', { caveId: c.id, chamberIdx: i, litCount: this.lit.size, total: chambers.length, done: complete, clue: complete && c.clue ? c.clue.id : null }); }catch(e){}
       this.sfx?.play(complete?'questComplete':'lootPickup',{gainMul:.68});
       ui.toast(complete?c.done+' · Leave by either passage':chambers[i].name+' · '+this.lit.size+'/'+chambers.length+' · Next: '+this.guidance(p).name);
       break;
@@ -132,7 +194,9 @@ export class WesternReach {
           this.resident=cave;
         }
         this.zone={id:cave.zone,name:cave.portal.name,levels:cave.levels};
-        this.room.fires.forEach(f=>f.visible=false);
+        const saved = this.saveState.caves[cave.id];
+        if(saved && Array.isArray(saved.lit)) for(const idx of saved.lit) if(idx >= 0 && idx < cave.chambers.length) this.lit.add(idx);
+        this.room.fires.forEach((f, idx)=>{ f.visible = this.lit.has(idx); });
         if(moor?.air)moor.air.mesh.visible=false;
         if(moor?.detail)moor.detail.mesh.visible=false;
       }

@@ -1,3 +1,4 @@
+import {stampEye} from './dominion45.js';
 // Effects consume the controller's radius, travel and cast clock. No timers or damage events.
 import * as T from 'three';
 import {carving} from './carving15.js?v=1';
@@ -224,28 +225,32 @@ function seal(gfx,color){
   return light(gfx,b,.86);
 }
 function runeStone(gfx,cairn){
-  const b=carving();
-  for(let i=0;i<7;i++){
-    const a=tau*i/7;
-    b.stone(i%2?0x65535c:0x443749,.43*sin(a),.189,.43*cos(a),.29,.303,.378,.3,a);
+  const b=carving(),core=carving();
+  for(let i=0;i<8;i++){
+    const a=tau*i/8;
+    b.stone(i%2?0x645448:0x38383a,.44*sin(a),.16,.44*cos(a),.31,.29,.35,.3,a);
   }
   for(const s of [-1,1]){
-    b.box(0x39313e,.326*s,.787,0,.364,1.355,.422,0,0,-s*.181);
-    b.box(0x9b7b5b,.36*s,.966,0,.398,.088,.441,0,0,-s*.181);
-    b.gem(0x776276,.482*s,1.54,0,.229,.688,.198,0,0,-s*.181);
+    b.box(0x433c36,s*.242,.92,0,.452,1.52+s*.15,.58,0,0,-s*.041);
+    b.stone(0x564c42,s*.245,1.65+s*.07,0,.269,.274,.305,.13,.22);
+    for(const y of [.63,1.46]){
+      b.box(0x1c1a1b,0,y,s*.316,1.12,.15,.088);
+      for(const d of [-1,1])b.gem(0xb57e46,d*.43,y,s*.36,.047,.052,.049);
+    }
+    b.box(0x241f20,s*.526,1.04,0,.091,1.06,.73);
+    stampEye(b,0,1.046,.352*s,.49,s===1?0:PI);
+    core.gem(0xffc86b,0,1.045,s*.458,.061,.163,.032);
+    core.box(0xffa545,0,1.594,s*.252,.112,.37,.049);
   }
-  const core=carving();
-  core.gem(0xd894ff,0,1.29,0,.215,.669,.215);
-  for(const s of [-1,1])core.gem(0xffdbff,.486*s,1.47,.133,.049,.256,.059,0,0,-s*.181);
   const glow=light(gfx,core);
   cairn.add(solid(gfx,b),glow);return glow;
 }
 export function bossArt(gfx,b,root,holder,cairn,shield,adds,ground){
-  const gold=0xffcc72,purple=0xdb9aff;
+  const gold=0xffcc72;
   const armor=cairn?null:ward(gfx);
   if(armor)shield.add(armor);
   const stone=cairn?runeStone(gfx,cairn):null;
-  const call=seal(gfx,cairn?purple:gold);
+  const call=seal(gfx,gold);
   call.name='Cast seal';holder.add(call);
   const pulse=seal(gfx,gold);
   const arrivals=adds.map(e=>{

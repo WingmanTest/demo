@@ -1,11 +1,11 @@
 import {spread,walkPack,wildStep,clearWild,tint} from './wild39.js?v=39';
-import {paintWild,warnings} from './wildArt39.js?v=39';
+import {paintWild,warnings} from './wildArt39.js?v=45iron';
 import {roadfolk,settleRoads,warningFor,beginSwing,misses} from './roadfolk38.js?v=38';
 import {roadRenderer} from './roadArt38.js?v=39';
 import {orlainFields} from './field37.js?v=40';
 import {caveAt,ledge,confine} from './caveRoutes.js?v=32';
 
-import {bondGeometry} from './hazards15.js?v=2ward';
+import {bondGeometry} from './hazards15.js?v=45iron';
 import { burdenPresentation } from './burden15.js?v=3focus';
 import { dressRoad } from './encounter15.js?v=39';
 // Still Here open-world combat, skills & loot loop (open world only, ?world=1). Self-contained in this module so Astra's
@@ -1463,7 +1463,16 @@ export function createOwCombat({ gfx, level, player, camera, ui, rpg, skills, fo
     time += dt; clock += dt; combatT += dt; basicCd = Math.max(0, basicCd - dt);
     if (net.h) {
       const on = net.h.online(), a = !on || net.h.isAuthority();
-      if (a !== net.auth) { olderHost=0; net.auth = a; for (const e of enemies) e.nx = null; }
+      if (a !== net.auth) {
+        olderHost = 0; net.auth = a;
+        for (const e of enemies) {
+          e.nx = null;
+          if (a && e.alive && !e.owExternal && (e.state === 'chase' || e.state === 'attack' || e.hp < e.maxHp - 0.5)) {
+            e.state = 'chase'; e.leashT = 0;
+          }
+        }
+        if (a && on) net.lastSnap = 0;
+      }
       if (on && net.auth && net.h.peers() > 0 && time - net.lastSnap >= 0.12) { net.lastSnap = time; net.snapN++; net.h.send(snapshot()); }
     }
     conditions.update(dt);

@@ -1,0 +1,2125 @@
+{
+  "schemaVersion": 1,
+  "packId": "still_here_z0_z1_v0_4",
+  "canonVersion": "SAGA_BIBLE_v3_2_CANON",
+  "quests": [
+    {
+      "schemaVersion": 1,
+      "id": "q_pro_when_moss_lay_sleeping",
+      "legacyAliases": [
+        "prologue_main"
+      ],
+      "zoneId": "PROLOGUE",
+      "category": "main",
+      "title": "When Moss Lay Sleeping",
+      "act": "Prologue",
+      "levelBand": [
+        1,
+        1
+      ],
+      "giver": {
+        "npcId": "npc_edren_aulder",
+        "zoneId": "PROLOGUE",
+        "x": -2.6,
+        "z": 3.9
+      },
+      "turnIn": {
+        "npcId": "sys_auto",
+        "zoneId": "Z1",
+        "x": -650,
+        "z": 1580
+      },
+      "prerequisites": {
+        "questsCompleted": [],
+        "flagsRequired": [],
+        "flagsForbidden": [
+          "flag_prologue_done"
+        ],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "party_chapter_1_to_5",
+      "chapterConfig": {
+        "supportsReplayChronicle": true,
+        "irreversibleChoiceFlags": []
+      },
+      "steps": [
+        {
+          "id": "pro_step_1_edren",
+          "title": "Speak with Edren Aulder",
+          "trackerText": "Speak with Edren Aulder beside Moss's basket",
+          "trigger": {
+            "type": "npc_talk",
+            "params": {
+              "npcId": "npc_edren_aulder"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_pro_talk_edren",
+              "kind": "talk",
+              "targetId": "npc_edren_aulder",
+              "need": 1
+            }
+          ],
+          "cues": {
+            "onStart": [
+              "cue_pro_edren_intro_voice"
+            ],
+            "onComplete": [
+              "cue_pro_sword_handoff"
+            ]
+          },
+          "dialogueRef": "sc_pro_01_edren_basket",
+          "flagsOnComplete": [
+            "flag_pro_accepted",
+            "flag_pro_sword_granted"
+          ]
+        },
+        {
+          "id": "pro_step_2_satchel",
+          "title": "Search Ruin House",
+          "trackerText": "Follow the tracks down South Trail to Ruin House and recover Lyra's Satchel",
+          "trigger": {
+            "type": "item_interact",
+            "params": {
+              "itemId": "aulder_satchel"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_pro_satchel",
+              "kind": "collect",
+              "targetId": "aulder_satchel",
+              "need": 1
+            }
+          ],
+          "cues": {
+            "onComplete": [
+              "cue_pro_satchel_pickup",
+              "cue_pro_far_manyfold_rumble"
+            ]
+          },
+          "dialogueRef": "sc_pro_02_ruin_satchel",
+          "flagsOnComplete": [
+            "flag_pro_satchel_found"
+          ]
+        },
+        {
+          "id": "pro_step_3_morveth",
+          "title": "Confront Morveth, Ashbound Herald",
+          "trackerText": "Defeat Morveth, Ashbound Herald at Listening Edge",
+          "trigger": {
+            "type": "boss_kill",
+            "params": {
+              "bossId": "boss_morveth"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_pro_morveth",
+              "kind": "kill",
+              "targetId": "boss_morveth",
+              "need": 1
+            }
+          ],
+          "cues": {
+            "onStart": [
+              "cue_pro_morveth_intro"
+            ],
+            "onComplete": [
+              "cue_pro_pile_collapse",
+              "cue_pro_first_reprieve"
+            ]
+          },
+          "dialogueRef": "sc_pro_03_morveth_reprieve",
+          "flagsOnComplete": [
+            "flag_pro_morveth_slain",
+            "flag_first_reprieve_seen",
+            "flag_prologue_done"
+          ],
+          "reprievePolicy": {
+            "reprieveType": "first_reprieve",
+            "allowedLines": [
+              "There you are...",
+              "Not yet. I'm not ready to keep you..."
+            ],
+            "speakerUiLabel": "Shadowed Figure",
+            "responseMenuForbidden": true,
+            "shadowedOnly": true
+          }
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_pro_complete",
+        "xp": 100,
+        "copper": 25,
+        "items": [
+          {
+            "id": "otis_sword",
+            "qty": 1,
+            "rewardId": "rw_pro_sword"
+          },
+          {
+            "id": "aulder_satchel",
+            "qty": 1,
+            "rewardId": "rw_pro_satchel"
+          }
+        ],
+        "standing": [],
+        "unlocksQuests": [
+          "q_z1_last_of_the_ward"
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_last_of_the_ward",
+      "legacyAliases": [],
+      "zoneId": "Z1",
+      "category": "main",
+      "title": "Last of the Ward",
+      "act": "Six Went Down",
+      "levelBand": [
+        1,
+        2
+      ],
+      "giver": {
+        "npcId": "tareth_hald",
+        "zoneId": "Z1",
+        "x": -650,
+        "z": 1580
+      },
+      "turnIn": {
+        "npcId": "merren_sedge",
+        "zoneId": "Z1",
+        "x": -646.7,
+        "z": 1450
+      },
+      "prerequisites": {
+        "questsCompleted": [],
+        "flagsRequired": [],
+        "flagsForbidden": [
+          "flag_z1_tareth_saved"
+        ],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "step_1_hounds",
+          "title": "Slay the pursuing Tracehounds",
+          "trackerText": "Slay the pursuing Tracehounds ({count}/2)",
+          "compassTarget": {
+            "x": -650,
+            "z": 1568,
+            "label": "Branded Tracehounds"
+          },
+          "trigger": {
+            "type": "proximity",
+            "params": {
+              "x": -650,
+              "z": 1580,
+              "radius": 30,
+              "delaySec": 3,
+              "maxDelaySec": 10
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_kill_hounds",
+              "kind": "kill",
+              "targetId": "branded_tracehound",
+              "need": 2,
+              "mpCredit": {
+                "mode": "shared_encounter",
+                "radius": 45,
+                "lateJoinRecovery": true
+              }
+            }
+          ],
+          "encounter": {
+            "encounterId": "enc_z1_tareth_hounds",
+            "singleActiveShared": true,
+            "spawns": [
+              {
+                "kind": "pulled_hound",
+                "level": 1,
+                "x": -653,
+                "z": 1570,
+                "tag": "branded_tracehound"
+              },
+              {
+                "kind": "pulled_hound",
+                "level": 1,
+                "x": -647,
+                "z": 1566,
+                "tag": "branded_tracehound"
+              }
+            ]
+          },
+          "npcBehavior": [
+            {
+              "npcId": "tareth_hald",
+              "mode": "sprint_to_player",
+              "maxSpeedMatch": 1,
+              "invulnerable": true
+            }
+          ],
+          "cues": {
+            "onStart": [
+              "cue_z1_tareth_sprint_in",
+              "cue_z1_branded_hound_ribs"
+            ],
+            "onComplete": [
+              "cue_z1_tareth_kneel_chain",
+              "cue_z1_turn_rings_pause",
+              "cue_z1_journal_six_wardens"
+            ]
+          },
+          "dialogueRef": "sc_z1_01_tareth_collision",
+          "flagsOnComplete": [
+            "flag_z1_tareth_hounds_slain",
+            "flag_z1_six_wardens_logged"
+          ]
+        },
+        {
+          "id": "step_2_escort",
+          "title": "Escort Tareth Hald to Merren Sedge",
+          "trackerText": "Escort Tareth Hald north to Merren Sedge's Watch-Post",
+          "compassTarget": {
+            "x": -646.7,
+            "z": 1450,
+            "label": "Merren Sedge's Watch-Post"
+          },
+          "trigger": {
+            "type": "flag_changed",
+            "params": {
+              "flag": "flag_z1_tareth_escort_active"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_escort_merren",
+              "kind": "escort",
+              "targetId": "tareth_hald",
+              "dest": {
+                "x": -646.7,
+                "z": 1450,
+                "radius": 8
+              },
+              "mpCredit": {
+                "mode": "tag_or_proximity",
+                "radius": 35,
+                "lateJoinRecovery": true
+              }
+            }
+          ],
+          "encounter": {
+            "encounterId": "enc_z1_fell_cur",
+            "singleActiveShared": true,
+            "spawns": [
+              {
+                "kind": "moor_stray",
+                "level": 1,
+                "x": -654,
+                "z": 1505,
+                "tag": "fell_cur"
+              }
+            ]
+          },
+          "npcBehavior": [
+            {
+              "npcId": "tareth_hald",
+              "mode": "escort_player_matched",
+              "maxSpeedMatch": 1,
+              "reconnectResumeAt": "z_1505_checkpoint",
+              "invulnerable": true
+            }
+          ],
+          "cues": {
+            "onStart": [
+              "cue_z1_tareth_escort_walk"
+            ],
+            "onComplete": [
+              "cue_z1_merren_handoff"
+            ]
+          },
+          "dialogueRef": "sc_z1_02_tareth_escort",
+          "flagsOnComplete": [
+            "flag_z1_tareth_saved"
+          ],
+          "dialoguePolicy": {
+            "startWalkOnAcceptFlag": "flag_z1_tareth_escort_active",
+            "holdDuringCombat": true,
+            "combatHoldEncounterId": "enc_z1_fell_cur",
+            "combatHoldAtZ": 1505,
+            "resumeOnReconnect": true
+          }
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_last_of_the_ward",
+        "xp": 65,
+        "copper": 35,
+        "items": [],
+        "standing": [
+          {
+            "faction": "orlain_vigil",
+            "delta": 50
+          }
+        ],
+        "unlocksQuests": [
+          "q_z1_five_sprigs"
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_five_sprigs",
+      "legacyAliases": [
+        "mabry"
+      ],
+      "zoneId": "Z1",
+      "category": "main",
+      "title": "Five Sprigs for the Dead",
+      "act": "Six Went Down",
+      "levelBand": [
+        1,
+        2
+      ],
+      "giver": {
+        "npcId": "merren_sedge",
+        "zoneId": "Z1",
+        "x": -646.7,
+        "z": 1450
+      },
+      "turnIn": {
+        "npcId": "merren_sedge",
+        "zoneId": "Z1",
+        "x": -646.7,
+        "z": 1450
+      },
+      "prerequisites": {
+        "questsCompleted": [
+          "q_z1_last_of_the_ward"
+        ],
+        "flagsRequired": [
+          "flag_z1_tareth_saved"
+        ],
+        "flagsForbidden": [],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "step_1_mint",
+          "title": "Gather Widow's Mint",
+          "trackerText": "Gather Widow's Mint bundles ({count}/5) up the lane",
+          "compassTarget": {
+            "x": -646.6,
+            "z": 1444,
+            "label": "Widow's Mint"
+          },
+          "trigger": {
+            "type": "npc_talk",
+            "params": {
+              "npcId": "merren_sedge"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_mint",
+              "kind": "collect",
+              "targetId": "fen_rime",
+              "need": 5
+            }
+          ],
+          "dialogueRef": "sc_z1_03_five_sprigs",
+          "flagsOnComplete": [
+            "flag_z1_chain_received",
+            "flag_z1_tareth_went_west"
+          ]
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_five_sprigs",
+        "xp": 80,
+        "copper": 40,
+        "items": [
+          {
+            "id": "shoulders",
+            "qty": 1
+          },
+          {
+            "id": "sixfold_ward_chain",
+            "qty": 1,
+            "rewardId": "rw_sixfold_ward_chain_once"
+          }
+        ],
+        "standing": [
+          {
+            "faction": "orlain_vigil",
+            "delta": 50
+          }
+        ],
+        "unlocksQuests": [
+          "q_z1_four_turns_of_wire"
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_four_turns_of_wire",
+      "legacyAliases": [
+        "rusk"
+      ],
+      "zoneId": "Z1",
+      "category": "main",
+      "title": "Four Turns of Wire",
+      "act": "Six Went Down",
+      "levelBand": [
+        2,
+        3
+      ],
+      "giver": {
+        "npcId": "tovin_rill",
+        "zoneId": "Z1",
+        "x": -653.3,
+        "z": 1310
+      },
+      "turnIn": {
+        "npcId": "tovin_rill",
+        "zoneId": "Z1",
+        "x": -653.3,
+        "z": 1310
+      },
+      "prerequisites": {
+        "questsCompleted": [
+          "q_z1_five_sprigs"
+        ],
+        "flagsRequired": [],
+        "flagsForbidden": [],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "step_1_spools",
+          "title": "Uncover the Track Beneath the Vereu Wire",
+          "trackerText": "Pull the lead Vereu wire taut in the mud (optional: recover 3 spare spools for Tovin's discount)",
+          "compassTarget": {
+            "x": -646.9,
+            "z": 1304,
+            "label": "Vereu Wire Spool"
+          },
+          "trigger": {
+            "type": "npc_talk",
+            "params": {
+              "npcId": "tovin_rill"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_wire_track",
+              "kind": "inspect",
+              "targetId": "vereu_lead_wire",
+              "count": 1,
+              "optional": false,
+              "label": "Pull lead Vereu wire taut in mud"
+            },
+            {
+              "id": "obj_spools_optional",
+              "kind": "collect",
+              "targetId": "vereu_wire_spool",
+              "count": 3,
+              "optional": true,
+              "label": "Recover 3 extra wire spools for 10% cart discount",
+              "flagsOnComplete": [
+                "flag_z1_tovin_discount"
+              ]
+            }
+          ],
+          "dialogueRef": "sc_z1_04_tovin_rill",
+          "flagsOnComplete": [
+            "flag_z1_wire_track_found"
+          ]
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_four_turns_of_wire",
+        "xp": 105,
+        "copper": 60,
+        "items": [
+          {
+            "id": "wrists",
+            "qty": 1
+          }
+        ],
+        "standing": [],
+        "unlocksQuests": [
+          "q_z1_six_went_down"
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_six_went_down",
+      "legacyAliases": [
+        "nesta"
+      ],
+      "zoneId": "Z1",
+      "category": "main",
+      "title": "Six Went Down",
+      "act": "Six Went Down",
+      "levelBand": [
+        3,
+        5
+      ],
+      "giver": {
+        "npcId": "dessa_orrel",
+        "zoneId": "Z1",
+        "x": -650.41,
+        "z": 1175.07
+      },
+      "turnIn": {
+        "npcId": "dessa_orrel",
+        "zoneId": "Z1",
+        "x": -650.41,
+        "z": 1175.07
+      },
+      "prerequisites": {
+        "questsCompleted": [
+          "q_z1_four_turns_of_wire"
+        ],
+        "flagsRequired": [],
+        "flagsForbidden": [],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "step_1_dessa",
+          "title": "Deliver the Chain and Satchel",
+          "trackerText": "Deliver the Sixfold Ward Chain and Aulder's Satchel to Dessa Orrel in Bellorn",
+          "compassTarget": {
+            "x": -650.41,
+            "z": 1175.07,
+            "label": "Dessa Orrel"
+          },
+          "trigger": {
+            "type": "npc_talk",
+            "params": {
+              "npcId": "dessa_orrel"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_dessa_talk",
+              "kind": "talk",
+              "targetId": "dessa_orrel",
+              "need": 1
+            }
+          ],
+          "dialogueRef": "sc_z1_05_dessa_orrel",
+          "flagsOnComplete": [
+            "flag_z1_chain_delivered",
+            "flag_z1_satchel_delivered",
+            "flag_faction_orlain_vigil_intro"
+          ]
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_six_went_down",
+        "xp": 175,
+        "copper": 150,
+        "items": [],
+        "standing": [
+          {
+            "faction": "orlain_vigil",
+            "delta": 100
+          }
+        ],
+        "unlocksQuests": [
+          "q_z1_dunwold_deep",
+          "q_z1_vigil_glass",
+          "q_z1_three_days_of_iron"
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_dunwold_deep",
+      "legacyAliases": [
+        "cave_dunwold"
+      ],
+      "zoneId": "Z1",
+      "category": "cave",
+      "title": "Embers Beneath Dunwold",
+      "act": "Six Went Down",
+      "levelBand": [
+        7,
+        9
+      ],
+      "giver": {
+        "npcId": "dessa_orrel",
+        "zoneId": "Z1",
+        "x": -650.41,
+        "z": 1175.07
+      },
+      "turnIn": {
+        "npcId": "sys_auto",
+        "zoneId": "Z1",
+        "x": -980,
+        "z": 960
+      },
+      "prerequisites": {
+        "questsCompleted": [
+          "q_z1_six_went_down"
+        ],
+        "flagsRequired": [
+          "flag_z1_dunwold_unlocked"
+        ],
+        "flagsForbidden": [],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "step_1_braziers",
+          "title": "Relight Dunwold Deep",
+          "trackerText": "Relight Lamp Gallery, Split Seam, and Cold Hearth ({count}/3) and defeat Orven, Keeper of Embers",
+          "trigger": {
+            "type": "cave_clue",
+            "params": {
+              "caveId": "dunwold",
+              "clueId": "dunwold_vaulgor_drag_marks"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_dunwold_braziers",
+              "kind": "cave_mechanism",
+              "targetId": "dunwold_braziers",
+              "need": 3
+            },
+            {
+              "id": "obj_dunwold_clue",
+              "kind": "inspect",
+              "targetId": "dunwold_vaulgor_drag_marks",
+              "need": 1,
+              "mpCredit": {
+                "mode": "personal_clue_recovery",
+                "lateJoinRecovery": true
+              }
+            }
+          ],
+          "dialogueRef": "sc_z1_06_dunwold_orven",
+          "flagsOnComplete": [
+            "flag_cav1_dunwold_clue"
+          ]
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_dunwold_deep",
+        "xp": 240,
+        "copper": 220,
+        "items": [],
+        "standing": [
+          {
+            "faction": "orlain_vigil",
+            "delta": 100
+          }
+        ],
+        "unlocksQuests": [
+          "q_z1_whistle_across_the_mere"
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_whistle_across_the_mere",
+      "legacyAliases": [
+        "pine",
+        "grist"
+      ],
+      "zoneId": "Z1",
+      "category": "main",
+      "title": "Whistle Across the Mere",
+      "act": "Six Went Down",
+      "levelBand": [
+        8,
+        10
+      ],
+      "giver": {
+        "npcId": "sys_auto",
+        "zoneId": "Z1",
+        "x": -980,
+        "z": 960
+      },
+      "turnIn": {
+        "npcId": "dessa_orrel",
+        "zoneId": "Z1",
+        "x": -650.41,
+        "z": 1175.07
+      },
+      "prerequisites": {
+        "questsCompleted": [
+          "q_z1_dunwold_deep"
+        ],
+        "flagsRequired": [
+          "flag_cav1_dunwold_clue",
+          "flag_z1_chain_delivered"
+        ],
+        "flagsForbidden": [],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "step_1_cairn",
+          "title": "Read the Roll of Stones at Ithval",
+          "trackerText": "Inspect the cairn stones at Ithval",
+          "compassTarget": {
+            "x": -980,
+            "z": 960,
+            "label": "Ithval"
+          },
+          "trigger": {
+            "type": "item_interact",
+            "params": {
+              "targetId": "ithval_cairn"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_ithval_cairn",
+              "kind": "inspect",
+              "targetId": "ithval_cairn",
+              "need": 1
+            }
+          ],
+          "dialogueRef": "sc_z1_07_ithval_voss",
+          "flagsOnComplete": [
+            "flag_z1_ithval_cairn_read"
+          ],
+          "cues": {
+            "onComplete": [
+              "cue_z1_cairn_tracks_inspect"
+            ]
+          }
+        },
+        {
+          "id": "step_2_voss",
+          "title": "Bring down Hadran Voss, the Whistler",
+          "trackerText": "Defeat Hadran Voss and free Tareth Hald at Ithval",
+          "compassTarget": {
+            "x": -971,
+            "z": 967,
+            "label": "Hadran Voss"
+          },
+          "trigger": {
+            "type": "boss_kill",
+            "params": {
+              "bossId": "boss_hadran_voss"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_voss_kill",
+              "kind": "kill",
+              "targetId": "boss_hadran_voss",
+              "need": 1,
+              "mpCredit": {
+                "mode": "shared_encounter",
+                "radius": 55,
+                "lateJoinRecovery": true
+              }
+            },
+            {
+              "id": "obj_free_tareth",
+              "kind": "talk",
+              "targetId": "tareth_hald",
+              "need": 1,
+              "mpCredit": {
+                "mode": "personal_clue_recovery",
+                "lateJoinRecovery": true
+              }
+            },
+            {
+              "id": "obj_shields_inspect",
+              "kind": "inspect",
+              "targetId": "six_split_shields",
+              "count": 1,
+              "optional": true,
+              "label": "Inspect the six split shields for full Ward roll",
+              "flagsOnComplete": [
+                "flag_z1_six_shields_inspected"
+              ]
+            }
+          ],
+          "dialogueRef": "sc_z1_07_ithval_voss",
+          "flagsOnComplete": [
+            "flag_z1_voss_defeated",
+            "flag_z1_tareth_freed",
+            "flag_z1_tareth_sworn_chronicler"
+          ],
+          "cues": {
+            "onComplete": [
+              "cue_z1_six_shields_reveal",
+              "cue_z1_tareth_stand_shields",
+              "cue_z1_hold_tareth_hand"
+            ]
+          }
+        },
+        {
+          "id": "step_3_chapel",
+          "title": "Report to Dessa Orrel in Bellorn",
+          "trackerText": "Return to Dessa Orrel in Bellorn",
+          "compassTarget": {
+            "x": -650.41,
+            "z": 1175.07,
+            "label": "Dessa Orrel"
+          },
+          "trigger": {
+            "type": "npc_talk",
+            "params": {
+              "npcId": "dessa_orrel"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_chapel_report",
+              "kind": "talk",
+              "targetId": "dessa_orrel",
+              "need": 1
+            }
+          ],
+          "dialogueRef": "sc_z1_08_chapel_theft",
+          "flagsOnComplete": [
+            "flag_z1_chapel_theft_seen"
+          ]
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_grist",
+        "xp": 540,
+        "copper": 700,
+        "items": [],
+        "standing": [
+          {
+            "faction": "orlain_vigil",
+            "delta": 150
+          },
+          {
+            "faction": "dominion",
+            "delta": 100
+          }
+        ],
+        "unlocksQuests": [
+          "q_z1_beyond_last_acre"
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_beyond_last_acre",
+      "legacyAliases": [
+        "marrow"
+      ],
+      "zoneId": "Z1",
+      "category": "main",
+      "title": "Beyond Last Acre",
+      "act": "Six Went Down",
+      "levelBand": [
+        9,
+        10
+      ],
+      "giver": {
+        "npcId": "dessa_orrel",
+        "zoneId": "Z1",
+        "x": -650.41,
+        "z": 1175.07
+      },
+      "turnIn": {
+        "npcId": "sys_auto",
+        "zoneId": "Z1",
+        "x": -460,
+        "z": 680
+      },
+      "prerequisites": {
+        "questsCompleted": [
+          "q_z1_whistle_across_the_mere"
+        ],
+        "flagsRequired": [
+          "flag_z1_chapel_theft_seen"
+        ],
+        "flagsForbidden": [],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "step_1_marrow",
+          "title": "Inspect the Parting Stone at Last Acre",
+          "trackerText": "Follow the Ironbidden trail northeast to the Parting Stone at Last Acre",
+          "compassTarget": {
+            "x": -460,
+            "z": 680,
+            "label": "Parting Stone"
+          },
+          "trigger": {
+            "type": "item_interact",
+            "params": {
+              "targetId": "parting_stone"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_marrow",
+              "kind": "inspect",
+              "targetId": "parting_stone",
+              "need": 1
+            }
+          ],
+          "dialogueRef": "sc_z1_09_last_acre_letter",
+          "flagsOnComplete": [
+            "flag_z1_last_acre_read"
+          ]
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_marrow",
+        "xp": 275,
+        "copper": 250,
+        "items": [],
+        "standing": [
+          {
+            "faction": "orlain_vigil",
+            "delta": 50
+          }
+        ],
+        "unlocksQuests": [
+          "q_z1_letter_in_the_rain"
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_letter_in_the_rain",
+      "legacyAliases": [
+        "causeway"
+      ],
+      "zoneId": "Z1",
+      "category": "main",
+      "title": "A Letter in the Rain",
+      "act": "Six Went Down",
+      "levelBand": [
+        9,
+        10
+      ],
+      "giver": {
+        "npcId": "sys_auto",
+        "zoneId": "Z1",
+        "x": -419.4,
+        "z": 699.3
+      },
+      "turnIn": {
+        "npcId": "sys_auto",
+        "zoneId": "Z2",
+        "x": 650,
+        "z": 1080
+      },
+      "prerequisites": {
+        "questsCompleted": [
+          "q_z1_beyond_last_acre"
+        ],
+        "flagsRequired": [
+          "flag_z1_last_acre_read"
+        ],
+        "flagsForbidden": [],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "step_1_letter",
+          "title": "Read the Letter from Fort Arven",
+          "trackerText": "Read the Letter from Fort Arven east of the Parting Stone",
+          "compassTarget": {
+            "x": -419.4,
+            "z": 699.3,
+            "label": "Letter from Fort Arven"
+          },
+          "trigger": {
+            "type": "item_interact",
+            "params": {
+              "targetId": "watch_dispatch"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_letter",
+              "kind": "inspect",
+              "targetId": "watch_dispatch",
+              "need": 1
+            }
+          ],
+          "dialogueRef": "sc_z1_09_last_acre_letter",
+          "flagsOnComplete": [
+            "flag_z2_handoff_open"
+          ]
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_causeway",
+        "xp": 370,
+        "copper": 350,
+        "items": [],
+        "standing": [
+          {
+            "faction": "orlain_vigil",
+            "delta": 50
+          }
+        ],
+        "unlocksQuests": [
+          "q_z2_drowned_truce"
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_vigil_glass",
+      "legacyAliases": [],
+      "zoneId": "Z1",
+      "category": "side",
+      "title": "The Vigil Glass",
+      "act": "Six Went Down",
+      "levelBand": [
+        5,
+        8
+      ],
+      "giver": {
+        "npcId": "barber",
+        "zoneId": "Z1",
+        "x": -652.7,
+        "z": 1164.6
+      },
+      "turnIn": {
+        "npcId": "barber",
+        "zoneId": "Z1",
+        "x": -652.7,
+        "z": 1164.6
+      },
+      "prerequisites": {
+        "questsCompleted": [
+          "q_z1_six_went_down"
+        ],
+        "flagsRequired": [],
+        "flagsForbidden": [],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "step_1_briar",
+          "title": "Recover Maren's Silver Comb at Briar Hill",
+          "trackerText": "Recover Maren Vale's silver comb and inspect the raid chest at Briar Hill",
+          "trigger": {
+            "type": "item_interact",
+            "params": {
+              "targetId": "vard_raid_chest"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_vard_chest",
+              "kind": "inspect",
+              "targetId": "vard_raid_chest",
+              "need": 1
+            }
+          ],
+          "dialogueRef": "sc_z1_10_vigil_glass",
+          "flagsOnComplete": [
+            "flag_z1_vard_roster_found"
+          ]
+        },
+        {
+          "id": "step_2_choice",
+          "title": "Decide the Chapel Sexton's Fate",
+          "trackerText": "Return to Maren Vale in Bellorn",
+          "trigger": {
+            "type": "npc_talk",
+            "params": {
+              "npcId": "barber"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_maren_choice",
+              "kind": "choice",
+              "targetId": "branch_z1_sexton",
+              "need": 1
+            }
+          ],
+          "dialogueRef": "sc_z1_10_vigil_glass",
+          "flagsOnComplete": [
+            "flag_z1_vigil_glass_done"
+          ]
+        }
+      ],
+      "branches": [
+        {
+          "id": "branch_z1_sexton",
+          "promptNode": "z1_10_turnin",
+          "irreversible": true,
+          "options": [
+            {
+              "id": "expose",
+              "setsFlags": [
+                "flag_z1_sexton_exposed"
+              ],
+              "standingDelta": {
+                "orlain_vigil": 150
+              }
+            },
+            {
+              "id": "private",
+              "setsFlags": [
+                "flag_z1_sexton_lookout"
+              ],
+              "standingDelta": {
+                "orlain_vigil": 150
+              }
+            }
+          ]
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_vigil_glass",
+        "xp": 260,
+        "copper": 210,
+        "items": [
+          {
+            "id": "maren_silver_comb_charm",
+            "qty": 1
+          }
+        ],
+        "standing": [
+          {
+            "faction": "orlain_vigil",
+            "delta": 150
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_three_days_of_iron",
+      "legacyAliases": [],
+      "zoneId": "Z1",
+      "category": "side",
+      "title": "Three Days of Iron",
+      "act": "Six Went Down",
+      "levelBand": [
+        4,
+        7
+      ],
+      "giver": {
+        "npcId": "market_factor",
+        "zoneId": "Z1",
+        "x": -652.39,
+        "z": 1185.47
+      },
+      "turnIn": {
+        "npcId": "market_factor",
+        "zoneId": "Z1",
+        "x": -652.39,
+        "z": 1185.47
+      },
+      "prerequisites": {
+        "questsCompleted": [
+          "q_z1_six_went_down"
+        ],
+        "flagsRequired": [],
+        "flagsForbidden": [],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "step_1_braziers",
+          "title": "Retrieve Warming-Braziers from Ord Circle",
+          "trackerText": "Collect sealed warming-braziers ({count}/2) at Ord Circle",
+          "compassTarget": {
+            "x": -880,
+            "z": 1320,
+            "label": "Ord Circle"
+          },
+          "trigger": {
+            "type": "npc_talk",
+            "params": {
+              "npcId": "market_factor"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_braziers",
+              "kind": "collect",
+              "targetId": "warming_brazier",
+              "need": 2
+            }
+          ],
+          "dialogueRef": "sc_z1_11_three_days_of_iron",
+          "flagsOnComplete": [
+            "flag_z1_nelyra_secret_known"
+          ]
+        },
+        {
+          "id": "step_2_keys",
+          "title": "Pass the Storehouse Keys to Brynna",
+          "trackerText": "Decide how to pass Bellorn's storehouse keys to Brynna",
+          "trigger": {
+            "type": "npc_talk",
+            "params": {
+              "npcId": "market_factor"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_nelyra_choice",
+              "kind": "choice",
+              "targetId": "branch_z1_nelyra_keys",
+              "need": 1
+            }
+          ],
+          "dialogueRef": "sc_z1_11_three_days_of_iron",
+          "flagsOnComplete": [
+            "flag_z1_three_days_done"
+          ]
+        }
+      ],
+      "branches": [
+        {
+          "id": "branch_z1_nelyra_keys",
+          "promptNode": "z1_11_keys",
+          "irreversible": true,
+          "options": [
+            {
+              "id": "quiet_three_days",
+              "setsFlags": [
+                "flag_z1_nelyra_quiet_handoff"
+              ],
+              "standingDelta": {
+                "orlain_vigil": 150
+              }
+            },
+            {
+              "id": "tell_dessa_now",
+              "setsFlags": [
+                "flag_z1_nelyra_dessa_told"
+              ],
+              "standingDelta": {
+                "orlain_vigil": 150
+              }
+            }
+          ]
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_three_days_of_iron",
+        "xp": 220,
+        "copper": 180,
+        "items": [
+          {
+            "id": "broth",
+            "qty": 3
+          }
+        ],
+        "standing": [
+          {
+            "faction": "orlain_vigil",
+            "delta": 150
+          }
+        ]
+      },
+      "shopInvariant": {
+        "alwaysOpenIfSkipped": true,
+        "vendorId": "market_factor"
+      },
+      "branchProgression": {
+        "quietPath": {
+          "choiceFlag": "flag_z1_nelyra_quiet_handoff",
+          "beats": [
+            {
+              "beat": 1,
+              "flag": "flag_z1_brynna_salt_lock",
+              "gate": "immediate",
+              "desc": "Brynna learns the sticking salt-lock"
+            },
+            {
+              "beat": 2,
+              "flag": "flag_z1_brynna_ledger_done",
+              "gate": "flag_cav1_dunwold_clue",
+              "desc": "Brynna handles the barley ration-ledger"
+            },
+            {
+              "beat": 3,
+              "flag": "flag_z1_nelyra_keys_passed",
+              "gate": "flag_z1_voss_defeated",
+              "desc": "Nelyra passes the keys at dusk"
+            }
+          ],
+          "z10SiegeCallback": "brynna_calm_locks_memory"
+        },
+        "tonightPath": {
+          "choiceFlag": "flag_z1_nelyra_dessa_told",
+          "beats": [
+            {
+              "beat": 1,
+              "flag": "flag_z1_nelyra_keys_passed",
+              "gate": "immediate_tonight",
+              "desc": "Dessa relieves Nelyra tonight; Brynna takes counter immediately"
+            }
+          ],
+          "z10SiegeCallback": "dessa_brynna_haste_tags"
+        }
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_warden_of_the_sluice",
+      "legacyAliases": [
+        "mill_boss",
+        "q_z1_letters_from_the_sluice"
+      ],
+      "zoneId": "Z1",
+      "category": "side",
+      "title": "Letters from the Sluice",
+      "act": "Six Went Down",
+      "levelBand": [
+        6,
+        8
+      ],
+      "giver": {
+        "npcId": "mill_watch",
+        "zoneId": "Z1",
+        "x": -398,
+        "z": 1302
+      },
+      "turnIn": {
+        "npcId": "mill_watch",
+        "zoneId": "Z1",
+        "x": -398,
+        "z": 1302
+      },
+      "prerequisites": {
+        "questsCompleted": [],
+        "flagsRequired": [],
+        "flagsForbidden": [],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "step_1_letters",
+          "title": "Search the Sluicegate Outbuildings",
+          "trackerText": "Recover Edda Pell's unopened letters near Sluicegate",
+          "compassTarget": {
+            "x": -255,
+            "z": 1405,
+            "label": "Sluicegate Dry-Shed"
+          },
+          "trigger": {
+            "type": "item_interact",
+            "params": {
+              "targetId": "edda_letters"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_edda_letters",
+              "kind": "inspect",
+              "targetId": "edda_letters",
+              "need": 1
+            }
+          ],
+          "dialogueRef": "sc_z1_12_sluice_letters",
+          "flagsOnComplete": [
+            "flag_z1_edda_letters_found"
+          ]
+        },
+        {
+          "id": "step_2_berric",
+          "title": "Defeat Berric Pell, Warden of the Sluice",
+          "trackerText": "Defeat Berric Pell, Warden of the Sluice at Sluicegate",
+          "compassTarget": {
+            "x": -230,
+            "z": 1418,
+            "label": "Berric Pell"
+          },
+          "trigger": {
+            "type": "boss_kill",
+            "params": {
+              "bossId": "ow_boss_darragh_pell"
+            }
+          },
+          "objectives": [
+            {
+              "id": "obj_berric_kill",
+              "kind": "kill",
+              "targetId": "ow_boss_darragh_pell",
+              "need": 1,
+              "mpCredit": {
+                "mode": "shared_encounter",
+                "radius": 55,
+                "lateJoinRecovery": true
+              }
+            }
+          ],
+          "dialogueRef": "sc_z1_12_sluice_letters",
+          "flagsOnComplete": [
+            "flag_z1_sluice_done"
+          ]
+        }
+      ],
+      "branches": [
+        {
+          "id": "branch_z1_edda_letters",
+          "promptNode": "z1_12_berric_aggro",
+          "irreversible": true,
+          "options": [
+            {
+              "id": "read_aloud",
+              "setsFlags": [
+                "flag_z1_edda_letter_read"
+              ]
+            },
+            {
+              "id": "keep_letters",
+              "setsFlags": [
+                "flag_z1_edda_letters_kept"
+              ]
+            },
+            {
+              "id": "burn_later",
+              "setsFlags": [
+                "flag_z1_edda_letters_burned"
+              ]
+            }
+          ]
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_mill_boss",
+        "xp": 220,
+        "copper": 350,
+        "items": [
+          {
+            "id": "salve",
+            "qty": 1
+          }
+        ],
+        "standing": [
+          {
+            "faction": "orlain_vigil",
+            "delta": 125
+          }
+        ]
+      },
+      "twoPlayerEncounterRules": {
+        "sharedStaggerSec": 10,
+        "maxStaggersPerEncounter": 1,
+        "staggerLockFlag": "flag_z1_berric_mercy_used",
+        "readerOnlyCreditFlag": "flag_z1_edda_letter_read",
+        "explicitBurnAction": "act_burn_edda_letters",
+        "explicitBurnFlag": "flag_z1_edda_letters_burned",
+        "postKillFallbackObjective": "obj_edda_letters_postfight",
+        "postKillChoices": [
+          "flag_z1_edda_letters_kept",
+          "flag_z1_edda_letters_burned"
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_silence_east_road",
+      "legacyAliases": [
+        "town_farm_check"
+      ],
+      "zoneId": "Z1",
+      "category": "side",
+      "title": "Silence on the East Road",
+      "act": "Six Went Down",
+      "levelBand": [
+        2,
+        4
+      ],
+      "giver": {
+        "npcId": "town_mill_hand",
+        "zoneId": "Z1",
+        "x": -653.5,
+        "z": 1159.5
+      },
+      "turnIn": {
+        "npcId": "town_mill_hand",
+        "zoneId": "Z1",
+        "x": -653.5,
+        "z": 1159.5
+      },
+      "prerequisites": {
+        "questsCompleted": [],
+        "flagsRequired": [],
+        "flagsForbidden": [],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "s1",
+          "title": "Check on Tamyr at Outer March",
+          "trackerText": "Trace the unbuckled grain-mule to Tamyr at Outer March",
+          "compassTarget": {
+            "x": -418,
+            "z": 1282,
+            "label": "Tamyr"
+          },
+          "trigger": {
+            "type": "npc_talk",
+            "params": {
+              "npcId": "farm_elder"
+            }
+          },
+          "objectives": [
+            {
+              "id": "o1",
+              "kind": "talk",
+              "targetId": "farm_elder",
+              "need": 1
+            }
+          ],
+          "flagsOnComplete": [
+            "flag_z1_east_road_timed"
+          ]
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_town_farm_check",
+        "xp": 75,
+        "copper": 50,
+        "items": [],
+        "standing": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_teeth_at_the_fence",
+      "legacyAliases": [
+        "farm_pack"
+      ],
+      "zoneId": "Z1",
+      "category": "side",
+      "title": "Teeth at the Fence",
+      "act": "Six Went Down",
+      "levelBand": [
+        2,
+        4
+      ],
+      "giver": {
+        "npcId": "farm_elder",
+        "zoneId": "Z1",
+        "x": -418,
+        "z": 1282
+      },
+      "turnIn": {
+        "npcId": "farm_elder",
+        "zoneId": "Z1",
+        "x": -418,
+        "z": 1282
+      },
+      "prerequisites": {
+        "questsCompleted": [],
+        "flagsRequired": [],
+        "flagsForbidden": [],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "s1",
+          "title": "Clear Outer March Fence Pack",
+          "trackerText": "Slay enemies near Outer March ({count}/4)",
+          "compassTarget": {
+            "x": -394,
+            "z": 1274,
+            "label": "Fence Pack"
+          },
+          "trigger": {
+            "type": "npc_talk",
+            "params": {
+              "npcId": "farm_elder"
+            }
+          },
+          "objectives": [
+            {
+              "id": "o1",
+              "kind": "kill",
+              "targetId": "outer_march_pack",
+              "need": 4
+            }
+          ],
+          "flagsOnComplete": [
+            "flag_z1_tamyr_cairn_empty"
+          ],
+          "cues": {
+            "onComplete": [
+              "cue_z1_cairn_staple_glint"
+            ]
+          }
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_farm_pack",
+        "xp": 70,
+        "copper": 45,
+        "items": [
+          {
+            "id": "salve",
+            "qty": 1
+          }
+        ],
+        "standing": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_lost_provisions",
+      "legacyAliases": [
+        "farm_grain"
+      ],
+      "zoneId": "Z1",
+      "category": "side",
+      "title": "Lost Provisions",
+      "act": "Six Went Down",
+      "levelBand": [
+        2,
+        4
+      ],
+      "giver": {
+        "npcId": "field_hand",
+        "zoneId": "Z1",
+        "x": -423.2,
+        "z": 1283.9
+      },
+      "turnIn": {
+        "npcId": "field_hand",
+        "zoneId": "Z1",
+        "x": -423.2,
+        "z": 1283.9
+      },
+      "prerequisites": {
+        "questsCompleted": [],
+        "flagsRequired": [],
+        "flagsForbidden": [],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "s1",
+          "title": "Recover Grain Sacks",
+          "trackerText": "Recover grain sacks ({count}/3) outside Outer March",
+          "compassTarget": {
+            "x": -406,
+            "z": 1292,
+            "label": "Grain Sack"
+          },
+          "trigger": {
+            "type": "npc_talk",
+            "params": {
+              "npcId": "field_hand"
+            }
+          },
+          "objectives": [
+            {
+              "id": "o1",
+              "kind": "collect",
+              "targetId": "grain_sack",
+              "need": 3
+            }
+          ],
+          "flagsOnComplete": [
+            "flag_z1_shroud_sack_found"
+          ]
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_farm_grain",
+        "xp": 65,
+        "copper": 40,
+        "items": [
+          {
+            "id": "broth",
+            "qty": 1
+          }
+        ],
+        "standing": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_what_linn_saw",
+      "legacyAliases": [
+        "thresh_scout"
+      ],
+      "zoneId": "Z1",
+      "category": "side",
+      "title": "What Linn Saw",
+      "act": "Six Went Down",
+      "levelBand": [
+        4,
+        6
+      ],
+      "giver": {
+        "npcId": "overlook_scout",
+        "zoneId": "Z1",
+        "x": -871.25,
+        "z": 1323.8
+      },
+      "turnIn": {
+        "npcId": "overlook_scout",
+        "zoneId": "Z1",
+        "x": -871.25,
+        "z": 1323.8
+      },
+      "prerequisites": {
+        "questsCompleted": [],
+        "flagsRequired": [],
+        "flagsForbidden": [],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "s1",
+          "title": "Inspect Ord Circle & Clear Brush Pack",
+          "trackerText": "Climb Ord's Stair and slay 3 brush-pack enemies",
+          "compassTarget": {
+            "x": -880,
+            "z": 1320,
+            "label": "Ord's Stair"
+          },
+          "trigger": {
+            "type": "npc_talk",
+            "params": {
+              "npcId": "overlook_scout"
+            }
+          },
+          "objectives": [
+            {
+              "id": "o1",
+              "kind": "inspect",
+              "targetId": "ord_circle",
+              "need": 1
+            },
+            {
+              "id": "o2",
+              "kind": "kill",
+              "targetId": "ord_brush_pack",
+              "need": 3
+            }
+          ],
+          "flagsOnComplete": [
+            "flag_z1_linn_ord_met"
+          ]
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_thresh_scout",
+        "xp": 90,
+        "copper": 65,
+        "items": [],
+        "standing": [
+          {
+            "faction": "orlain_vigil",
+            "delta": 50
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_under_veyren_hall",
+      "legacyAliases": [
+        "estate_cave"
+      ],
+      "zoneId": "Z1",
+      "category": "side",
+      "title": "Under Veyren Hall",
+      "act": "Six Went Down",
+      "levelBand": [
+        6,
+        8
+      ],
+      "giver": {
+        "npcId": "estate_scout",
+        "zoneId": "Z1",
+        "x": -865,
+        "z": 828
+      },
+      "turnIn": {
+        "npcId": "estate_scout",
+        "zoneId": "Z1",
+        "x": -865,
+        "z": 828
+      },
+      "prerequisites": {
+        "questsCompleted": [],
+        "flagsRequired": [],
+        "flagsForbidden": [],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "s1",
+          "title": "Inspect Cellar Mouth & Clear Veyren Court",
+          "trackerText": "Inspect Cellar Mouth and slay 4 yard enemies",
+          "compassTarget": {
+            "x": -848,
+            "z": 817,
+            "label": "Cellar Mouth"
+          },
+          "trigger": {
+            "type": "npc_talk",
+            "params": {
+              "npcId": "estate_scout"
+            }
+          },
+          "objectives": [
+            {
+              "id": "o1",
+              "kind": "inspect",
+              "targetId": "cellar_mouth",
+              "need": 1
+            },
+            {
+              "id": "o2",
+              "kind": "kill",
+              "targetId": "veyren_court_pack",
+              "need": 4
+            }
+          ],
+          "flagsOnComplete": [
+            "flag_faction_morkar_march_intro",
+            "flag_z1_arlen_veyren_met"
+          ]
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_estate_cave",
+        "xp": 125,
+        "copper": 90,
+        "items": [
+          {
+            "id": "salve",
+            "qty": 1
+          }
+        ],
+        "standing": [
+          {
+            "faction": "morkar_march",
+            "delta": 75
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_iron_for_osgar",
+      "legacyAliases": [
+        "town_estate_salvage"
+      ],
+      "zoneId": "Z1",
+      "category": "side",
+      "title": "Iron for Osgar",
+      "act": "Six Went Down",
+      "levelBand": [
+        5,
+        8
+      ],
+      "giver": {
+        "npcId": "town_smith",
+        "zoneId": "Z1",
+        "x": -634.64,
+        "z": 1156.26
+      },
+      "turnIn": {
+        "npcId": "town_smith",
+        "zoneId": "Z1",
+        "x": -634.64,
+        "z": 1156.26
+      },
+      "prerequisites": {
+        "questsCompleted": [],
+        "flagsRequired": [],
+        "flagsForbidden": [],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "s1",
+          "title": "Recover Iron Scrap at Veyren Court",
+          "trackerText": "Collect usable iron scrap ({count}/3) from Veyren Court",
+          "compassTarget": {
+            "x": -856,
+            "z": 824,
+            "label": "Veyren Iron"
+          },
+          "trigger": {
+            "type": "npc_talk",
+            "params": {
+              "npcId": "town_smith"
+            }
+          },
+          "objectives": [
+            {
+              "id": "o1",
+              "kind": "collect",
+              "targetId": "veyren_iron_scrap",
+              "need": 3
+            }
+          ],
+          "flagsOnComplete": [
+            "flag_z1_vereu_staple_found",
+            "flag_z1_osgar_senn_met"
+          ]
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_town_estate_salvage",
+        "xp": 110,
+        "copper": 75,
+        "items": [
+          {
+            "id": "kit",
+            "qty": 1
+          }
+        ],
+        "standing": [
+          {
+            "faction": "orlain_vigil",
+            "delta": 50
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "q_z1_no_word_from_ral",
+      "legacyAliases": [
+        "town_north_patrol"
+      ],
+      "zoneId": "Z1",
+      "category": "side",
+      "title": "No Word from Ral",
+      "act": "Six Went Down",
+      "levelBand": [
+        5,
+        7
+      ],
+      "giver": {
+        "npcId": "town_watchman",
+        "zoneId": "Z1",
+        "x": -648,
+        "z": 1134
+      },
+      "turnIn": {
+        "npcId": "town_watchman",
+        "zoneId": "Z1",
+        "x": -648,
+        "z": 1134
+      },
+      "prerequisites": {
+        "questsCompleted": [],
+        "flagsRequired": [],
+        "flagsForbidden": [],
+        "minLevel": 1,
+        "standing": []
+      },
+      "mpMode": "shared_open_world",
+      "steps": [
+        {
+          "id": "s1",
+          "title": "Inspect Ral's Tower & Clear Watch Road",
+          "trackerText": "Inspect Ral's Tower and slay 3 Watch Road enemies",
+          "compassTarget": {
+            "x": -618,
+            "z": 924,
+            "label": "Ral's Tower"
+          },
+          "trigger": {
+            "type": "npc_talk",
+            "params": {
+              "npcId": "town_watchman"
+            }
+          },
+          "objectives": [
+            {
+              "id": "o1",
+              "kind": "inspect",
+              "targetId": "rals_tower",
+              "need": 1
+            },
+            {
+              "id": "o2",
+              "kind": "kill",
+              "targetId": "watch_road_pack",
+              "need": 3
+            }
+          ],
+          "flagsOnComplete": [
+            "flag_z1_bramor_rivet_found",
+            "flag_z1_ral_kest_met"
+          ],
+          "cues": {
+            "onComplete": [
+              "cue_z1_tower_rivet_glint"
+            ]
+          }
+        }
+      ],
+      "rewards": {
+        "rewardId": "rw_q_z1_town_north_patrol",
+        "xp": 100,
+        "copper": 70,
+        "items": [],
+        "standing": [
+          {
+            "faction": "orlain_vigil",
+            "delta": 50
+          }
+        ]
+      }
+    }
+  ],
+  "packVersion": "0.4.0"
+}

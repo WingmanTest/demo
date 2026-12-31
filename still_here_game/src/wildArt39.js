@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {sculpture,beast,bird,sentinel,winter,depths} from './sculpt39.js?v=39';
+import {sculpture,beast,bird,sentinel,winter,depths} from './sculpt39.js?v=45iron';
 import {hide} from './hide15.js?v=1';
 import {shapes,tint} from './wild39.js?v=39';
 const {PI,sin,cos,min,max,abs}=Math;
@@ -113,7 +113,7 @@ export function warnings(gfx,level,player,root){
     mark.removeFromParent();mark.geometry.dispose();mark.material.dispose();marks.delete(e);
   }
   function create(e,a,id){
-    const points=[],index=[];
+    const points=[],index=[],heat=[];
     function vertex(x,z){points.push(x,level.terrainY(x,z)+.102,z);}
     function strip(n,fn){
       for(let j=0;j<=n;j++){
@@ -123,7 +123,19 @@ export function warnings(gfx,level,player,root){
       }
     }
     for(const p of shapes(a)){
-      if(p.r){
+      if(a.k==='orven' && p.hole){
+        // Same annulus as combat. Two hot lips, with the middle left empty.
+        const radii=[p.hole,p.hole+.115,p.hole+.41,(p.hole+p.r)/2,p.r-.41,p.r-.115,p.r];
+        const ramp=[0xfff6ad,0xffba34,0xe44812,0xae2410,0xe44812,0xff9631,0xffef96].map(c=>new T.Color(c));
+        for(let j=0;j<radii.length-1;j++)strip(96,t=>{
+          const angle=t*2*PI;
+          for(const i of [j,j+1]){
+            vertex(p.x+sin(angle)*radii[i],p.z+cos(angle)*radii[i]);
+            const c=ramp[i],f=i===0||i===6?1:.79+.21*cos(24*angle);
+            heat.push(c.r*f,c.g*f,c.b*f);
+          }
+        });
+      }else if(p.r){
         const n=Math.ceil((p.r-p.hole)/.72);
         for(let j=0;j<n;j++)strip(40,t=>{
           for(const f of [j,j+1]){
@@ -140,7 +152,10 @@ export function warnings(gfx,level,player,root){
     }
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setIndex(index);
-    const m=base.clone();m.onBeforeCompile=base.onBeforeCompile;m.color.setHex(tint(e.kind));
+    const m=base.clone();m.onBeforeCompile=base.onBeforeCompile;if(heat.length){
+      g.setAttribute('color',new T.Float32BufferAttribute(heat,3));
+      m.vertexColors=true;
+    }else m.color.setHex(tint(e.kind));
     const mesh=new T.Mesh(g,m);mesh.name=id;mesh.frustumCulled=false;
     marks.set(e,mesh);root.add(mesh);return mesh;
   }
@@ -150,6 +165,6 @@ export function warnings(gfx,level,player,root){
     const id=e.id+':'+!!a.second;
     if(marks.get(e)?.name!==id)remove(e);
     const mark=marks.get(e)||create(e,a,id);
-    mark.material.opacity=.23+.32*a.t/a.duration+.065*sin(19*a.t);
+    mark.material.opacity=(a.k==='orven'?.49:.23)+.32*a.t/a.duration+.065*sin(19*a.t);
   }};
 }

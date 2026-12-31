@@ -7,7 +7,7 @@ import { ZONES, zoneAt } from 'sh/openworld_data';
 
 export const COOP_RANGE = 85;          // metres: "nearby" party member / shared kill radius
 export const PARTY_XP_PER_MEMBER = 0.15;
-export const PARTY_XP_MAX_MEMBERS = 3; // full 4-player party => +45%
+export const PARTY_XP_MAX_MEMBERS = 4; // full 5-player party => +60% (proposed, needs balance sign-off)
 export const RALLY_COOLDOWN = 8;
 export const RALLY_LIFE = 20;
 

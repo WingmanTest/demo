@@ -9,10 +9,13 @@ export function condition(state) {
   return state === 'downed' ? 'Downed' : state === 'dead' ? 'Dead' : '';
 }
 
-const fixed = '#hint,#rescue,#nearLoot,#rsHud,#rsrow,#mmoParty,#coopRallyQuick,#mmoChatTab,#jbase,#cluster .sk,.owBossBar,#rsAct,#svAct,#cfAct,#nmDist';
+// The read action stays visible during boss focus, even when the party strip fades.
+const combatControls = '#rescue,#jbase,#cluster .sk,.owBossBar,#cfAct';
+const fixed = combatControls + ',#hint,#nearLoot,#rsHud,#rsrow,#mmoParty,#coopRallyQuick,#mmoChatTab,#rsAct,#svAct,#nmDist';
 const rectHits = (x,y,w,h,r) => x < r.right+5 && x+w > r.left-5 && y < r.bottom+5 && y+h > r.top-5;
 
 export function partyGuide({player, camera, strip, navMap, format}) {
+  for (const stale of document.querySelectorAll('#partyGuide')) stale.remove();
   const layer = document.createElement('div');
   layer.id = 'partyGuide';
   (document.getElementById('wui') || document.body).appendChild(layer);
@@ -21,6 +24,7 @@ export function partyGuide({player, camera, strip, navMap, format}) {
   const resize = () => { dirty = true; };
   const observer = new ResizeObserver(resize);
   observer.observe(strip);
+  const watched = new WeakSet();
   window.addEventListener('resize', resize);
 
   function measure(focus, now) {
@@ -34,8 +38,12 @@ export function partyGuide({player, camera, strip, navMap, format}) {
     const rallyTop = bottom ? top+'px' : '';
     if (quick && quick.style.top !== rallyTop) quick.style.top = rallyTop;
     blockers.length = 0;
-    for (const el of document.querySelectorAll(fixed)) {
-      if (focus && !el.matches('#rescue,#jbase,#cluster .sk,.owBossBar')) continue;
+    for (const el of document.querySelectorAll(focus ? combatControls : fixed)) {
+      // Prompts can appear or wrap between the periodic layout checks.
+      if ((el.id === 'cfAct' || el.id === 'rescue') && !watched.has(el)) {
+        observer.observe(el);
+        watched.add(el);
+      }
       const rect = el.getBoundingClientRect();
       if (rect.width && rect.height) blockers.push(rect);
     }
@@ -131,7 +139,8 @@ export function partyGuide({player, camera, strip, navMap, format}) {
     const near = distance < 40 && r.actor?.root.visible !== false && screen.vis;
     if (distance < 1 || (near && screen.x >= 10 && screen.x <= width-10 &&
         screen.y >= 36 && screen.y < height-12)) return;
-    const m = markers.get(nr) || create(nr);
+    const key = String(nr);
+    const m = markers.get(key) || create(key);
     m.used = true;
     m.angle = bearing(r.x-player.x,r.z-player.z,camera.yaw || 0);
     const state = condition(r.state), tracked = navMap?.trackedParty() === nr;
@@ -146,10 +155,22 @@ export function partyGuide({player, camera, strip, navMap, format}) {
     active.push(m);
     return true;
   }
+  function clear() {
+    for (const m of markers.values()) m.node.remove();
+    markers.clear();
+    active.length = 0;
+    for (const el of layer.querySelectorAll('.partyEdge')) el.remove();
+  }
   function finish() {
-    for (const [nr,m] of markers) if (!m.used) {m.node.remove();markers.delete(nr);}
+    const live = new Set();
+    for (const [nr,m] of markers) {
+      if (!m.used) { m.node.remove(); markers.delete(nr); }
+      else live.add(m.node);
+    }
+    for (const el of layer.querySelectorAll('.partyEdge')) if (!live.has(el)) el.remove();
     if (active.length > 1) active.sort((a,b)=>a.rank-b.rank);
     for (const m of active) place(m);
   }
-  return {begin,add,finish,resize};
+  const count = () => layer.querySelectorAll('.partyEdge').length;
+  return {begin,add,finish,resize,clear,count};
 }

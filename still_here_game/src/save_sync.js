@@ -10,6 +10,10 @@ export const SAVE_KEYS = [
   'sh_skills_v1',
   'sh_road_stops_v1',
   'sh_story_vein_v1',
+  'sh_caves_v1',
+  'sh_event_ledger_v1',
+  'sh_quests_v1',
+  'sh_corrick_quests_v1',
   'sh_name',
   'sh_player_name_v1',
   'sh_nav_track_v1',
@@ -61,7 +65,7 @@ function summarizeData(d) {
     level: Math.max(1, Number(rpg.level) || 1),
     xp: Math.max(0, Number(rpg.xp) || 0),
     copper: Math.max(0, Number(rpg.copper) || 0),
-    classId: typeof sk.classId === 'string' ? sk.classId : 'warden',
+    classId: typeof sk.classId === 'string' ? sk.classId : 'burden',
     storyStage: stage,
     keys: Object.keys(d).length,
   };
@@ -143,7 +147,7 @@ export function createSaveSync() {
   };
 
   // Auto-save timestamp on every progress change
-  for (const ev of ['rpg:change', 'rpg:levelup', 'skills:loadout', 'story:stage', 'roadStops:save', 'owCombat:loot']) {
+  for (const ev of ['rpg:change', 'rpg:levelup', 'skills:loadout', 'story:stage', 'roadStops:save', 'owCombat:loot', 'quest:change']) {
     bus.on(ev, () => markSaved(ev));
   }
   if (!meta.lastSavedAt) markSaved('init');

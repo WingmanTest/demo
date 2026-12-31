@@ -67,6 +67,7 @@ export const ITEMS = {
   peatcutter_axe: { id: 'peatcutter_axe', name: 'Ward Cleaver', kind: 'equipment', slot: 'weapon', stats: { attack: 3 }, price: 450, sell: 220, stackable: false, tip: 'A border warden\'s short battle axe, edge kept keen. +3 Attack.' },
   corded_girdle: { id: 'corded_girdle', name: 'Corded Warbelt', kind: 'equipment', slot: 'chest', stats: { defense: 2, maxHp: 6 }, price: 700, sell: 180, stackable: false, tip: 'Layered hide cinched with cord. +2 Defense, +6 Max HP.' },
   lantern_charm: { id: 'lantern_charm', name: 'Errant Wick', kind: 'equipment', slot: 'trinket', stats: { defense: 1, maxHp: 8 }, price: 900, sell: 200, stackable: false, tip: 'A tiny brass lantern on a cord, carried for luck on the night road. +1 Defense, +8 Max HP.' },
+  maren_silver_comb_charm: { id: 'maren_silver_comb_charm', name: 'Maren’s Silver Comb-Charm', kind: 'equipment', slot: 'trinket', stats: { defense: 1, maxHp: 10 }, sell: 0, bound: true, stackable: false, tip: 'Maren Vale’s silver comb-charm, bound to the Errant who kept Bellorn’s vigil. +1 Defense, +10 Max HP.' },
   grist_iron_knife: { id: 'grist_iron_knife', name: 'Voss’s Long Knife', kind: 'equipment', slot: 'weapon', stats: { attack: 5 }, price: 1100, sell: 480, stackable: false, tip: 'An Ironbidden overseer\'s long knife, iron gone grey from the brand. +5 Attack.' },
   // Zone 1 signature boss & mini-boss drops (gear_perks.js)
   cairnbreaker_maul: { id: 'cairnbreaker_maul', name: 'Wardbreaker', kind: 'equipment', slot: 'weapon', bossDrop: 'Hadran Voss', stats: { attack: 7, maxHp: 10 }, sell: 650, stackable: false, tip: 'Heavy cairn-stone lashed to ironwood. Dropped by Hadran Voss. +7 Attack, +10 Max HP.' },
@@ -81,17 +82,29 @@ export const ITEMS = {
   giltback_lantern: { id: 'giltback_lantern', name: 'One Little Sun', kind: 'equipment', slot: 'trinket', rareDrop: 'Nim', stats: { critChance: 0.04, maxHp: 10 }, sell: 520, stackable: false, tip: 'A hooded brass lantern stuffed with coin the prowler never spent. Taken from Nim. +4% Crit, +10 Max HP.' },
   wayfarer_cinch: { id: 'wayfarer_cinch', name: 'Errant’s Cinch', kind: 'equipment', slot: 'wrists', rareDrop: 'Hidden Cache', stats: { maxHp: 10 }, sell: 380, stackable: false, tip: 'A traveller\'s cinched wrist strap with a hidden coin fold. Found in a hidden cache. +10 Max HP.' },
   wire_spool: { id: 'wire_spool', name: 'Vereu Wire Spool', kind: 'quest', stackable: true, maxStack: 20, tip: 'Tarnished brass coil of good Vereu wire.' },
+  aulder_satchel: { id: 'aulder_satchel', name: 'Aulder’s Satchel', kind: 'quest', stackable: false, tip: 'Edren Aulder’s weather-worn satchel from the Crook, bound for Dessa Orrel in Bellorn.' },
+  sixfold_ward_chain: { id: 'sixfold_ward_chain', name: 'Sixfold Ward Chain', kind: 'quest', stackable: false, tip: 'Six bronze oath-rings carried by Tareth Hald, seventh runner of the Six Wardens, bound for Dessa Orrel in Bellorn.' },
+  pack_strap: { id: 'pack_strap', name: 'Reinforced Pack Strap', kind: 'consumable', utility: 'bag_expand', slots: 10, price: 350, stackable: true, maxStack: 5, tip: 'Adds 10 bag slots up to the travel pack cap.' },
+  iron_tinder: { id: 'iron_tinder', name: 'Iron-Struck Tinder', kind: 'material', sell: 15, stackable: true, maxStack: 40, tip: 'Dry flint-shavings and oiled tow carried on long marches.' },
 };
 for (const k of Object.keys(ITEMS)) { const pk = getItemPerk(k); if (pk) ITEMS[k].perk = { id: pk.id, title: pk.title, desc: pk.desc }; }
 export { getItemPerk };
 export const getItem = (id) => ITEMS[id] || null;
 
-const STARTING_BAG_SLOTS = 30;
-const fresh = () => ({ v: 1, level: 1, xp: 0, copper: 0, inv: {}, equipment: { weapon: 'otis_sword' }, buffs: [], migrated: false });
+export const STARTING_BAG_SLOTS = 30;
+export const MAX_BAG_SLOTS = 80;
+export const BANK_SLOTS = 60;
+export const TRADE_MIN_LEVEL = 15;
+export function isBound(id) {
+  const it = ITEMS[id];
+  if (!it) return false;
+  return !!(it.bound || it.kind === 'quest' || it.starter || it.bossDrop || it.rareDrop);
+}
+const fresh = () => ({ v: 1, level: 1, xp: 0, copper: 0, inv: {}, equipment: { weapon: 'otis_sword' }, buffs: [], bagExtraSlots: 0, bank: {}, claimedRewards: {}, tradeLedger: {}, migrated: false });
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const int = (n, d = 0) => (Number.isFinite(+n) ? Math.floor(+n) : d);
 
-export function createRpg({ player = null, ui = null, storage = null } = {}) {
+export function createRpg({ player = null, ui = null, storage = null, emptyHandedStart = false } = {}) {
   const store = storage || (() => { try { return window.localStorage; } catch (e) { return null; } })();
   const read = (k) => { try { const r = store && store.getItem(k); return r ? JSON.parse(r) : null; } catch (e) { return null; } };
   const write = (k, v) => { try { if (store) store.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked: session only */ } };
@@ -101,14 +114,22 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
   if (saved && saved.v === 1) {
     st = Object.assign(fresh(), saved);
     st.inv = Object.assign({}, saved.inv || {}); st.equipment = Object.assign({}, saved.equipment || {}); st.buffs = Array.isArray(saved.buffs) ? saved.buffs : [];
+    st.bagExtraSlots = Math.max(0, Math.min(MAX_BAG_SLOTS - STARTING_BAG_SLOTS, int(saved.bagExtraSlots, 0)));
+    st.bank = Object.assign({}, saved.bank || {});
+    st.claimedRewards = Object.assign({}, saved.claimedRewards || {});
+    st.tradeLedger = Object.assign({}, saved.tradeLedger || {});
   } else {
     migrateLegacy();
+    if (emptyHandedStart && !st.migratedFrom) {
+      st.equipment = {};
+      write(SAVE_KEY, st);
+    }
   }
   // Each stored ID occupies one slot, regardless of quantity. Worn gear lives separately.
   function getBagLoad(used = Object.keys(st.inv).length) {
-    const capacity = STARTING_BAG_SLOTS;
+    const capacity = STARTING_BAG_SLOTS + Math.max(0, Math.min(MAX_BAG_SLOTS - STARTING_BAG_SLOTS, int(st.bagExtraSlots, 0)));
     const over = Math.max(0, used - capacity);
-    return { used, capacity, over, encumbered: over > 0 };
+    return { used, capacity, base: STARTING_BAG_SLOTS, extra: capacity - STARTING_BAG_SLOTS, maxCapacity: MAX_BAG_SLOTS, over, encumbered: over > 0 };
   }
   sanitize();
   if (player) player.encumbered = getBagLoad().encumbered;
@@ -130,10 +151,32 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
     st.migratedFrom = 'sh_road_stops_v1';
   }
   function sanitize() {
+    const ITEM_ALIASES = { ward_chain: 'sixfold_ward_chain', six_ring_chain: 'sixfold_ward_chain', lyra_satchel: 'aulder_satchel', satchel: 'aulder_satchel', fen_mint: 'fen_rime', widows_mint: 'fen_rime' };
     st.level = Math.min(MAX_LEVEL, Math.max(1, int(st.level, 1)));
     st.xp = Math.max(0, int(st.xp)); st.copper = Math.max(0, int(st.copper));
-    for (const id of Object.keys(st.inv)) { if (!ITEMS[id] || int(st.inv[id]) <= 0) delete st.inv[id]; else st.inv[id] = int(st.inv[id]); }
+    for (const id of Object.keys(st.inv)) {
+      const mapped = ITEM_ALIASES[id];
+      if (mapped && ITEMS[mapped]) {
+        const q = int(st.inv[id]);
+        delete st.inv[id];
+        if (q > 0) st.inv[mapped] = ITEMS[mapped].stackable === false ? 1 : Math.min(ITEMS[mapped].maxStack || 99, int(st.inv[mapped]) + q);
+      }
+    }
+    for (const id of Object.keys(st.inv)) { if (!ITEMS[id] || int(st.inv[id]) <= 0) delete st.inv[id]; else st.inv[id] = ITEMS[id].stackable === false ? 1 : int(st.inv[id]); }
     for (const slot of Object.keys(st.equipment)) { const it = ITEMS[st.equipment[slot]]; if (!SLOTS.includes(slot) || !it || it.slot !== slot) delete st.equipment[slot]; }
+    st.bagExtraSlots = Math.max(0, Math.min(MAX_BAG_SLOTS - STARTING_BAG_SLOTS, int(st.bagExtraSlots, 0)));
+    if (!st.bank || typeof st.bank !== 'object') st.bank = {};
+    for (const id of Object.keys(st.bank)) {
+      const mapped = ITEM_ALIASES[id];
+      if (mapped && ITEMS[mapped]) {
+        const q = int(st.bank[id]);
+        delete st.bank[id];
+        if (q > 0) st.bank[mapped] = ITEMS[mapped].stackable === false ? 1 : Math.min(ITEMS[mapped].maxStack || 99, int(st.bank[mapped]) + q);
+      }
+    }
+    for (const id of Object.keys(st.bank)) { if (!ITEMS[id] || int(st.bank[id]) <= 0) delete st.bank[id]; else st.bank[id] = ITEMS[id].stackable === false ? 1 : int(st.bank[id]); }
+    if (!st.claimedRewards || typeof st.claimedRewards !== 'object') st.claimedRewards = {};
+    if (!st.tradeLedger || typeof st.tradeLedger !== 'object') st.tradeLedger = {};
     const now = Date.now(); st.buffs = st.buffs.filter((b) => b && (!b.expires || b.expires > now));
   }
 
@@ -188,6 +231,7 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
     return {
       level: st.level, xp: st.xp, xpToNext: xpToNext(st.level), maxLevel: MAX_LEVEL, copper: st.copper, coin: splitCoin(st.copper),
       stats: clone(stats.total), statBreakdown: clone(stats), equipment: clone(st.equipment), inventory, bag: getBagLoad(inventory.length),
+      bank: getBank(), bankLoad: getBankLoad(),
       buffs: clone(st.buffs), hp: player ? player.hp : null, playerMaxHp: player ? player.maxHp : null,
     };
   }
@@ -269,7 +313,150 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
       if (ui) ui.toast('Straps tightened with the ' + it.name);
       changed('useItem', { item: id }); return { ok: true };
     }
+    if (it.utility === 'bag_expand') {
+      const add = Math.max(1, int(it.slots, 10));
+      const res = expandBag(add);
+      if (!res.ok) return res;
+      st.inv[id]--; if (st.inv[id] <= 0) delete st.inv[id];
+      if (ui) ui.toast(it.name + ' · Bag capacity ' + res.capacity);
+      changed('useItem', { item: id, capacity: res.capacity });
+      return { ok: true, capacity: res.capacity };
+    }
     return { ok: false, reason: 'unusable' };
+  }
+
+  // ---------- bag expansion, bound-item bank, reward dedupe & atomic trade ----------
+  function expandBag(extraSlots = 10) {
+    extraSlots = Math.max(0, int(extraSlots));
+    if (extraSlots <= 0) return { ok: false, reason: 'invalid_amount', capacity: getBagLoad().capacity };
+    const maxExtra = MAX_BAG_SLOTS - STARTING_BAG_SLOTS;
+    if (st.bagExtraSlots >= maxExtra) return { ok: false, reason: 'max_capacity', capacity: MAX_BAG_SLOTS };
+    st.bagExtraSlots = Math.min(maxExtra, st.bagExtraSlots + extraSlots);
+    changed('bagExpand', { capacity: getBagLoad().capacity });
+    return { ok: true, capacity: getBagLoad().capacity, extra: st.bagExtraSlots };
+  }
+  function getBankLoad() {
+    const used = Object.keys(st.bank).length;
+    return { used, capacity: BANK_SLOTS, free: Math.max(0, BANK_SLOTS - used) };
+  }
+  function getBank() {
+    return Object.keys(st.bank).map((id) => ({ id, qty: st.bank[id], bound: isBound(id), item: clone(ITEMS[id]) }));
+  }
+  function depositToBank(id, qty = 1) {
+    const it = ITEMS[id]; qty = int(qty);
+    if (!it || qty <= 0) return { ok: false, reason: 'invalid' };
+    if (!st.inv[id] || st.inv[id] < qty) return { ok: false, reason: 'insufficient' };
+    const alreadyInBank = !!st.bank[id];
+    if (!alreadyInBank && Object.keys(st.bank).length >= BANK_SLOTS) return { ok: false, reason: 'bank_full' };
+    if (!it.stackable) {
+      if (alreadyInBank) return { ok: false, reason: 'already_banked' };
+      qty = 1;
+      delete st.inv[id];
+      st.bank[id] = 1;
+    } else {
+      const cap = it.maxStack || 99;
+      if ((st.bank[id] || 0) + qty > cap) return { ok: false, reason: 'stack_full' };
+      st.inv[id] -= qty; if (st.inv[id] <= 0) delete st.inv[id];
+      st.bank[id] = (st.bank[id] || 0) + qty;
+    }
+    changed('bankDeposit', { item: id, qty, bound: isBound(id) });
+    return { ok: true, id, qty, bound: isBound(id), bankQty: st.bank[id] };
+  }
+  function withdrawFromBank(id, qty = 1) {
+    const it = ITEMS[id]; qty = int(qty);
+    if (!it || qty <= 0) return { ok: false, reason: 'invalid' };
+    if (!st.bank[id] || st.bank[id] < qty) return { ok: false, reason: 'insufficient' };
+    if (!it.stackable) {
+      if (it.kind === 'equipment' && (st.inv[id] || Object.values(st.equipment).includes(id))) return { ok: false, reason: 'already_owned' };
+      qty = 1;
+      delete st.bank[id];
+      st.inv[id] = 1;
+    } else {
+      const cap = it.maxStack || 99;
+      if ((st.inv[id] || 0) + qty > cap) return { ok: false, reason: 'stack_full' };
+      st.bank[id] -= qty; if (st.bank[id] <= 0) delete st.bank[id];
+      st.inv[id] = (st.inv[id] || 0) + qty;
+    }
+    changed('bankWithdraw', { item: id, qty, bound: isBound(id) });
+    return { ok: true, id, qty, bound: isBound(id), bagQty: st.inv[id] || 0 };
+  }
+  function trimLedger(obj, maxKeys) {
+    const keys = Object.keys(obj);
+    if (keys.length <= maxKeys) return;
+    keys.sort((a, b) => ((obj[a] && obj[a].ts) || 0) - ((obj[b] && obj[b].ts) || 0));
+    for (let i = 0; i < keys.length - maxKeys; i++) delete obj[keys[i]];
+  }
+  function hasClaimedReward(rewardId) { return !!(rewardId && st.claimedRewards[String(rewardId).trim()]); }
+  function claimRewardOnce(rewardId, { xp = 0, copper = 0, items = [] } = {}) {
+    rewardId = String(rewardId || '').trim();
+    if (!rewardId) return { ok: false, reason: 'invalid_id' };
+    if (st.claimedRewards[rewardId]) return { ok: true, duplicate: true, rewardId };
+    st.claimedRewards[rewardId] = { ts: Date.now() };
+    trimLedger(st.claimedRewards, 500);
+    const granted = { xp: 0, copper: 0, items: [] };
+    if (int(xp) > 0) { addXp(int(xp), { silent: true }); granted.xp = int(xp); }
+    if (int(copper) > 0) { addCoin(int(copper)); granted.copper = int(copper); }
+    if (Array.isArray(items)) {
+      for (const entry of items) {
+        const id = typeof entry === 'string' ? entry : entry && entry.id;
+        const qty = typeof entry === 'string' ? 1 : int(entry && entry.qty, 1);
+        const added = addItem(id, qty);
+        if (added > 0) granted.items.push({ id, qty: added });
+      }
+    }
+    save();
+    return { ok: true, duplicate: false, rewardId, granted };
+  }
+  function hasTradeSettled(tradeId) { return !!(tradeId && st.tradeLedger[tradeId]); }
+  function applyAtomicTrade({ tradeId, giveCopper = 0, giveItems = [], receiveCopper = 0, receiveItems = [], minLevel = TRADE_MIN_LEVEL } = {}) {
+    tradeId = String(tradeId || '').trim();
+    if (!tradeId) return { ok: false, reason: 'invalid_trade_id' };
+    if (st.tradeLedger[tradeId]) return { ok: true, duplicate: true, tradeId };
+    if (st.level < minLevel) return { ok: false, reason: 'level_locked', minLevel };
+    giveCopper = Math.max(0, int(giveCopper));
+    receiveCopper = Math.max(0, int(receiveCopper));
+    if (st.copper < giveCopper) return { ok: false, reason: 'insufficient_copper' };
+    const giveMap = new Map();
+    for (const entry of (giveItems || [])) {
+      const id = entry && entry.id, qty = int(entry && entry.qty, 0);
+      if (!id || !ITEMS[id] || qty <= 0) return { ok: false, reason: 'invalid_give_item', item: id };
+      if (isBound(id)) return { ok: false, reason: 'bound_item', item: id };
+      giveMap.set(id, (giveMap.get(id) || 0) + qty);
+    }
+    for (const [id, qty] of giveMap) {
+      if ((st.inv[id] || 0) < qty) return { ok: false, reason: 'insufficient_item', item: id };
+    }
+    const recvMap = new Map();
+    for (const entry of (receiveItems || [])) {
+      const id = entry && entry.id, qty = int(entry && entry.qty, 0);
+      if (!id || !ITEMS[id] || qty <= 0) return { ok: false, reason: 'invalid_receive_item', item: id };
+      if (isBound(id)) return { ok: false, reason: 'bound_item', item: id };
+      recvMap.set(id, (recvMap.get(id) || 0) + qty);
+    }
+    // Check non-stackable receive conflicts after removing giveMap
+    for (const [id, qty] of recvMap) {
+      const it = ITEMS[id];
+      const afterGive = (st.inv[id] || 0) - (giveMap.get(id) || 0);
+      if (!it.stackable) {
+        if (qty !== 1) return { ok: false, reason: 'non_stackable_qty', item: id };
+        if (it.kind === 'equipment' && (afterGive > 0 || Object.values(st.equipment).includes(id))) return { ok: false, reason: 'already_owned', item: id };
+      } else if (afterGive + qty > (it.maxStack || 99)) {
+        return { ok: false, reason: 'stack_full', item: id };
+      }
+    }
+    // All validations passed -> apply atomically and persist once
+    st.copper = st.copper - giveCopper + receiveCopper;
+    for (const [id, qty] of giveMap) {
+      st.inv[id] -= qty;
+      if (st.inv[id] <= 0) delete st.inv[id];
+    }
+    for (const [id, qty] of recvMap) {
+      st.inv[id] = (st.inv[id] || 0) + qty;
+    }
+    st.tradeLedger[tradeId] = { ts: Date.now(), giveCopper, receiveCopper };
+    trimLedger(st.tradeLedger, 200);
+    changed('trade', { tradeId });
+    return { ok: true, duplicate: false, tradeId };
   }
 
   // ---------- equipment ----------
@@ -347,6 +534,7 @@ export function createRpg({ player = null, ui = null, storage = null } = {}) {
     addXp, splitCoin, formatCoin, formatCoinHtml, addCoin, addLootCoin, spendCoin, canAfford, setWorldBuffStats, setRewardMultipliers, getRewardMultipliers: () => Object.assign({}, rewardMul),
     setPartyXpMul: (m) => { partyXpMul = m > 0 ? m : 1; return partyXpMul; }, getPartyXpMul: () => partyXpMul,
     addItem, removeItem, getCount, owns, useItem, getInventory, getBagLoad, giveGear,
+    expandBag, isBound, getBank, getBankLoad, depositToBank, withdrawFromBank, claimRewardOnce, hasClaimedReward, hasTradeSettled, applyAtomicTrade, TRADE_MIN_LEVEL,
     equip, unequip, getEquipment, addBuff, removeBuff,
     // Preview through the same perk, buff and cap calculation without writing a save.
     previewEquip(id) {

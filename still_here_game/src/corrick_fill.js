@@ -2,7 +2,7 @@ import {protectedItem} from './gear20/locks.js?v=35market';
 // Corrick site definitions are shared with the illustrated map.
 import {siteKit} from './siteKit.js?v=1';
 import {corrickSite,questProps} from './corrickSites.js?v=1';
-import { corrickFolk } from './corrickFolk.js?v=35market';
+import { corrickFolk } from './corrickFolk.js?v=44cast';
 import * as THREE from 'three';
 import { bus } from 'sh/events';
 import { ITEMS, formatCoin as coinPlain, formatCoinHtml } from 'sh/rpg';
@@ -134,7 +134,7 @@ export const NPCS = {
   mill_watch: {
     id: 'mill_watch', name: 'Hessa Dorn', role: 'Sluicegate Watch · Quest', x: -398, z: 1302, yaw: 0.72, color: 0x7d6552,
     questId: 'mill_boss',
-    greeting: 'Something crowned moved into the ruined sluicehouse at Sluicegate southeast of here. Nobody goes past the boundary anymore.',
+    greeting: 'Berric Pell kept the Sluicegate wheels oiled for half of Bellorn. Check the dry-shed for Edda’s things before you face him.',
   },
 };
 
@@ -223,7 +223,7 @@ export const QUESTS = {
     id: 'mill_boss', title: 'Warden of the Sluice', giver: 'mill_watch', estMin: '5–8 min',
     type: 'boss', bossId: 'ow_boss_darragh_pell', targetLabel: 'Berric Pell (Group Boss)',
     track: { name: 'Pell · Sluicegate', x: -230, z: 1418 },
-    offer: 'Berric Pell has claimed the ruined sluicehouse southeast of Southfields, and the curs answer his whistle. Bring him down at Sluicegate—take a friend if you can.',
+    offer: 'Berric Pell bolted his wife Edda inside the stone sluice-tower and drove branded iron through his own war-hounds’ ribs. Check the dry-shed for Edda’s things before you put him down.',
     remind: 'Berric Pell holds the yard by the ruined sluicehouse at Sluicegate, southeast of here.',
     turnIn: 'Sluicegate is clear, at least for now. Keep an eye on the yard—things like him do not stay down for long.',
     done: 'Berric Pell returns to Sluicegate every ten minutes or so. Watch the map if you want another crack at him.',
@@ -669,6 +669,7 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
   }
   const wui = document.getElementById('wui') || document.body;
   const plates = {};
+  const shownName = n => npcEntries.get(n.id)?.group.userData.bellornName || n.name;
   for (const n of Object.values(NPCS)) {
     const el = document.createElement('div');
     el.className = 'cfnp';
@@ -813,7 +814,7 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
     if (!panelFrom) panelFrom = { x: player.x, z: player.z };
     act.style.display = 'none';
     dlg.style.display = 'block'; dlg.innerHTML = '';
-    const h = mk('h3', null, dlg); h.textContent = npc.name + ' · ' + (npc.trade||'Trade');
+    const h = mk('h3', null, dlg); h.textContent = shownName(npc) + ' · ' + (npc.trade||'Trade');
     const rl = mk('div', null, dlg); rl.className = 'role'; rl.innerHTML = 'Your coin: ' + formatCoinHtml(rpg.getCopper());
     const tabs = mk('div', null, dlg); tabs.className = 'row';
     tabs.append(
@@ -872,7 +873,25 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
     foot.append(btn('Back', () => openNpc(npcId), 'sec'), btn('Close', closePanel, 'sec'));
   }
 
+  const npcHandlers = new Map();
+  function setNpcHandler(npcId, fn) {
+    if (typeof fn === 'function') npcHandlers.set(npcId, fn);
+    else npcHandlers.delete(npcId);
+  }
+  function markQuestActiveSilent(qId) {
+    if (st.quests[qId] && st.quests[qId].status === 'new') {
+      st.quests[qId].status = 'active';
+      save(); syncQuestMarkers(); refreshHud();
+    }
+  }
+  function markQuestDoneSilent(qId) {
+    if (st.quests[qId]) {
+      st.quests[qId].status = 'done';
+      save(); syncQuestMarkers(); refreshHud();
+    }
+  }
   function openNpc(npcId) {
+    if (npcHandlers.has(npcId)) { closePanel(); npcHandlers.get(npcId)(); return true; }
     const npc = NPCS[npcId];
     if (!npc) return false;
     // Check if speaking with this NPC completes a visit_npc quest (e.g. Farm Elder for town_farm_check)
@@ -943,13 +962,31 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
     return { text: '·', cls: '' };
   }
 
-  // ---------- Action button (Talk / Collect / Inspect) ----------
-  let targetAct = null; // { kind: 'npc'|'pickup'|'inspect', id/node, label }
+  // ---------- Action button (Talk / Collect / Inspect / Custom) ----------
+  const customInteractables = [];
+  function registerInteractable(entry) {
+    if (!entry || !entry.id) return false;
+    const idx = customInteractables.findIndex((x) => x.id === entry.id);
+    if (idx >= 0) customInteractables[idx] = entry;
+    else customInteractables.push(entry);
+    return true;
+  }
+  function unregisterInteractable(id) {
+    const idx = customInteractables.findIndex((x) => x.id === id);
+    if (idx >= 0) { customInteractables.splice(idx, 1); return true; }
+    return false;
+  }
+
+  let targetAct = null; // { kind: 'npc'|'pickup'|'inspect'|'custom', id/node/entry, label }
   function triggerAction() {
     if (!targetAct) return;
+    if (targetAct.kind === 'custom') {
+      if (typeof targetAct.entry?.onTrigger === 'function') targetAct.entry.onTrigger();
+      return;
+    }
     if (targetAct.kind === 'npc') {
       const n=NPCS[targetAct.id];
-      if(n.trade&&!n.questId){ shopTab='buy'; openShop(n.id); }
+      if(n.trade&&!n.questId&&!npcHandlers.has(n.id)&&n.id!=='market_factor'){ shopTab='buy'; openShop(n.id); }
       else openNpc(n.id);
       return;
     }
@@ -985,12 +1022,17 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
   function otherDialogOpen() {
     const svDlg = document.getElementById('svDlg');
     const rsDlg = document.getElementById('rsDlg');
-    return (svDlg && svDlg.style.display === 'block') || (rsDlg && rsDlg.style.display === 'block');
+    const mainDlg = document.getElementById('dlg');
+    return (svDlg && svDlg.style.display === 'block') || (rsDlg && rsDlg.style.display === 'block') || (mainDlg && mainDlg.classList.contains('on'));
   }
   function otherActionVisible() {
     const svAct = document.getElementById('svAct');
     const rsAct = document.getElementById('rsAct');
     return (svAct && svAct.style.display === 'block') || (rsAct && rsAct.style.display === 'block');
+  }
+  function mapIsOpen() {
+    const nm = document.getElementById('nmMap');
+    return Boolean(nm && nm.classList.contains('on'));
   }
 
   // ---------- Frame update ----------
@@ -1050,10 +1092,21 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
     }
     refreshEventBar();
 
-    // Find nearest interactable (pickup, inspect, or NPC)
-    const blocked = !!panel || otherDialogOpen();
+    // Find nearest interactable (custom quest interactables, pickup, inspect, or NPC)
+    const blocked = !!panel || otherDialogOpen() || mapIsOpen() || !player.alive || Boolean(player.locked);
     let best = null, bestD = Infinity;
     if (!blocked && !otherActionVisible()) {
+      for (const ci of customInteractables) {
+        if (typeof ci.isActive === 'function' && !ci.isActive()) continue;
+        const pos = typeof ci.getPosition === 'function' ? ci.getPosition() : ci;
+        const d = Math.hypot((pos.x || 0) - player.x, (pos.z || 0) - player.z);
+        const rad = typeof ci.radius === 'function' ? ci.radius() : (ci.radius || 4.0);
+        if (d < rad && d < bestD) {
+          bestD = d;
+          const label = typeof ci.getLabel === 'function' ? ci.getLabel() : (ci.label || 'Interact');
+          best = { kind: 'custom', entry: ci, label };
+        }
+      }
       for (const p of pickupNodes) {
         if (!p.mesh.visible) continue;
         const d = Math.hypot(p.x - player.x, p.z - player.z);
@@ -1066,7 +1119,7 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
       }
       for (const n of Object.values(NPCS)) {
         const d = Math.hypot(n.x - player.x, n.z - player.z);
-        if (d < 4.4 && d < bestD) { bestD = d; best = { kind: 'npc', id: n.id, label: (n.trade&&!n.questId ? 'Trade · ' : 'Talk · ') + n.name }; }
+        if (d < 4.4 && d < bestD) { bestD = d; best = { kind: 'npc', id: n.id, label: (n.trade&&!n.questId&&!npcHandlers.has(n.id)&&n.id!=='market_factor' ? 'Trade · ' : 'Talk · ') + shownName(n) }; }
       }
     }
     targetAct = best;
@@ -1082,6 +1135,10 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
       if (d > (n.trader ? 33 : 23) || blocked) { el.style.display = 'none'; continue; }
       camera.worldToScreen(n.x, gy(n.x, n.z) + 2.1, n.z, sc);
       if (!sc.vis) { el.style.display = 'none'; continue; }
+      if (n.id === 'market_factor') {
+        const nm = el.querySelector('.nm');
+        if (nm.textContent !== shownName(n)) nm.textContent = shownName(n);
+      }
       const mkInfo = npcMarker(n);
       if(n.trader&&mkInfo.cls!=='shop')mkInfo.text+=' · '+(n.trade||'Trade').toUpperCase();
       const mkEl = el.querySelector('.mk');
@@ -1102,6 +1159,13 @@ export function createCorrickFill({ world, roadCast, gfx, level, player, camera,
     quests: QUESTS,
     events: EVENTS,
     openNpc,
+    openShop: (npcId) => { shopTab = 'buy'; return openShop(npcId); },
+    setNpcHandler,
+    registerInteractable,
+    unregisterInteractable,
+    getNpcGroup: (npcId) => npcEntries.get(npcId)?.group || null,
+    markQuestActiveSilent,
+    markQuestDoneSilent,
     closePanel,
     acceptQuest,
     turnInQuest,

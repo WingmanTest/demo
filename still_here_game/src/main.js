@@ -1,5 +1,6 @@
+import { QuestEngine, computeVereuOutcome, createBerricEncounter, createMixedProgressParty, Z12FinalReprieveController } from 'sh/quest_engine';
 import { combatCues } from './combatCues15.js?v=1';
-import {hazardArt} from './hazards15.js?v=2ward';
+import {hazardArt} from './hazards15.js?v=45iron';
 import {dressField} from './waystones15.js?v=1';
 import * as THREE from 'three';
 import { millrun } from './millrun15.js?v=3fall';
@@ -26,6 +27,7 @@ import { loadBurdenModel } from 'sh/burden';
 import { Multiplayer } from 'sh/mp';
 import { initMusic } from 'sh/music';
 import { createFootsteps } from 'sh/footsteps';
+import { createPerfExport } from 'sh/perf_export';
 import { createAudioSfx } from 'sh/audio_sfx';
 import { createSaveSync } from 'sh/save_sync';
 import { initVoice } from 'sh/voice';
@@ -33,6 +35,10 @@ import { DayNightCycle } from 'sh/daynight';
 import { OpenWorldLevel, OpenWorldBuilder } from 'sh/openworld';
 import { ZONES } from 'sh/openworld_data';
 import { createRoadStops } from 'sh/road_stops';
+import { createSouthernRoad } from './southern_road.js';
+import { createBellorn } from './bellorn.js';
+import { createSouthernOrlain } from './southern_orlain.js';
+import { createTheSix, consumePhase46CheckpointUrl } from './the_six.js';
 import { createRpg } from 'sh/rpg';
 import { createSkills } from 'sh/skills';
 import { createNavMap } from 'sh/nav_map';
@@ -47,6 +53,8 @@ import { createBossFocus } from 'sh/boss_focus';
 import { createShrines } from 'sh/ow_shrines';
 import { createRoamersCaches } from 'sh/ow_roamers_caches';
 import { createCoop } from 'sh/ow_coop';
+import { createTrade } from 'sh/ow_trade';
+import { createEventSync } from 'sh/ow_event_sync';
 
 function setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui) {
   const btn = document.getElementById('owbtn');
@@ -160,9 +168,46 @@ async function boot() {
       b.stylePeer(b,encode(player.look));
       burdenModel=b;player.attachBurden(b); Object.assign(burdenInfo, { state: 'ok', texMode: b.texMode, ms: b.loadMs, scale: b.scale, naturalH: b.naturalH, parts: b.parts }); })
     .catch((e) => { burdenInfo.state = 'failed'; burdenInfo.err = String(e && e.message || e); console.warn('[burden] load failed, keeping the capsule:', e); });
+  // Phase 4.2: persistent QuestEngine + RPG initialized across both Prologue and Open World.
+  let p46CheckpointInfo = null;
+  if (isOpenWorld && DBG.qs.has('p46_checkpoint')) {
+    p46CheckpointInfo = consumePhase46CheckpointUrl(DBG.qs);
+    if (p46CheckpointInfo?.race && player) player.race = p46CheckpointInfo.race;
+  }
+  const questEngine = window.__questEngine || new QuestEngine({ bus });
+  questEngine.bus = bus;
+  window.__questEngine = questEngine;
+  questEngine.load(player.race);
+  questEngine.syncRace(player.race);
+  questEngine.loadPack('./src/data/03b_prologue_zone1_data.json').catch(() => {});
+
+  // Reload guard BEFORE road transition: if First Reprieve already completed, forward directly to Southern Road dawn.
+  if (!isOpenWorld && (questEngine.state.flags.flag_first_reprieve_seen || questEngine.state.flags.flag_prologue_done) && !DBG.at && !DBG.qs.has('tp')) {
+    questEngine.recordEvent('prologue:reload_forward_to_dawn', {
+      flag_first_reprieve_seen: !!questEngine.state.flags.flag_first_reprieve_seen,
+      flag_prologue_done: !!questEngine.state.flags.flag_prologue_done,
+    });
+    try { sessionStorage.setItem('sh_arrive_ow', '1'); } catch (e) {}
+    const u = new URL(location.href);
+    u.searchParams.set('world', '1'); u.searchParams.set('arrive', 'prologue');
+    for (const k of ['at', 'zone', 'mode', 'tp']) u.searchParams.delete(k);
+    location.replace(u.toString());
+    return;
+  }
+
+  let rpg = null, roadStops = null;
+  const startEmptyHanded = !isOpenWorld && !questEngine.state.flags.flag_pro_sword_granted && !questEngine.state.flags.flag_prologue_done;
+  try {
+    rpg = createRpg({ player, ui, emptyHandedStart: startEmptyHanded });
+    questEngine.rpg = rpg;
+    questEngine.migrateLegacySaves();
+  } catch (e) { console.warn('[rpg] skipped:', e); }
+
+  if (!isOpenWorld) questEngine.ensurePrologueActive(player.race);
+
   const foes = isOpenWorld ? { list: [], boss: { targetable: false, state: 'idle', hp: 1, maxHp: 1 }, update() {}, dropAggro() {}, resetLiving() {}, setAuthority() {}, engaged() { return false; } } : new FoeManager(gfx, level, tele);
-  const quest = isOpenWorld ? { checkpoint: { x: 0, z: 0, yaw: Math.PI }, onTap() { return false; }, update() {}, refresh() {}, setCheckpoint() {} } : new Quest(gfx, level, player, foes, ui, camera);
-  const death = new DeathFlow({ player, ui, foes, quest, camera });
+  const quest = isOpenWorld ? { checkpoint: { x: 0, z: 0, yaw: Math.PI }, onTap() { return false; }, update() {}, refresh() {}, setCheckpoint() {} } : new Quest(gfx, level, player, foes, ui, camera, questEngine, rpg);
+  const death = new DeathFlow({ player, ui, foes, quest, camera, questEngine });
   const collapse = isOpenWorld ? { update() {}, start() {} } : new Collapse(gfx, level, world, player, camera, ui);
   const targeting = new Targeting(gfx, level); targeting.foes = foes;
   foes.localPlayer = player;
@@ -170,33 +215,60 @@ async function boot() {
   // online multiplayer (Photon). ?mp=0 or any failure keeps the exact single-player game.
   // open world is shared too: same Photon multiplayer, in its own shared open-world room (see net.js), so prologue players and open-world players stay apart
   const mp = (CFG.net.enabled && DBG.qs.get('mp') !== '0') ? new Multiplayer({ gfx, level, camera, ui, player, foes, tele, quest, death, ctx, qs: DBG.qs, getBurden: () => burdenModel, openWorld: isOpenWorld }) : null;
+  let scriptedPrologueArrival = false, onOpeningRoad = false;
   if (isOpenWorld) {
     const sp = ow.getSpawn(DBG.qs.get('zone') || 'Z1');
-    // Arriving from the prologue: southern edge of Z1, on the road north toward Corrick (z 1150), facing north.
-    if (window.__arriveFromPrologue && !DBG.qs.has('zone')) player.teleport(-650, 1580, Math.PI);
-    else player.teleport(sp.x, sp.z, Math.PI);
-    // party fast travel from another map: ?tp=x,z spawns right beside the party member (party id survives in localStorage)
     const tpq = (DBG.qs.get('tp') || '').split(',').map(Number);
-    if (tpq.length === 2 && tpq.every((v) => isFinite(v))) { player.teleport(tpq[0] + 2, tpq[1] + 2, Math.PI); window.__partyTravel = { x: tpq[0], z: tpq[1] }; }
+    const hasPartyTp = tpq.length === 2 && tpq.every((v) => isFinite(v));
+    // Valid scripted Prologue completion arrival requires persisted milestones + confirmed First Reprieve.
+    // A stale ?tp= destination must never override a valid scripted arrival on the Southern Road.
+    const canComplete = questEngine.canCompletePrologue();
+    const pendingDawnCommit = !!(canComplete && !questEngine.state.flags.flag_prologue_done);
+    const explicitPrologueArrival = !!(canComplete && (window.__arriveFromPrologue || DBG.qs.get('arrive') === 'prologue'));
+    scriptedPrologueArrival = !!((pendingDawnCommit || explicitPrologueArrival) && !DBG.qs.has('zone'));
+    if (scriptedPrologueArrival) {
+      onOpeningRoad = true;
+      player.teleport(-650, 1580, Math.PI);
+      player.fullRestore();
+      player.locked = false;
+      questEngine.recordPrologueComplete(rpg);
+    } else if (hasPartyTp) {
+      // Party fast travel from another map: spawns beside party member without granting Prologue completion or story flags.
+      player.teleport(tpq[0] + 2, tpq[1] + 2, Math.PI);
+      window.__partyTravel = { x: tpq[0], z: tpq[1] };
+    } else if (!DBG.qs.has('zone') && questEngine.getSouthernRoadReloadSpawn()) {
+      // Reload along the Southern Road arc (Phase 4.2/4.3 milestones): keep player on the Southern Road, never Dunwold (-650, 1180) or Prologue.
+      const srSpawn = questEngine.getSouthernRoadReloadSpawn();
+      onOpeningRoad = !!srSpawn.dawn;
+      player.teleport(srSpawn.x, srSpawn.z, Math.PI);
+      player.fullRestore();
+      player.locked = false;
+      questEngine.recordEvent('prologue:reload_dawn_continuity', { x: srSpawn.x, z: srSpawn.z, reason: srSpawn.reason });
+    } else {
+      player.teleport(sp.x, sp.z, Math.PI);
+    }
     if (mp) mp.spawnAt = { x: player.x, z: player.z };   // shared spawn: later arrivals stand beside players already here instead of inside them
+    // Keep explicit lighting previews and ordinary world travel independent.
+    if (onOpeningRoad && !DBG.qs.has('time')) dayNight.setTime('dawn');
     ow.update(0, player.x, player.z);
     dayNight.update(0);
     const trk = document.getElementById('tracker'); if (trk) trk.style.display = 'none';
   }
   const owHud = setupOpenWorldHud(isOpenWorld, ow, dayNight, player, level, camera, ui);
   // Corrick south road stops (Mabry Tull, Rusk): open world only, self-contained in road_stops.js
-  // Core RPG & economy engine (XP, levels, stats, inventory, equipment, copper/silver/gold): open world only, so the prologue is untouched.
-  let rpg = null, roadStops = null;
-  if (isOpenWorld) { try { rpg = createRpg({ player, ui }); } catch (e) { console.warn('[rpg] skipped:', e); } }
+  // Core RPG & economy engine is now initialized above for both Prologue and Open World.
   // Skills & combat math engine (damage/crit/mitigation, DoTs/HoTs, debuffs, ally buffs, cooldowns): open world only, pure math.
   let skills = null;
   if (isOpenWorld && rpg) { try { skills = createSkills({ rpg, player }); } catch (e) { console.warn('[skills] skipped:', e); } }
-  if (isOpenWorld && rpg) {
-    Promise.all([burdenP,import('./gear20/world.js?v=22carry')]).then(([,kit])=>{
-      if (burdenModel?.texMode==='human13') kit.fitWorld(burdenModel,rpg,skills,gfx);
-    }).catch(error=>console.warn('[equipment] retaining base rig',error));
-  }
-  if (isOpenWorld && rpg) { try { roadStops = createRoadStops({ gfx, level, player, ui, camera, rpg, skills }); } catch (e) { console.warn('[road stops] skipped:', e); } }
+  // The opening shows the actual item. The Burden class remaps the legacy starter
+  // to a hammer in ordinary free roam. Keep skill selection and saved equipment intact.
+  const fittingP = rpg ? Promise.all([burdenP, import('./gear20/world.js?v=22carry')])
+    .then(([, kit]) => {
+      if (burdenModel?.texMode === 'human13') {
+        kit.fitWorld(burdenModel, rpg, onOpeningRoad ? null : skills, gfx);
+      }
+    }).catch(error => console.warn('[equipment] retaining base rig', error)) : burdenP;
+  if (isOpenWorld && rpg) { try { roadStops = createRoadStops({ gfx, level, player, ui, camera, rpg, skills, questEngine }); } catch (e) { console.warn('[road stops] skipped:', e); } }
   // Top-left town compass arrow + zoomable travel map: open world only, self-contained in nav_map.js (prologue untouched).
   let navMap = null;
   if (isOpenWorld) { try { navMap = createNavMap({ player, camera, ui, west:ow.west }); } catch (e) { console.warn('[nav map] skipped:', e); } }
@@ -211,7 +283,7 @@ async function boot() {
   let footsteps = null; // subtle footstep SFX (footsteps.js), created once music exists so it shares the unlocked context
   const voice = initVoice(music, DBG.qs); quest.voice = voice; // v16: Homesteader intro voice (shares the music context)
   if (mp) mp.socialLabels = !!(isOpenWorld && social);
-  window.__game = { owCombat, social, rpg, skills, roadStops, navMap, isOpenWorld, ow, dayNight, music, voice, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
+  window.__game = { questEngine, owCombat, social, rpg, skills, roadStops, navMap, isOpenWorld, ow, dayNight, music, voice, env, mp, burdenInfo, targeting, CFG, level, gfx, camera, world, ui, input, tele, player, foes, quest, death, collapse, ctx };
 
   // enemy bars
   const bars = new Map(); for (const f of foes.list) bars.set(f, ui.makeFoeBar(f.kind === 'boss'));
@@ -227,7 +299,7 @@ async function boot() {
   }
   // Main-story vein (Act I: The Hunt for Death) across Z1: Mabry -> Rusk -> Corrick market -> Pine-Hush Hollow -> Peat-Rack Cut.
   let storyVein = null;
-  if (isOpenWorld && rpg && roadStops) { try { storyVein = createStoryVein({ player, camera, ui, rpg, roadStops, navMap, level }); } catch (e) { console.warn('[story vein] skipped:', e); } }
+  if (isOpenWorld && rpg && roadStops) { try { storyVein = createStoryVein({ player, camera, ui, rpg, roadStops, navMap, level, questEngine }); } catch (e) { console.warn('[story vein] skipped:', e); } }
   window.__game.storyVein = storyVein;
   // shared open-world enemies: the room master simulates them, everyone else mirrors its snapshots (ow_combat.js setNet)
   if (owCombat && mp && owCombat.setNet) { try { const h = mp.owNet(); owCombat.setNet(h); mp.owOut = (d, nr) => { if (h.onMsg) h.onMsg(d, nr); }; } catch (e) { console.warn('[ow sync] skipped:', e); } }
@@ -295,6 +367,107 @@ async function boot() {
     try { coop = createCoop({ gfx, level, player, camera, ui, rpg, social, mp, owCombat, navMap }); } catch (e) { console.warn('[coop] skipped:', e); }
   }
   window.__game.coop = coop;
+  let trade = null;
+  if (isOpenWorld && rpg) {
+    try { trade = createTrade({ mp, rpg, social, ui }); } catch (e) { console.warn('[trade] skipped:', e); }
+  }
+  window.__game.trade = trade;
+  let eventSync = null;
+  if (isOpenWorld && rpg) {
+    try { eventSync = createEventSync({ mp, rpg }); } catch (e) { console.warn('[eventSync] skipped:', e); }
+  }
+  window.__game.eventSync = eventSync;
+  let southernRoad = null;
+  if (isOpenWorld && rpg) {
+    try {
+      southernRoad = createSouthernRoad({ gfx, level, player, ui, camera, rpg, questEngine, owCombat, eventSync, roadStops, mp });
+      if (roadStops && roadStops.setFiveSprigsTurnInHandler) {
+        roadStops.setFiveSprigsTurnInHandler(() => southernRoad.runFiveSprigsTurnInDialogue());
+      }
+    } catch (e) { console.warn('[southernRoad] skipped:', e); }
+  }
+  window.__game.southernRoad = southernRoad;
+  let bellorn = null;
+  if (isOpenWorld && rpg) {
+    try {
+      bellorn = createBellorn({
+        gfx, level, player, ui, camera, rpg, questEngine, owCombat,
+        roadStops, storyVein, corrickFill, berricBoss: extraBosses[0] || null, mp,
+      });
+    } catch (e) { console.warn('[bellorn] skipped:', e); }
+  }
+  window.__game.bellorn = bellorn;
+  let southernOrlain = null;
+  if (isOpenWorld && questEngine && owCombat && rpg) {
+    try {
+      southernOrlain = createSouthernOrlain({
+        gfx, level, player, ui, rpg, questEngine, owCombat, owBoss,
+        westernReach: ow?.west || null, storyVein, corrickFill, mp,
+      });
+    } catch (e) { console.warn('[southernOrlain] skipped:', e); }
+  }
+  window.__game.southernOrlain = southernOrlain;
+  let theSix = null;
+  if (isOpenWorld && questEngine && rpg) {
+    try {
+      theSix = createTheSix({
+        gfx, level, player, ui, rpg, questEngine, storyVein, bellorn, southernOrlain, corrickFill, mp,
+      });
+      if (p46CheckpointInfo?.applied && p46CheckpointInfo?.position && player?.teleport) {
+        player.teleport(p46CheckpointInfo.position.x, p46CheckpointInfo.position.z, p46CheckpointInfo.position.yaw);
+        if (p46CheckpointInfo.race) player.race = p46CheckpointInfo.race;
+        theSix.restoreFromSave();
+      }
+    } catch (e) { console.warn('[theSix] skipped:', e); }
+  }
+  window.__game.theSix = theSix;
+  let dunwoldArt = null;
+  if (southernOrlain && ow?.west) {
+    let disposed = false;
+    const stop = () => {
+      disposed = true;
+      dunwoldArt?.dispose();
+      dunwoldArt = null;
+      bus.off('southernOrlain:cleanup', stop);
+    };
+    bus.on('southernOrlain:cleanup', stop);
+    import('./orlain45.js').then(({createOrlainArt}) => {
+      if (!disposed) dunwoldArt = createOrlainArt(gfx, ow.west, southernOrlain, player);
+    }).catch(e => console.warn('[Dunwold] using original cave art', e));
+  }
+  // The road controller owns all quest and encounter state. Load the cast only
+  // in the overworld, after the appearance bank and untouched rig are ready.
+  let ithvalArt = null;
+  function stopIthvalArt(error) {
+    const failed=ithvalArt;
+    ithvalArt=null;
+    try { failed?.dispose(); } catch (e) { console.warn('[Ithval] cleanup',e); }
+    console.warn('[Ithval] retaining normal camera',error);
+  }
+  if (isOpenWorld && !DBG.qs.has('nomodel')) {
+    Promise.all([import('./ithvalBinding46.js'),bank,burdenP]).then(([{bindIthval},parts])=>{
+      if (parts && burdenModel) ithvalArt=bindIthval({gfx,ow,playerModel:burdenModel,parts,player});
+    }).catch(e=>console.warn('[Ithval] visual module unavailable',e));
+  }
+  let bellornArt = null;
+  if (bellorn && corrickFill && !DBG.qs.has('nomodel')) {
+    Promise.all([import('./bellornArt44.js'),bank,burdenP]).then(([{mountBellornArt},parts])=>{
+      if(!parts||!burdenModel)return;
+      bellornArt=mountBellornArt({theSix,bellorn,corrickFill,roadStops,ow,playerModel:burdenModel,parts,gfx,level,player,questEngine});
+    }).catch(e=>console.warn('[Bellorn art] retaining defaults',e));
+  }
+  let southernArt = null;
+  if (southernRoad && roadStops && !DBG.qs.has('nomodel')) {
+    Promise.all([import('./southernArt43.js'), bank, burdenP])
+      .then(([{ mountSouthernArt }, parts]) => {
+        if (!burdenModel || !parts) return;
+        southernArt = mountSouthernArt({
+          actors: southernRoad.actors, playerModel: burdenModel, parts, gfx, fen: roadStops.fen,
+        });
+        if (southernArt) bus.on('quest:cue', event => southernArt?.cue(event));
+      })
+      .catch(error => console.warn('[southern art] keeping fallback', error));
+  }
   if (navMap && navMap.setBossSource) {
     navMap.setBossSource(() => {
       const list = [];
@@ -304,19 +477,78 @@ async function boot() {
     });
   }
   try { footsteps = createFootsteps({ music, player, ui, isOpenWorld, qs: DBG.qs }); window.__game.footsteps = footsteps; } catch (e) { console.warn('[footsteps] skipped:', e); }
+  const perfExport = createPerfExport({
+    renderer: gfx.renderer,
+    getScene: () => !isOpenWorld ? 'crook' : (ow?.west?.inside && ow?.west?.active ? 'cave:' + ow.west.active.id : (Math.hypot(player.x + 650, player.z - 980) < 160 ? 'bellorn' : (level?.zoneAt ? (level.zoneAt(player.x, player.z)?.id || 'road') : 'road'))),
+    getActors: () => {
+      let n = 1;
+      if (mp) for (const r of mp.remotes.values()) if (r.have && r.actor?.root?.visible !== false) n++;
+      if (owCombat) for (const e of owCombat.enemies) if (e.alive && e.group?.visible) n++;
+      return n;
+    },
+    getPeers: () => mp ? mp.remotes.size : 0,
+  });
+  window.__game.perfExport = perfExport;
   let sfx = null;
   try { sfx = createAudioSfx({ music, footsteps, player, isOpenWorld, qs: DBG.qs }); window.__game.sfx = sfx; if(ow)ow.west.sfx=sfx; } catch (e) { console.warn('[sfx] skipped:', e); }
   let saveSync = null;
   try { saveSync = createSaveSync(); window.__game.saveSync = saveSync; } catch (e) { console.warn('[saveSync] skipped:', e); }
-  // boss death -> collapse -> scripted death
-  bus.on('foeDied', async (d) => {
-    if (d.foe.kind !== 'boss') return;
-    ui.toast('The corpse falls. The pile groans...'); camera.shake(0.25, 0.6);
-    await new Promise((r) => setTimeout(r, CFG.collapse.delayAfterBossDeath * 1000));
+  // boss death -> persist flag_pro_morveth_slain separately -> collapse -> scripted death (bypasses One More Breath)
+  let collapseTriggered = false;
+  const triggerCollapseSequence = async (recovered = false) => {
+    if (collapseTriggered) return;
+    collapseTriggered = true;
+    questEngine.recordPrologueMorvethSlain();
+    if (!recovered) {
+      const defeatLine = "Wait. You bleed warm... and yet the Waiting did not claim you. The Frozen Sovereign will want to see what hides in your shadow.";
+      questEngine.recordEvent('prologue:morveth_defeat', { boss: CFG.boss.name, line: defeatLine });
+      ui.toast(defeatLine);
+      camera.shake(0.25, 0.6);
+      await new Promise((r) => setTimeout(r, CFG.collapse.delayAfterBossDeath * 1000));
+    } else {
+      questEngine.recordEvent('prologue:reload_resume_collapse', {
+        flag_pro_morveth_slain: true,
+        flag_first_reprieve_seen: false,
+      });
+      ui.toast('The bone-pile groans overhead...');
+      camera.shake(0.25, 0.6);
+      await new Promise((r) => setTimeout(r, 400));
+    }
     if (death.state !== 'alive' && death.state !== 'lastStand') return;
     player.locked = true; ui.hideHint();
-    collapse.start(() => { player.locked = false; death.startScripted(); });
+    questEngine.recordEvent('prologue:collapse_start', { recovered, deathState: death.state });
+    collapse.start(() => {
+      player.locked = false;
+      questEngine.recordEvent('prologue:collapse_impact', { deathState: death.state });
+      death.startScripted();
+    });
+  };
+  bus.on('foeDied', (d) => {
+    if (isOpenWorld || !d?.foe || d.foe.kind !== 'boss') return;
+    if (!quest.isEligibleForMorvethKill?.(d.foe)) {
+      questEngine.recordEvent('prologue:morveth_kill_ignored_ineligible', {
+        x: +player.x.toFixed(2),
+        z: +player.z.toFixed(2),
+        accepted: !!quest.accepted,
+        satchelFound: !!quest.satchelFound,
+        bossSeen: !!quest.bossSeen,
+      });
+      return;
+    }
+    triggerCollapseSequence(false);
   });
+  // Reload recovery: Morveth already slain, First Reprieve not yet seen -> cannot skip scene
+  if (!isOpenWorld && questEngine.state.flags.flag_pro_morveth_slain && !questEngine.state.flags.flag_first_reprieve_seen && !DBG.at) {
+    if (foes.boss) { foes.boss.hp = 0; foes.boss.state = 'dead'; foes.boss.deadT = 9; }
+    player.teleport(0, -104, Math.PI);
+    camera.y = level.terrainY(0, -104);
+    quest.refresh();
+    const waitIntroThenCollapse = () => {
+      if (window.__introActive) { setTimeout(waitIntroThenCollapse, 150); return; }
+      triggerCollapseSequence(true);
+    };
+    setTimeout(waitIntroThenCollapse, 250);
+  }
   bus.on('playerLanded', () => camera.shake(0.035, 0.08));
   bus.on('playerHit', () => camera.shake(0.09, 0.15));
   bus.on('foeWoke', (d) => { if (d.foe.kind === 'boss') camera.shake(0.18, 0.9); });
@@ -439,7 +671,7 @@ async function boot() {
         else if (e.type === 'skill' && owCombat) { owCombat.onSkill(e.id); }   // open world: real skills from skills.js
         else if (e.type === 'skill') { if (player.useSkill(e.id, ctx) && time - lockedToastT > 6) { lockedToastT = time; ui.toast('Skill slots are placeholders: they target and close in, kits come later'); } }
         else if (e.type === 'dodge') { if (player.pressDodge(e.dx, e.dz)) ui.hideHint(); }
-        else if (e.type === 'tap') { if (!(social && social.onWorldTap && social.onWorldTap(e.x, e.y)) && !quest.onTap(e.x, e.y) && !owCombat?.loot.onTap(e.x,e.y)) targeting.tapLock(e.x, e.y, player, foes, camera); }   // tapping another player opens the Whisper / Invite pill (mmo_social.js)
+        else if (e.type === 'tap') { if (!(social && social.onWorldTap && social.onWorldTap(e.x, e.y)) && !(southernRoad && southernRoad.onTap(e.x, e.y)) && !quest.onTap(e.x, e.y) && !owCombat?.loot.onTap(e.x,e.y)) targeting.tapLock(e.x, e.y, player, foes, camera); }   // tapping another player opens the Whisper / Invite pill (mmo_social.js)
       }
       player.update(dt, input, ctx);
       foes.update(dt, ctx);
@@ -458,7 +690,17 @@ async function boot() {
       if (social && social.partySize) { try { partyMembers = Math.max(0, social.partySize() - 1); } catch (e) { partyMembers = 0; } }
       camera.setGroupZoom({ nearby, partyMembers });
     }
-    camera.update(dt, player.x, py, player.z);
+    const focus = southernArt?.frameSpeakers(dt, player, camera,
+      dlg ? questEngine.state.activeDialogueCursor?.scene : null) || player;
+    const framed = bellornArt?.frame(dt, focus, camera, dlg && questEngine.state.activeDialogueCursor?.scene) || focus;
+    let view=framed;
+    if (ithvalArt) {
+      try {
+        view=ithvalArt.frame(window.__game.theSix || window.__SH_THE_SIX__, dt, framed, camera,
+          dlg && questEngine.state.activeDialogueCursor?.scene);
+      } catch (e) { stopIthvalArt(e); }
+    }
+    camera.update(dt, view.x, py, view.z);
     gfx.updateTorch(time, player.x, py, player.z, player.yaw);   // night torch glow around the player (CFG.torch)
     if (death.field && !player.alive) player.hp = 0;
     if (mp) mp.post(dt, time);
@@ -466,9 +708,26 @@ async function boot() {
     ui.setHp(player.hp, player.maxHp);
     if (!owCombat) for (const id of ['c1', 'c2', 'c3', 'ult']) input.setCooldown(id, (player.skillCd[id] || 0) / CFG.skills[id].cooldown, '');
     updateFadeHoles();
+    if (ithvalArt && !DBG.qs.has('nofade')) {
+      try { ithvalArt.cutaway(camera,dt); }
+      catch (e) { stopIthvalArt(e); }
+    }
     if (env) env.update(player.x, player.z);
     if (isOpenWorld) { dayNight.update(dt); const zNow = ow.update(dt, player.x, player.z); owHud.update(time, zNow, py); }
     if (isOpenWorld) mp?.present(ow.west.inside ? ow.west.sight : ow.sight);
+    perfExport.beginUi();
+    if (southernRoad) southernRoad.update(dt, time);
+    if (bellorn) bellorn.update(dt, time);
+    if (southernOrlain) southernOrlain.update(dt, time);
+    if (theSix) theSix.update(dt, time);
+    if (dunwoldArt) {
+      try { dunwoldArt.update(time); }
+      catch (e) {
+        dunwoldArt.dispose();
+        dunwoldArt = null;
+        console.warn('[Dunwold] restored original cave art', e);
+      }
+    }
     if (roadStops) roadStops.update(dt, time);
     if (storyVein) storyVein.update(dt);
     if (skills) skills.tick(dt);
@@ -483,8 +742,21 @@ async function boot() {
     death.field?.updateHelper();
     if (shrines) shrines.update(dt);
     if (roamersCaches) roamersCaches.update(dt);
-    if (coop) coop.update(dt);
+    if (coop) coop.update(dt); if (trade) trade.update(); if (eventSync) eventSync.update(dt);
+    if (bellornArt) {
+      try { bellornArt.update(dt); }
+      catch(e){const old=bellornArt;bellornArt=null;old.dispose();console.warn('[Bellorn art] restored defaults',e);}
+    }
     if (corrickFill) corrickFill.update(dt, time);
+    if (southernArt) {
+      try { southernArt.update(dt); }
+      catch (error) {
+        const failed = southernArt;
+        southernArt = null;
+        console.warn('[southern art] restoring fallback', error);
+        failed.dispose();
+      }
+    }
     owCombat?.loot.update(dt, talking || navMap?.isOpen() || roadStops?.dialogueOpen());
     for (const f of foes.list) {
       const b = bars.get(f); if (!b) continue;   // open-world enemies draw their own nameplates (ow_combat.js)
@@ -494,7 +766,21 @@ async function boot() {
     const boss = foes.boss, bossOn = boss.targetable && death.state === 'alive';
     ui.bossBar(bossOn || (boss.state === 'rising'), boss.state === 'windup' && boss.cur?.def?.label ? 'Morveth · ' + boss.cur.def.label : CFG.boss.name, boss.hp / boss.maxHp);
     if (!started) { started = true;
-      if (isOpenWorld && window.__arriveFromPrologue && window.__arriveReveal) setTimeout(() => requestAnimationFrame(() => window.__arriveReveal()), 250);   // hold black briefly, then fade in gradually
+      if (isOpenWorld && (window.__arriveFromPrologue || window.__partyTp || DBG.qs.get('arrive') === 'prologue')) {
+        if (window.__arriveReveal) setTimeout(() => requestAnimationFrame(() => window.__arriveReveal()), 250);   // hold black briefly, then fade in gradually
+      }
+      if (isOpenWorld && scriptedPrologueArrival) {
+        questEngine.recordEvent('prologue:dawn_control', {
+          x: +player.x.toFixed(2),
+          z: +player.z.toFixed(2),
+          hp: player.hp,
+          maxHp: player.maxHp,
+          locked: player.locked,
+          race: player.race,
+          swordCount: rpg ? rpg.getCount('otis_sword') : 0,
+          satchelCount: rpg ? rpg.getCount('aulder_satchel') : 0,
+        });
+      }
       const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 600); }
     feedback?.update(dt);
     try {
@@ -503,7 +789,10 @@ async function boot() {
         r.rig?.carry?.before(r.carryElapsed,r.time<r.poseUntil);
         r.carryElapsed=0;
       }
+      perfExport.endUi();
+      perfExport.beginRender();
       if(!editing)gfx.renderer.render(gfx.scene, gfx.camera);
+      perfExport.endRender();
     } finally {
       burdenModel?.carry?.after();
       if(mp)for(const r of mp.remotes.values())if(r.actor.root.visible)r.rig?.carry?.after();
@@ -516,8 +805,15 @@ async function boot() {
     gfx.renderer.compile(gfx.scene, gfx.camera);
     for (const o of hid) o.visible = false;
   } catch (e) { console.warn('[precompile] skipped:', e); }
-  await Promise.race([burdenP, new Promise((r) => setTimeout(r, 15000))]);   // first frame shows Burden when he loads in time; otherwise he pops in later
+  await Promise.race([fittingP, new Promise((r) => setTimeout(r, 15000))]);   // first frame shows Burden when he loads in time; otherwise he pops in later
   requestAnimationFrame(frame);
   if (mp) mp.start();
 }
 boot().catch(fatal);
+
+// Phase 4.0 private data-driven quest engine hook (non-visual)
+window.__questEngineApi = { QuestEngine, computeVereuOutcome, createBerricEncounter, createMixedProgressParty, Z12FinalReprieveController };
+if (!window.__questEngine) {
+  window.__questEngine = new QuestEngine({ bus });
+  window.__questEngine.loadPack('./src/data/03b_prologue_zone1_data.json').catch(() => {});
+}

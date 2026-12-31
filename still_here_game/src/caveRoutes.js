@@ -4,7 +4,8 @@ import {mouth,deep,chambers,span,centre} from './westmarch.js?v=31';
 
 export const original={
   id:mouth.id,portal:mouth,zone:'Z1',levels:[7,9],...deep,chambers,span,centre,
-  hint:'Clear each chamber and light its brazier',done:'Dunwold rekindled',unit:'braziers'
+  hint:'Clear each chamber and light its brazier',done:'Dunwold rekindled · Vaulgor tunnel drag marks exposed',unit:'braziers',
+  clue:{id:'dunwold_vaulgor_drag_marks',name:'Vaulgor Tunnel Drag Marks',leadsTo:'ithval'}
 };
 
 // Depth, width, lateral offset, guarding creature, level, optional named guardian.
@@ -26,18 +27,18 @@ function route(id,name,zone,x,z,length,levels,wave,hint,done,unit,points,order=n
 }
 
 export const additions=[
-  route('reed','Rushlight Hollow','Z2',1044,1170,73,[12,15],[3.2,.104,1],
-    'Gather two lost lights and return to the boat','Boat lantern rekindled','lights',[
+  Object.assign(route('reed','Rushlight Hollow','Z2',1044,1170,73,[11,13],[3.2,.104,1],
+    'Gather two lost lights and return to the boat','Boat lantern rekindled · Fort Arven seal & Serael’s clasp found','lights',[
     [10,1.6,-2.9,'Boat lantern'],
-    [32,4.6,4.4,'First lost light','silt_hound',12],
-    [59,5.7,-5.1,'Second lost light','mire_stalker',15,'Miren, Lantern of the Reeds']
-  ],[1,2,0]),
-  route('ice','Vaelglass Rift','Z5',-927,-2704,90,[23,26],[-2.3,.151,2.6],
-    'Sound the ice chimes in the order shown','Ice chimes in harmony','chimes',[
-    [22,4.9,-4.5,'Low chime','moor_stray',23],
-    [47,4.5,4.3,'High chime','pulled_hound',24],
-    [76,6.2,-5.4,'Middle prism','brush_prowler',26,'Tharen, Prism of Winter']
-  ],[0,2,1]),
+    [32,4.6,4.4,'First lost light','silt_hound',11],
+    [59,5.7,-5.1,'Second lost light','mire_stalker',13,'Miren, Lantern of the Reeds']
+  ],[1,2,0]),{clue:{id:'fort_arven_seal_and_serael_clasp',name:'Fort Arven Seal & Serael’s Clasp',leadsTo:'kellis'}}),
+  Object.assign(route('ice','Vaelglass Rift','Z5',-927,-2704,90,[23,26],[-2.3,.151,2.6],
+    'Align the three sight-lenses in the order shown','Sight-lenses aligned · Melt-river clue revealed','lenses',[
+    [22,4.9,-4.5,'First sight-lens','moor_stray',23],
+    [47,4.5,4.3,'Second sight-lens','pulled_hound',24],
+    [76,6.2,-5.4,'Focus sight-lens','brush_prowler',26,'Tharen, Prism of Winter']
+  ],[0,2,1]),{clue:{id:'melt_river_water_door',name:'Melt-River Clue (Water Door)',leadsTo:'water_door'},legacyAliases:['chimes','ice_chimes']}),
   route('forge','Cinder Vault','Z8',2050,-1526,82,[41,44],[0,0,0],
     'Close both vents, then quench the crucible','Furnace quenched','seals',[
     [24,5.7,-5.5,'West vent','brush_prowler',41],

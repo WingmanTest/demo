@@ -55,7 +55,7 @@ export class Multiplayer {
     net.onEvent = (code, data, nr) => this.onEvent(code, data, nr);
     // hooks used by enemies.js
     netHooks.hit = (f, dmg, fx, fz, kn) => { this.stats.hitsSent++; net.send(EV.MSG, { k: 'hit', f: f.idx, d: dmg, x: r2(fx), z: r2(fz), n: kn || 0 }, 'master'); };
-    netHooks.wake = (f, delay) => net.send(EV.MSG, { k: 'wake', f: f.idx, d: delay }, 'master');
+    netHooks.wake = (f, delay, revive) => net.send(EV.MSG, { k: 'wake', f: f.idx, d: delay, r: revive ? 1 : 0 }, 'master');
     netHooks.hitApplied = (f, dmg) => { if (this.remotes.size) net.send(EV.MSG, { k: 'fh', f: f.idx, d: Math.round(dmg), b: this.hitBy || net.myNr }); };
     netHooks.reset = () => this.onResetRequest();
     this.setChip('connecting');
@@ -109,7 +109,8 @@ export class Multiplayer {
       const offsX = [0, 1.1, -1.1, 2.2, -2.2][slot % 5], offsZ = Math.floor(slot / 5) * 1.15;
       this.level.moveCircle(p, offsX, offsZ, CFG.player.radius); p._ax = p.x; p._az = p.z;
     }
-    this.joinedOnce = true; this.lastSent = null; this.sendPlayer(performance.now() / 1000, true);
+    this.joinedOnce = true; this.lastSent = null; this.lastMasterAt = performance.now();
+    this.sendPlayer(performance.now() / 1000, true);
     this.setChip('online');
   }
   onActorJoin(a) {
@@ -118,7 +119,9 @@ export class Multiplayer {
     if (this.authority) this.sendFoes(performance.now() / 1000);
   }
   onActorLeave(a) { const r = this.remotes.get(a.actorNr); if (r) this.ui.toast(r.name + ' left'); this.removeRemote(a.actorNr); }
+  noteMasterActivity() { this.lastMasterAt = performance.now(); }
   onMasterChange(m) {
+    this.lastMasterAt = performance.now();
     const me = this.net.myNr === m; this.setAuthority(me);
     if (me) { if (!this.openWorld) this.ui.toast('You are now hosting the enemies'); this.sendFoes(performance.now() / 1000); }
   }
@@ -173,13 +176,17 @@ export class Multiplayer {
         case 'hit':   // a client hit an enemy: the master applies it
           if (this.authority && f) { this.stats.hitsApplied++; this.hitBy = nr; f.takeHit(Math.min(40, +data.d || 0), +data.x, +data.z, +data.n); this.hitBy = 0; }
           break;
-        case 'wake': if (this.authority && f) f.wake(+data.d || 0); break;
+        case 'wake': if (this.authority && f) f.wake(+data.d || 0, { allowReviveDead: !!data.r }); break;
         case 'reset':
           if (this.authority && !this.player.alive && ![...this.remotes.values()].some((r) => r.nr !== nr && r.alive)) this.foes.resetLivingNow();
           break;
         case 'hurt': this.player.takeHit(+data.d || 0, +data.x, +data.z, +data.n); break;
+        case 'hb':
+          if (nr === this.net.masterNr) { this.lastMasterAt = performance.now(); this.hostStats = this.hostStats || { takeovers: 0, hbSent: 0, hbRecv: 0 }; this.hostStats.hbRecv++; }
+          break;
         case 'fh': if (f && data.b !== this.net.myNr) dmgNumber(f.x, f.height + 0.1, f.z, String(data.d), 'foe'); break;
         default:
+          if (nr === this.net.masterNr && typeof data.k === 'string' && (data.k === 'ow_snap' || data.k.indexOf('ow_b_') === 0 || data.k.indexOf('owb_') === 0)) this.lastMasterAt = performance.now();
           if (typeof data.k === 'string' && data.k.indexOf('soc_') === 0 && this.socialOut) this.socialOut(data, nr);   // open-world social layer (mmo_social.js)
           else if (typeof data.k === 'string' && data.k.indexOf('ow_') === 0 && this.owOut) this.owOut(data, nr);   // open-world enemy sync (ow_combat.js)
           break;
@@ -241,6 +248,27 @@ export class Multiplayer {
     if (!net.online) { this.gfx.updateTorch2(time, false, 0, 0, 0, 0); return; }
     if (now - this.lastSendT >= 1 / N.sendHz - 0.004 || (this.discreteChanged() && now - this.lastSendT > 0.025)) this.sendPlayer(now);
     if (!this.openWorld && this.authority && this.remotes.size && now - this.lastFoeT >= 1 / N.foeHz - 0.004) this.sendFoes(now);
+    // Stalled-host watchdog: master sends lightweight heartbeat; healthy peers elect deterministically after 2.0s silence with 5.0s hysteresis.
+    const nowMs = performance.now();
+    if (!this.hostStats) this.hostStats = { takeovers: 0, hbSent: 0, hbRecv: 0 };
+    if (!this.lastMasterAt) this.lastMasterAt = nowMs;
+    if (this.authority && this.remotes.size > 0) {
+      if (nowMs - (this.lastHbSent || 0) >= 600) {
+        this.lastHbSent = nowMs; this.hostStats.hbSent++;
+        net.send(EV.MSG, { k: 'hb', t: Math.round(nowMs) });
+      }
+    } else if (!this.authority && this.remotes.size > 0 && !document.hidden) {
+      const silenceMs = nowMs - this.lastMasterAt;
+      if (silenceMs >= 2000 && nowMs - (this.lastTakeoverAt || 0) >= 5000) {
+        const cands = net.actors().map((a) => a.actorNr).filter((nr) => nr !== net.masterNr).sort((a, b) => a - b);
+        const rank = cands.indexOf(net.myNr);
+        if (rank >= 0 && silenceMs >= 2000 + rank * 600) {
+          this.lastTakeoverAt = nowMs;
+          this.hostStats.takeovers++;
+          net.setMasterClient(net.myNr);
+        }
+      }
+    }
     let near = null, nd = 1e9;
     for (const r of this.remotes.values()) { if (!r.have) continue; const d = Math.hypot(r.x - p.x, r.z - p.z); if (d < nd) { nd = d; near = r; } if (!this.socialLabels) r.placeLabel(this.camera, this.ui, this.sc, p.x, p.z); }
     if (near && nd < 30) this.gfx.updateTorch2(time, true, near.x, this.level.terrainY(near.x, near.z), near.z, near.yaw); else this.gfx.updateTorch2(time, false, 0, 0, 0, 0);
@@ -257,6 +285,10 @@ export class Multiplayer {
     c.className = cls;
   }
 
+  hostInfo() {
+    const net = this.net, nowMs = performance.now(), hs = this.hostStats || { takeovers: 0, hbSent: 0, hbRecv: 0 };
+    return { me: net.myNr, master: net.masterNr, isMaster: net.isMaster, authority: this.authority, peers: this.remotes.size, silenceMs: this.lastMasterAt ? Math.round(nowMs - this.lastMasterAt) : 0, takeovers: hs.takeovers, handoffs: net.handoffCount || 0, hbSent: hs.hbSent, hbRecv: hs.hbRecv };
+  }
   // for tests / debugging
   info() {
     const net = this.net, r = [...this.remotes.values()].map((q) => ({ nr: q.nr, name: q.name, x: +q.x.toFixed(2), z: +q.z.toFixed(2), yaw: +q.yaw.toFixed(2), state: q.state, hp: q.hp, clip: q.clip, have: q.have, atkN: q.atk.n, buf: q.buf.length }));

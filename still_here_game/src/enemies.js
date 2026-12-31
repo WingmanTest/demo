@@ -37,8 +37,24 @@ export class Foe {
   get alive() { return this.state !== 'dead'; }
   get awake() { return this.state !== 'dormant' && this.state !== 'dead'; }
 
-  wake(delay) {
-    if (!this.authority) { if (this.state === 'dormant' && netHooks.wake) netHooks.wake(this, delay || 0); return; }
+  wake(delay, opts = {}) {
+    const reviveDead = !!(opts && opts.allowReviveDead);
+    if (!this.authority) {
+      if ((this.state === 'dormant' || (reviveDead && this.state === 'dead')) && netHooks.wake) {
+        netHooks.wake(this, delay || 0, reviveDead);
+        return;
+      }
+      // Offline/unhooked replica fallback: if a late/returning player enters an encounter whose boss is already dead
+      // and no remote master hook is present, take local authority and revive so they can fight without reloading.
+      if (reviveDead && this.state === 'dead' && !netHooks.wake) {
+        this.setAuthority(true);
+        this.reset();
+        this.state = 'waking';
+        this.wakeDelay = delay || 0;
+      }
+      return;
+    }
+    if (reviveDead && this.state === 'dead') this.reset();
     if (this.state === 'dormant') { this.state = 'waking'; this.wakeDelay = delay || 0; }
   }
 

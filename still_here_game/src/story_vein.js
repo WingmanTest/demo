@@ -30,14 +30,21 @@ export const PORTAL = { x: +(_M.x + _UX * 60).toFixed(1), z: +(_M.z + _UZ * 60).
 // The garrison point itself sits inside geometry, so the arrival stays short of it. A local move only: no world geometry.
 const _G = SPOTS.garrison, _A0 = { x: _C.x - 16, z: _C.z };
 const _AD = Math.hypot(_A0.x - _G.x, _A0.z - _G.z) || 1;
-export const PORTAL_ARRIVAL = { x: +(_G.x + (_A0.x - _G.x) / _AD * 45).toFixed(1), z: +(_G.z + (_A0.z - _G.z) / _AD * 45).toFixed(1), name: 'Long Trestle' };
+// Phase 4.6 Foldway landing fix: first arrival lands at the west approach of Long Trestle (364.0, 1080.0)
+// instead of 45 m short of Fort Arven (1076.0, 929.3), preserving the first meeting with Kivo & Sergeant Hester Gallow.
+export const PORTAL_ARRIVAL_FORT = { x: +(_G.x + (_A0.x - _G.x) / _AD * 45).toFixed(1), z: +(_G.z + (_A0.z - _G.z) / _AD * 45).toFixed(1), name: 'Fort Arven' };
+export const PORTAL_ARRIVAL = { x: +(_A0.x).toFixed(1), z: +(_A0.z).toFixed(1), name: 'Long Trestle' };
+const LONG_TRESTLE_KIVO = { name: 'Kivo', x: 374.5, z: 1077.8 };
+const LONG_TRESTLE_HESTER = { name: 'Sgt. Hester Gallow', x: 376.5, z: 1082.2 };
+// Player forward is (sin(yaw), cos(yaw)), so east is +pi/2; face directly toward Kivo at (374.5, 1077.8) from (364.0, 1080.0).
+export const PORTAL_ARRIVAL_YAW = +Math.atan2(LONG_TRESTLE_KIVO.x - PORTAL_ARRIVAL.x, LONG_TRESTLE_KIVO.z - PORTAL_ARRIVAL.z).toFixed(4);
 
 const MABRY = { x: -646.7, z: 1450, name: 'Merren Sedge' };
 const RUSK = { x: -653.3, z: 1310, name: 'Tovin Rill' };
 
 const fresh = () => ({ v: 1, nesta: 'new', pine: 'new', grist: 'new', marrow: 'new', causeway: 'new' });
 
-export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, level }) {
+export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, level, questEngine = null }) {
   let st = fresh();
   try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const p = JSON.parse(raw); if (p && p.v === 1) st = Object.assign(fresh(), p); } } catch (e) { /* storage blocked */ }
   const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); } catch (e) { /* ignore */ } };
@@ -65,6 +72,16 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     const s = stage(), r = road();
     const fenN = (r.fen || []).reduce((a, b) => a + b, 0), spN = (r.spool || []).reduce((a, b) => a + b, 0);
     if (s === 1) {
+      if (questEngine && typeof questEngine.isFreshMintGated === 'function' && questEngine.isFreshMintGated(r)) {
+        const f = questEngine.state?.flags || {};
+        if (f.flag_z1_tareth_escort_active) {
+          return { stage: 1, title: 'Last of the Ward', text: 'Escort Tareth Hald north to Merren Sedge’s Watch-Post', target: MABRY };
+        }
+        if (f.flag_z1_tareth_hounds_slain) {
+          return { stage: 1, title: 'Last of the Ward', text: 'Speak with Tareth Hald on the Southern Road', target: { name: 'Tareth Hald', x: -650, z: 1580 } };
+        }
+        return { stage: 1, title: 'Last of the Ward', text: 'Slay the pursuing Tracehounds', target: { name: 'Branded Tracehounds', x: -650, z: 1568 } };
+      }
       if (r.mabry === 'active' && fenN < 5) { const f = nearestOpen(roadStops ? roadStops.fen : [], r.fen); return { stage: 1, title: 'Five Sprigs for the Dead', text: 'Gather Widow’s Mint bundles ' + fenN + '/5 up the lane', target: f ? { name: 'Widow’s Mint', x: f.x, z: f.z } : MABRY }; }
       if (r.mabry === 'ready' || (r.mabry === 'active' && fenN >= 5)) return { stage: 1, title: 'Five Sprigs for the Dead', text: 'Return to Merren Sedge', target: MABRY };
       return { stage: 1, title: 'Five Sprigs for the Dead', text: 'Talk to Merren Sedge on the east verge', target: MABRY };
@@ -77,7 +94,24 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     if (s === 3) return { stage: 3, title: 'Six Went Down', text: st.nesta === 'heard' ? 'Hear Dessa Orrel out at Bellorn market stalls' : 'Ask after the Six Wardens at Bellorn market stalls', target: SPOTS.nesta };
     if (s === 4) return { stage: 4, title: 'Whistle Across the Mere', text: 'Bring down Hadran Voss at Ithval (Group Encounter · 2–4 players)', target: SPOTS.grist };
     if (s === 7) return { stage: 7, title: 'Beyond Last Acre', text: 'Follow the Ironbidden trail north-east to the Parting Stone at Last Acre', target: SPOTS.marrow };
-    if (s === 8) return { stage: 8, title: 'A Letter in the Rain', text: 'Read the Letter from Fort Arven a short way east of the Parting Stone', target: WATCH_DISPATCH };
+    if (s === 8) {
+      const f = questEngine?.state?.flags || {};
+      if (f.flag_z1_dispatch_read) {
+        const kivoMet = Boolean(f.flag_z2_kivo_met);
+        const hesterMet = Boolean(f.flag_z2_hester_met);
+        if (kivoMet && !hesterMet) {
+          return { stage: 8, title: 'A Letter in the Rain', text: 'Speak with Sergeant Hester Gallow at Long Trestle', target: LONG_TRESTLE_HESTER };
+        }
+        if (hesterMet && !kivoMet) {
+          return { stage: 8, title: 'A Letter in the Rain', text: 'Speak with Kivo at Long Trestle', target: LONG_TRESTLE_KIVO };
+        }
+        if (portalGuides()) {
+          return { stage: 8, title: 'A Letter in the Rain', text: 'Step through the Foldway east of the Parting Stone to reach Long Trestle, or walk the bog road', target: PORTAL };
+        }
+        return { stage: 8, title: 'A Letter in the Rain', text: 'Speak with Kivo and Sergeant Hester Gallow at Long Trestle', target: LONG_TRESTLE_KIVO };
+      }
+      return { stage: 8, title: 'A Letter in the Rain', text: 'Read the Letter from Fort Arven a short way east of the Parting Stone', target: WATCH_DISPATCH };
+    }
     if (portalGuides()) return { stage: 9, title: 'East to Fort Arven', text: 'Step through the Foldway east of the Parting Stone to reach Long Trestle, or walk the bog road.', target: PORTAL };
     return { stage: 9, title: 'East to Fort Arven', text: 'Dessel Fens foothold open. Head east toward Fort Arven.', target: SPOTS.garrison };
   }
@@ -184,7 +218,37 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
   const refreshTracker = () => { if (roadStops && roadStops.refreshHud) roadStops.refreshHud(); };
   const emitStage = (key) => { try { bus.emit('story:stage', { key, stage: stage() }); } catch (e) {} };
 
+  let dessaHandler = null, pineHandler = null, gristHandler = null, marrowHandler = null, causewayHandler = null, portalHandler = null;
+  function finalizeMarrow() {
+    if (st.marrow === 'done') return;
+    st.marrow = 'done'; save(); emitStage('marrow'); refreshTracker(); syncCompass();
+  }
+  function finalizeCauseway() {
+    if (st.causeway === 'done') return;
+    if (st.marrow !== 'done') st.marrow = 'done';
+    st.causeway = 'done'; save(); emitStage('causeway'); refreshTracker(); syncCompass();
+  }
+  function finalizePine() {
+    if (st.pine === 'done') return;
+    st.pine = 'done'; save(); emitStage('pine'); refreshTracker(); syncCompass();
+  }
+  function finalizeGrist() {
+    if (st.grist === 'done') return;
+    if (st.pine !== 'done') st.pine = 'done';
+    st.grist = 'done'; save(); emitStage('grist'); refreshTracker(); syncCompass();
+  }
+  function finalizeNestaTurnIn() {
+    if (st.nesta === 'done') return;
+    st.deliveredChain = true;
+    st.deliveredSatchel = true;
+    st.nesta = 'done';
+    save();
+    emitStage('nesta');
+    refreshTracker();
+    syncCompass();
+  }
   function openNesta() {
+    if (typeof dessaHandler === 'function') { closePanel(); dessaHandler(); return; }
     const who = SPOTS.nesta.name + ' · ' + SPOTS.nesta.role, s = stage();
     if (s < 3) return showPanel(who, LINES.nestaEarly, [['Leave', closePanel, 'sec']]);
     if (s > 3) return showPanel(who, s >= 7 ? 'So it was Voss, out at Ithval. And you brought him down. Watch yourself past Last Acre.' : LINES.nestaDone, [['Leave', closePanel, 'sec']]);
@@ -193,15 +257,19 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
   }
   function completeNesta() {
     if (st.nesta === 'done') return;
+    const delivered = [];
+    if (!st.deliveredChain && rpg.owns('sixfold_ward_chain')) { rpg.removeItem('sixfold_ward_chain', 1); st.deliveredChain = true; delivered.push('Sixfold Ward Chain'); }
+    if (!st.deliveredSatchel && rpg.owns('aulder_satchel')) { rpg.removeItem('aulder_satchel', 1); st.deliveredSatchel = true; delivered.push('Aulder’s Satchel'); }
     st.nesta = 'done'; save();
     rpg.addCoin(REWARD.nesta.coin);
-    ui.toast('Six Went Down · +' + REWARD.nesta.xp + ' XP · +' + coinPlain(REWARD.nesta.coin));
+    ui.toast('Six Went Down' + (delivered.length ? ' · Delivered ' + delivered.join(' & ') : '') + ' · +' + REWARD.nesta.xp + ' XP · +' + coinPlain(REWARD.nesta.coin));
     rpg.addXp(REWARD.nesta.xp);
     emitStage('nesta');
     showPanel(SPOTS.nesta.name + " · " + SPOTS.nesta.role, "Six Went Down complete. Next: west to Ithval — Hadran Voss has the lost crew's hounds there. Take someone with you if you can.", [['Leave', closePanel]]);
     refreshTracker();
   }
   function openPine() {
+    if (typeof pineHandler === 'function') { closePanel(); pineHandler(); return; }
     const who = 'Roll of Stones · Ithval', s = stage();
     if (st.nesta !== 'done') return showPanel(who, LINES.pineLocked, [['Leave', closePanel, 'sec']]);
     if (st.pine === 'done') return showPanel(who, s >= 7 ? LINES.gristDone : LINES.pineDone, [['Leave', closePanel, 'sec']]);
@@ -218,6 +286,7 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     refreshTracker();
   }
   function completeGrist() {
+    if (typeof gristHandler === 'function') return gristHandler();
     if (stage() !== 4 || st.grist === 'done') return null;
     let pineBonus = null;
     if (st.pine !== 'done') {
@@ -235,6 +304,7 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     return { xp: GRIST_REWARD.xp, coin: GRIST_REWARD.coin, pineBonus };
   }
   function openMarrow() {
+    if (typeof marrowHandler === 'function') { closePanel(); marrowHandler(); return; }
     const who = 'Parting Stone · Last Acre';
     if (st.grist !== 'done') return showPanel(who, LINES.marrowLocked, [['Leave', closePanel, 'sec']]);
     if (st.marrow === 'done') return showPanel(who, LINES.marrowDone, [['Leave', closePanel, 'sec']]);
@@ -251,6 +321,7 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     refreshTracker(); syncCompass();
   }
   function openCauseway() {
+    if (typeof causewayHandler === 'function') { closePanel(); causewayHandler(); return; }
     const who = 'Letter from Fort Arven · Long Trestle';
     if (st.marrow !== 'done') return showPanel(who, LINES.causewayLocked, [['Leave', closePanel, 'sec']]);
     if (st.causeway === 'done') return showPanel(who, LINES.causewayDone, [['Leave', closePanel, 'sec']]);
@@ -271,7 +342,7 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
   }
 
   // ---------- portal (appears once Causeway Watch is done) ----------
-  const portalOpen = () => st.causeway === 'done';
+  const portalOpen = () => st.causeway === 'done' || Boolean(questEngine?.state?.flags?.flag_z1_dispatch_read);
   // Zone lookup for the story arrow (Dec 23, 2026). Falls back to '' when the level has no zone lookup.
   function zoneIdAt(x, z) { try { const Z = level && level.zoneAt ? level.zoneAt(x, z) : null; return Z && Z.id ? Z.id : ''; } catch (e) { return ''; } }
   // Story portals, each leading from the zone it stands in to the zone it arrives in. Only open portals count.
@@ -310,9 +381,20 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     const f = fadeEl(); f.style.opacity = '1';
     setTimeout(() => {
       const a = PORTAL_ARRIVAL;
-      player.teleport(a.x, a.z, -Math.PI / 2);   // same shared open world; facing east into the causeway
+      player.teleport(a.x, a.z, PORTAL_ARRIVAL_YAW);   // same shared open world; facing east toward Kivo at Long Trestle
       player.tpN = (player.tpN || 0) + 1;
-      if (camera) camera.y = gy(a.x, a.z);
+      try { if (typeof portalHandler === 'function') portalHandler({ from: PORTAL, to: a }); } catch (e) {}
+      try { bus.emit('storyVein:portalEnter', { from: PORTAL, to: a }); } catch (e) {}
+      if (camera) {
+        camera.x = a.x;
+        camera.z = a.z;
+        camera.y = gy(a.x, a.z);
+        if (typeof camera.syncTeleport === 'function') camera.syncTeleport(player.tpN);
+        if (typeof camera._resetSteering === 'function') {
+          camera._resetSteering(Math.atan2(LONG_TRESTLE_KIVO.x - a.x, -(LONG_TRESTLE_KIVO.z - a.z)));
+        }
+        if (typeof camera.update === 'function') camera.update(0, a.x, gy(a.x, a.z), a.z);
+      }
       ui.toast('Long Trestle');
       refreshTracker(); syncCompass();
       setTimeout(() => { f.style.opacity = '0'; portalBusy = false; }, 140);
@@ -329,7 +411,11 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     if (k === 'portal') return openPortal();
     if (k === 'pine') return openPine();
     if (k === 'marrow') return openMarrow();
-    if (k === 'causeway') return openCauseway();
+    if (k === 'causeway') {
+      // Single authored Watch Dispatch location is (-419.4, 699.3). Legacy paid saves stay readable; unread progress cannot claim at (380, 1080).
+      if (st.causeway === 'done') return showPanel('Letter from Fort Arven · Long Trestle', LINES.causewayDone, [['Leave', closePanel, 'sec']]);
+      return;
+    }
     return openNesta();
   }
   function interact() {
@@ -348,8 +434,8 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     if (k === 'nesta') { if (s < 3) return ''; if (s === 3) return st.nesta === 'heard' ? '!' : '?'; return ''; }
     if (k === 'pine') { if (st.nesta === 'done' && st.pine !== 'done') return st.grist === 'done' ? '?' : '!'; return ''; }
     if (k === 'marrow') return s === 7 ? '!' : '';
-    if (k === 'causeway') return s === 8 ? '!' : '';
-    if (k === 'watch') return s === 8 ? '!' : '';
+    if (k === 'causeway') return '';
+    if (k === 'watch') return (s === 8 && !questEngine?.state?.flags?.flag_z1_dispatch_read) ? '!' : '';
     if (k === 'portal') return portalOpen() ? '\u25ce' : '';
     return '';
   }
@@ -364,6 +450,9 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
       const sp = SPOT_OF(k);
       const d = Math.hypot(sp.x - player.x, sp.z - player.z);
       dists[k] = d;
+      if (k === 'pine' && typeof pineHandler === 'function') continue; // Phase 4.5 southernOrlain owns #cfAct at Ithval Roll of Stones
+      if (k === 'causeway') continue; // Phase 4.6: single authored Watch Dispatch at (-419.4, 699.3); never claim unread letter at (380, 1080)
+      if (k === 'watch' && questEngine?.state?.flags?.flag_z1_dispatch_read) continue; // Phase 4.6: dispatch read; Long Trestle uses #cfAct for Kivo & Hester
       if (k === 'watch' && s0 !== 8) continue;              // the nearby dispatch only matters during Causeway Watch
       if (k === 'portal' && !portalOpen()) continue;
       const r = k === 'nesta' ? 3.8 : 4.6;
@@ -419,6 +508,17 @@ export function createStoryVein({ player, camera, ui, rpg, roadStops, navMap, le
     reset() { st = fresh(); save(); refreshTracker(); syncCompass(); },
     portal: { spot: PORTAL, arrival: PORTAL_ARRIVAL, dispatch: WATCH_DISPATCH, open: portalOpen, enter: enterPortal },
     completeGrist,
+    setDessaHandler(fn) { dessaHandler = typeof fn === 'function' ? fn : null; },
+    setPineHandler(fn) { pineHandler = typeof fn === 'function' ? fn : null; },
+    setGristHandler(fn) { gristHandler = typeof fn === 'function' ? fn : null; },
+    finalizeNestaTurnIn,
+    finalizePine,
+    finalizeGrist,
+    setMarrowHandler(fn) { marrowHandler = typeof fn === 'function' ? fn : null; },
+    setCausewayHandler(fn) { causewayHandler = typeof fn === 'function' ? fn : null; },
+    setPortalHandler(fn) { portalHandler = typeof fn === 'function' ? fn : null; },
+    finalizeMarrow,
+    finalizeCauseway,
     sync: () => { refreshTracker(); syncCompass(); },
   };
 }

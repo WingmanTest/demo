@@ -18,7 +18,7 @@ export const NAME_MAX = 14;
 export const CHAT_MAX = 80;
 export const CHAT_LOG_MAX = 80;   // shared by the Social drawer log and the bottom-left expanded chat
 export const CHAT_PEEK_S = 5.5;   // transient bottom-left chat lines stay visible this long, then fade
-export const PARTY_MAX = 4;
+export const PARTY_MAX = 5;
 export const HEARTBEAT_S = 2;
 export const BUBBLE_S = 4.5;
 export const QUICK = [
@@ -167,6 +167,49 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   let myName = loadPlayerName();
   let partyId = lsGet(PARTY_KEY) || ''; let hadParty = false;
   const saveParty = () => lsSet(PARTY_KEY, partyId || null);
+  let partyLeaderNr = 0;
+  let leaderSeq = 0;
+  function setPartyLeader(nr, seq, reason) {
+    nr = +nr || 0;
+    if (!partyId) { nr = 0; seq = 0; }
+    if (seq != null && seq < leaderSeq && partyLeaderNr && nr !== partyLeaderNr) return false;
+    const prev = partyLeaderNr;
+    partyLeaderNr = nr;
+    if (seq != null && seq > leaderSeq) leaderSeq = seq;
+    if (prev !== partyLeaderNr) {
+      try {
+        bus.emit('party:leaderChanged', {
+          partyId,
+          leaderNr: partyLeaderNr,
+          leaderName: partyLeaderNr === myNr() ? myName : (partyLeaderNr ? nameOf(partyLeaderNr) : ''),
+          prevLeaderNr: prev,
+          reason: reason || 'update',
+        });
+      } catch (e) {}
+    }
+    return true;
+  }
+  function electPartyLeader(reason) {
+    if (!partyId) { setPartyLeader(0, 0, reason || 'disband'); return 0; }
+    const active = [myNr(), ...partyMembers().map((x) => x.nr)].filter((n) => n > 0).sort((a, b) => a - b);
+    if (!active.length) return 0;
+    if (partyLeaderNr && active.includes(partyLeaderNr)) return partyLeaderNr;
+    setPartyLeader(active[0], leaderSeq + 1, reason || 'elect');
+    return partyLeaderNr;
+  }
+  function transferLeader(targetNr) {
+    targetNr = +targetNr;
+    if (!partyId || !targetNr) return { ok: false, reason: 'no_party' };
+    if (partyLeaderNr && partyLeaderNr !== myNr()) return { ok: false, reason: 'not_leader' };
+    if (targetNr !== myNr() && !isPartyNr(targetNr)) return { ok: false, reason: 'not_member' };
+    leaderSeq += 1;
+    setPartyLeader(targetNr, leaderSeq, 'transfer');
+    send({ k: 'soc_pleader', p: partyId, nr: targetNr, by: myNr(), seq: leaderSeq });
+    broadcastMeta(true);
+    pushLog({ sys: true, text: (targetNr === myNr() ? myName : nameOf(targetNr)) + ' is now party leader.', t: Date.now() });
+    renderSheet(); renderParty();
+    return { ok: true, leaderNr: targetNr, seq: leaderSeq };
+  }
   // the RPG engine exposes getLevel()/getSnapshot(), not getState(): reading getState always fell back to 1, so every other player saw "Lv 1"
   const myLevel = () => { try { if (!rpg) return 1; if (rpg.getLevel) return (rpg.getLevel() | 0) || 1; if (rpg.getSnapshot) return (rpg.getSnapshot().level | 0) || 1; return rpg.getState ? (rpg.getState().level | 0) || 1 : 1; } catch (e) { return 1; } };
   const myClass = () => { try { return skills && skills.getClass ? skills.getClass() : ''; } catch (e) { return ''; } };
@@ -263,7 +306,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   const mapLabel = (m) => (m === 'prologue' ? 'Aulder’s Crook' : 'Aderren');
 
   const send = (msg, to) => { if (mp && mp.sendSocial) mp.sendSocial(msg, to); };
-  function myMeta() { return { k: 'soc_meta', n: myName, l: myLevel(), c: myClass(), h: Math.round(player.hp), m: Math.round(player.maxHp), p: partyId || '' }; }
+  function myMeta() { return { k: 'soc_meta', n: myName, l: myLevel(), c: myClass(), h: Math.round(player.hp), m: Math.round(player.maxHp), p: partyId || '', ld: partyId ? (partyLeaderNr || myNr()) : 0, ls: leaderSeq }; }
   function broadcastMeta(force) {
     if (!online()) return;
     const m = myMeta(), sig = JSON.stringify(m);
@@ -519,7 +562,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     if (isPartyNr(nr)) return false;
     if (partyId && partyMembers().length + 1 >= PARTY_MAX) { toast('Party is full (' + PARTY_MAX + ')'); return false; }
     invitesOut.set(nr, performance.now() / 1000 + 45);
-    send({ k: 'soc_pinv', n: myName, p: partyId || '' }, nr);
+    send({ k: 'soc_pinv', n: myName, p: partyId || '', ld: partyId ? (partyLeaderNr || myNr()) : myNr(), ls: leaderSeq }, nr);
     pushLog({ sys: true, text: 'Invited ' + nameOf(nr) + ' to a party.', t: Date.now() });
     toast('Party invite sent to ' + nameOf(nr));
     renderSheet();
@@ -535,6 +578,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     const inv = inviteIn; inviteIn = null; showInvite();
     partyId = inv.partyId || ('pt' + inv.nr + '_' + Date.now().toString(36));
     saveParty();
+    setPartyLeader(inv.leaderNr || inv.nr, Math.max(1, inv.leaderSeq || 1), 'accept');
     send({ k: 'soc_pacc', p: partyId, n: myName }, inv.nr);
     broadcastMeta(true);
     pushLog({ sys: true, text: 'Joined ' + inv.name + '\'s party.', t: Date.now() });
@@ -549,7 +593,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   }
   function leaveParty() {
     if (!partyId) return false;
-    const old = partyId; partyId = ''; saveParty();
+    const old = partyId; partyId = ''; saveParty(); setPartyLeader(0, 0, 'leave');
     send({ k: 'soc_pleave', p: old, n: myName });
     broadcastMeta(true);
     pushLog({ sys: true, text: 'You left the party.', t: Date.now() });
@@ -566,6 +610,10 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       case 'soc_meta': {
         const prev = meta.get(nr);
         meta.set(nr, { name: clean(d.n, NAME_MAX) || nameOf(nr), level: Math.max(1, d.l | 0), classId: clean(d.c, 20), hp: num(d.h, 0), maxHp: Math.max(1, num(d.m, 1)), partyId: clean(d.p, 40), t: now });
+        if (partyId && clean(d.p, 40) === partyId && (+d.ld > 0)) {
+          const dls = Math.max(0, d.ls | 0);
+          if (!partyLeaderNr || dls > leaderSeq) setPartyLeader(+d.ld, dls, 'meta');
+        }
         gone.delete(nr);
         if (!prev) broadcastMeta(true);   // a newcomer asked / appeared: make sure they learn who we are
         break;
@@ -585,7 +633,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       }
       case 'soc_pinv': {
         if (partyId && d.p && d.p === partyId) return;
-        inviteIn = { nr, name: clean(d.n, NAME_MAX) || nameOf(nr), partyId: clean(d.p, 40), until: now + 45 };
+        inviteIn = { nr, name: clean(d.n, NAME_MAX) || nameOf(nr), partyId: clean(d.p, 40), leaderNr: (+d.ld > 0 ? +d.ld : nr), leaderSeq: Math.max(0, d.ls | 0), until: now + 45 };
         showInvite();
         try { bus.emit('social:invite', { from: nr, name: inviteIn.name }); } catch (e) {}
         break;
@@ -593,7 +641,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       case 'soc_pacc': {
         invitesOut.delete(nr);
         const p = clean(d.p, 40); if (!p) return;
-        if (!partyId) { partyId = p; saveParty(); }
+        if (!partyId) { partyId = p; saveParty(); setPartyLeader(myNr(), Math.max(1, leaderSeq + 1), 'create'); } else if (!partyLeaderNr) { electPartyLeader('join'); }
         // if we already lead a different party, the accepter's meta carries our id (they adopted it below) -- keep ours.
         if (partyId !== p) send({ k: 'soc_pacc', p: partyId, n: myName, fix: 1 }, nr);
         broadcastMeta(true);
@@ -612,8 +660,21 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       case 'soc_pleave': {
         if (partyId && d.p === partyId && isPartyNr(nr)) {
           meta.get(nr).partyId = '';
+          if (partyLeaderNr === nr) electPartyLeader('leader_left');
           renderParty();
           pushLog({ sys: true, text: (clean(d.n, NAME_MAX) || nameOf(nr)) + ' left the party.', t: Date.now() }); toast((clean(d.n, NAME_MAX) || nameOf(nr)) + ' left the party'); }
+        break;
+      }
+      case 'soc_pleader': {
+        if (!partyId || clean(d.p, 40) !== partyId) return;
+        const target = +d.nr || 0, seq = Math.max(0, d.seq | 0);
+        if (!target) return;
+        if (target === myNr() || isPartyNr(target)) {
+          if (setPartyLeader(target, seq, 'transfer')) {
+            pushLog({ sys: true, text: (target === myNr() ? myName : nameOf(target)) + ' is now party leader.', t: Date.now() });
+            renderSheet(); renderParty();
+          }
+        }
         break;
       }
       default: break;
@@ -724,7 +785,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     if (dest.map === myMap()) { fadeTeleport(dest.x, dest.z, dest.name); return true; }
     lsSet(PARTY_KEY, partyId || null);
     const u = new URL(location.href);
-    if (dest.map === 'openworld') { u.searchParams.set('world', '1'); u.searchParams.set('arrive', 'prologue'); }
+    if (dest.map === 'openworld') { u.searchParams.set('world', '1'); u.searchParams.delete('arrive'); }
     else { u.searchParams.delete('world'); u.searchParams.delete('zone'); u.searchParams.delete('mode'); u.searchParams.delete('arrive'); }
     // the member's room can be briefly unknown right after they switch maps: custom ?room= groups share a base across maps, so keep ours
     const rp = dest.room ? roomParamFor(dest.room, dest.map) : (new URL(location.href).searchParams.get('room') || '');
@@ -835,7 +896,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
   function update() {
     const now = performance.now() / 1000, dt = Math.min(0.2, now - lastT); lastT = now;
     // room change / rejoin: re-announce ourselves
-    if (mp && mp.net && mp.net.roomName !== lastRoom) { lastRoom = mp.net.roomName; lastMetaSig = ''; hbT = 0; }
+    if (mp && mp.net && mp.net.roomName !== lastRoom) { lastRoom = mp.net.roomName; lastMetaSig = ''; hbT = 0; guide.clear(); }
     hbT -= dt;
     if (online()) { if (hbT <= 0) { hbT = HEARTBEAT_S; broadcastMeta(true); } else broadcastMeta(false); }
 
@@ -850,6 +911,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       if (movedAway) { pushLog({ sys: true, text: m.name + ' is in the other map. Use Fast Travel to join them.', t: Date.now() }); }
       else if (m && partyId && m.partyId === partyId) { pushLog({ sys: true, text: m.name + ' left the party (disconnected).', t: Date.now() }); toast(m.name + ' left the party'); }
       meta.delete(nr); gone.delete(nr); invitesOut.delete(nr);
+      if (partyId && partyLeaderNr === nr) electPartyLeader('leader_disconnect');
       const p = plates.get(nr); if (p) { p.el.remove(); plates.delete(nr); }
       const b = bubbles.get(nr); if (b) { b.el.remove(); bubbles.delete(nr); }
     }
@@ -858,7 +920,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     if (partyId && remoteParty().length) { hadParty = true; lastAwayT = performance.now() / 1000; }
     // keep the party while the cross-map party link is still connecting or a member may be switching maps
     const beaconSettled = beacon.joined && performance.now() / 1000 - beacon.joinedAt > 10;
-    if (partyId && hadParty && !partyMembers().length && !remoteParty().length && gone.size === 0 && beaconSettled && performance.now() / 1000 - lastAwayT > 15) { partyId = ''; saveParty(); hadParty = false; }   // everyone left / disconnected
+    if (partyId && hadParty && !partyMembers().length && !remoteParty().length && gone.size === 0 && beaconSettled && performance.now() / 1000 - lastAwayT > 15) { partyId = ''; saveParty(); setPartyLeader(0, 0, 'disband'); hadParty = false; }   // everyone left / disconnected
     if (inviteIn && (now > inviteIn.until || !remotes().has(inviteIn.nr))) { inviteIn = null; showInvite(); }
 
     if (now >= nextStrip) { nextStrip = now + .1; renderParty(); }
@@ -936,6 +998,7 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
       partyId, inParty: inParty(), sheetOpen,
       remotes: [...remotes().entries()].map(([nr, r]) => { const m = meta.get(nr) || {}; const p = plates.get(nr); return { nr, name: nameOf(nr), level: m.level || null, partyId: m.partyId || '', party: isPartyNr(nr), x: +r.x.toFixed(1), z: +r.z.toFixed(1), dist: Math.round(Math.hypot(r.x - player.x, r.z - player.z)), plate: p && p.el.style.display !== 'none' ? p.tx.textContent : null, plateParty: !!(p && p.el.classList.contains('party')), defaultLabelHidden: !r.lbl || r.lbl.style.display === 'none' }; }),
       party: partyMembers().map(({ nr, r, m }) => ({ nr, name: nameOf(nr), level: m.level, hp: m.hp, maxHp: m.maxHp, dist: Math.round(Math.hypot(r.x - player.x, r.z - player.z)) })),
+      partyLeaderNr, partyLeaderName: partyLeaderNr === myNr() ? myName : (partyLeaderNr ? nameOf(partyLeaderNr) : ''), isPartyLeader: !!partyId && partyLeaderNr === myNr(),
       inviteIn: inviteIn ? { nr: inviteIn.nr, name: inviteIn.name } : null,
       chatOpen: fullOpen, unread, peekLines: [...peek.children].map((d) => ({ text: d.textContent, fading: d.classList.contains('out') })),
       chat: chatLog.map((e) => ({ ...e })),
@@ -946,6 +1009,9 @@ export function createSocial({ mp, player, camera, level, rpg, skills, navMap, u
     isPartyNr, nameOf, classOf: nr => meta.get(nr)?.classId, closeSheets,
     awayParty: () => remoteParty().map((m) => ({ ...m })),
     partySize: () => (partyId ? 1 + partyMembers().length + remoteParty().length : 0),
+    partyLeader: () => ({ nr: partyLeaderNr, name: partyLeaderNr === myNr() ? myName : (partyLeaderNr ? nameOf(partyLeaderNr) : ''), isMe: !!partyId && partyLeaderNr === myNr(), seq: leaderSeq }),
+    isPartyLeader: () => !!partyId && partyLeaderNr === myNr(),
+    transferLeader,
     beaconInfo: () => ({ joined: beacon.joined, pid: beacon.pid, state: beacon.client && beacon.Photon ? beacon.Photon.LoadBalancing.LoadBalancingClient.StateToName(beacon.client.state()) : null, retryT: beacon.retryT, tries: beacon.tries, members: [...beacon.members.values()] }),
     openSheet, closeSheet, openChat: openFull, closeChat: closeFull, NAME_KEY, PARTY_KEY,
     onWorldTap, startWhisper, sendWhisper, closePill,

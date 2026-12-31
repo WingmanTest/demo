@@ -85,6 +85,88 @@ export class UI {
   }
   get dialogueOpen() { return $('dlg').classList.contains('on'); }
 
+  // Data-driven branching dialogue reusing existing #dlg and #dlg button styles (no visual/CSS edits).
+  // Supports optional choices, repeated-tap debounce, and walk-away cancellation via cancelDialogue().
+  dialogueGraph(nodes, startId, hooks = {}) {
+    return new Promise((res) => {
+      const box = $('dlg'), btn = $('dbtn'), who = $('dwho'), tx = $('dtx');
+      let done = false, locked = false, curId = startId, lastAct = 0;
+      const choiceEls = [];
+      const clearChoices = () => {
+        while (choiceEls.length) { const el = choiceEls.pop(); el.remove(); }
+        btn.style.display = '';
+      };
+      const cleanup = () => {
+        done = true;
+        clearChoices();
+        box.classList.remove('on', 'vo');
+        document.body.classList.remove('dlg');
+        btn.onclick = null;
+        this._dlgCancel = null;
+      };
+      const showNode = (id) => {
+        if (done) return;
+        const node = nodes[id];
+        if (!node) { cleanup(); res('done'); return; }
+        curId = id;
+        locked = false;
+        clearChoices();
+        who.textContent = node.speaker || '';
+        tx.textContent = node.text || '';
+        document.body.classList.add('dlg');
+        box.classList.add('on');
+        if (hooks.onEnterNode) hooks.onEnterNode(id, node);
+        if (Array.isArray(node.choices) && node.choices.length) {
+          btn.style.display = 'none';
+          node.choices.forEach((ch, idx) => {
+            const cb = document.createElement('button');
+            cb.type = 'button';
+            cb.dataset.dlgChoice = ch.id || String(idx);
+            cb.textContent = ch.label;
+            cb.onclick = (e) => {
+              e.stopPropagation();
+              const now = performance.now();
+              if (done || locked || now - lastAct < 180) return;
+              lastAct = now;
+              locked = true;
+              if (hooks.onChoice) hooks.onChoice(id, idx, ch);
+              if (ch.cancel) { cleanup(); res('left:' + id); }
+              else if (ch.next && nodes[ch.next]) showNode(ch.next);
+              else { cleanup(); res('done'); }
+            };
+            box.appendChild(cb);
+            choiceEls.push(cb);
+          });
+        } else {
+          btn.style.display = '';
+          btn.textContent = node.buttonLabel || (node.next ? 'Continue' : 'Close');
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const now = performance.now();
+            if (done || locked || now - lastAct < 180) return;
+            lastAct = now;
+            locked = true;
+            if (hooks.onAdvance) hooks.onAdvance(id, node);
+            if (node.next && nodes[node.next]) showNode(node.next);
+            else { cleanup(); res('done'); }
+          };
+        }
+      };
+      this._dlgCancel = () => {
+        if (done) return;
+        const leftAt = curId;
+        cleanup();
+        res('left:' + leftAt);
+      };
+      showNode(startId);
+    });
+  }
+  cancelDialogue() {
+    const c = this._dlgCancel;
+    this._dlgCancel = null;
+    if (c) c();
+  }
+
   // ---- v16: voiced dialogue. Chunks appear on their cue times (driven by the voice clock, or a wall clock if muted/undecodable),
   // no taps needed; a tap anywhere skips to the next chunk (and seeks the voice there, so text and voice stay in sync).
   // Resolves when the player presses the final button, which appears only after the last chunk has been spoken.
@@ -161,16 +243,40 @@ export class UI {
   flash(alpha, sec) { const f = $('flash'); f.style.transition = 'none'; f.style.opacity = alpha; void f.offsetWidth; f.style.transition = 'opacity ' + sec + 's'; f.style.opacity = 0; }
 
   // ---- Reprieve placeholder + hub end card ----
-  async reprieve(lines) {
+  async reprieve(lines, opts = {}) {
+    if (this._inReprieve) return;
+    this._inReprieve = true;
     const s = $('reprieve'), els = s.querySelectorAll('.ln'), tap = s.querySelector('.tap');
-    els.forEach((e, i) => { e.textContent = lines[i] || ''; e.classList.remove('on'); }); tap.classList.remove('on');
+    let tapReady = false, resolved = false;
+    const onEarly = () => { if (!tapReady && opts.onEarlyTap) opts.onEarlyTap(); };
+    s.addEventListener('pointerup', onEarly);
+    els.forEach((e, i) => { e.textContent = lines[i] || ''; e.classList.remove('on'); });
+    tap.classList.remove('on');
     s.classList.add('on');
+    if (opts.onStart) opts.onStart();
     await wait(0.8);
     const n = Math.min(els.length, lines.length);
-    for (let i = 0; i < n; i++) { els[i].classList.add('on'); await wait(i === n - 1 ? 2.4 : 2.2); }   // last line gets the old 1.2 s + apple 1.2 s pause
+    for (let i = 0; i < n; i++) {
+      els[i].classList.add('on');
+      if (opts.onLine) opts.onLine(i, lines[i]);
+      await wait(i === n - 1 ? 2.4 : 2.2);   // last line gets the old 1.2 s + apple 1.2 s pause
+    }
+    tapReady = true;
+    s.removeEventListener('pointerup', onEarly);
     tap.classList.add('on');
-    await new Promise((res) => { const h = () => { s.removeEventListener('pointerup', h); res(); }; s.addEventListener('pointerup', h); });
+    if (opts.onReady) opts.onReady();
+    await new Promise((res) => {
+      const h = () => {
+        if (resolved) return;
+        resolved = true;
+        s.removeEventListener('pointerup', h);
+        if (opts.onContinue) opts.onContinue();
+        res();
+      };
+      s.addEventListener('pointerup', h);
+    });
     s.classList.remove('on');
+    this._inReprieve = false;
   }
   endCard(onRestart) { $('endcard').classList.add('on'); $('restart').onclick = onRestart; }
 

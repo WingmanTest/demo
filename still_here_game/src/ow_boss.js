@@ -1,11 +1,12 @@
+import {fitWhistler,fitWhistlerHound} from './dominion45.js';
 import {pro,coat} from "./finish22.js";
 import {hide} from "./hide15.js?v=1";
-import {bossArt} from './hazards15.js?v=2ward';
+import {bossArt} from './hazards15.js?v=45iron';
 // Still Here Z1 group encounter: Cullane Grist, Lv 5 crowned peat-cut overseer at Pine-Hush Hollow (open world only; moved here from
 // Peat-Rack Cut after the Dec 21 playtest so he stands at the first objective after Nesta Quill's lead).
 // Self-contained in this module. Gameplay / sync / rewards live here; the body is a visual stand-in built from the existing
-// rigged brawny human (assets/burden/burden_anim_v8_jpg.glb, build_heavy + shoulders_broad morphs) scaled ~1.3x with a subtle
-// Dominion crown glow. Astra can replace the body, crown and telegraph look later (Phase 15) through registerBossRenderer /
+// rigged brawny human (assets/burden/burden_anim_v8_jpg.glb, build_heavy + shoulders_broad morphs) scaled ~1.3x.
+// Voss carries a physical whistle. Astra can replace the body, crown and telegraph look later (Phase 15) through registerBossRenderer /
 // registerTelegraphStyle without touching the fight logic. See /workspace/still_here/docs/ow_boss_api.md.
 //
 // Multiplayer: the room master (same authority as ow_combat.js) simulates the boss, its telegraphs, threat and the summoned
@@ -194,7 +195,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   cairn.netPush = () => {};
   if (isGrist) {
     const cg = new THREE.Group();
-    const runeMat = gfx.basic(0xc68aff, { transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    const runeMat = gfx.basic(0xffbd64, { transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
     const cr = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.12, 24).rotateX(-Math.PI / 2), runeMat); cr.position.y = 0.1; cg.add(cr);
     cg.visible = false; root.add(cg); cairn.group = cg;
     if (foes && Array.isArray(foes.list)) foes.list.push(cairn);
@@ -257,6 +258,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       pro(n,gfx);
     });
 
+    const whistle=isGrist?fitWhistler(gfx,body):null;
     anim.play('Idle_ShoulderHammer', { fade: 0 }); anim.update(0);
     body.updateMatrixWorld(true);
     const box = new THREE.Box3(), tmp = new THREE.Box3();
@@ -264,33 +266,44 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     const naturalH = Math.max(0.5, box.max.y - box.min.y), s = (1.75 / naturalH) * BCFG.bodyScale;
     body.scale.setScalar(s); body.position.y = -box.min.y * s;
     const g = new THREE.Group(); g.add(body);
-    // subtle Dominion crown glow: a thin pale circlet with short points floating just over the brow
-    const head = body.getObjectByName('head');
+    // The Whistler signals with brass. Other encounters keep their circlet.
     const crown = new THREE.Group();
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.016, 6, 20), M.crown); band.rotation.x = Math.PI / 2; crown.add(band);
-    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; const p = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.075, 4), M.crown); p.position.set(Math.sin(a) * 0.13, 0.04, Math.cos(a) * 0.13); crown.add(p); }
-    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), M.crownGlow); crown.add(glow);
-    crown.position.set(0, 0.33, 0.0);   // floats just above the crown of the head (head bone sits at the skull base)
-    if (head) head.add(crown); else { crown.position.y = 1.75 * BCFG.bodyScale + 0.1; g.add(crown); }
+    if(!isGrist){
+      const head = body.getObjectByName('head');
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.016, 6, 20), M.crown); band.rotation.x = Math.PI / 2; crown.add(band);
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; const p = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.075, 4), M.crown); p.position.set(Math.sin(a) * 0.13, 0.04, Math.cos(a) * 0.13); crown.add(p); }
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), M.crownGlow); crown.add(glow);
+      crown.position.set(0, 0.33, 0.0);   // floats just above the crown of the head (head bone sits at the skull base)
+      if (head) head.add(crown); else { crown.position.y = 1.75 * BCFG.bodyScale + 0.1; g.add(crown); }
+    }
     let dead = false, castAction, lastCast='', alert=false, lift=0;
     return {
       object: g, crown,
       interrupt(){lastCast='';lift=0;anim.play('Hit_React',{fade:.055,restart:true});},
       update(dt, t, en) {
+        if(whistle)whistle.visible=en.alive&&en.cast==='whistle';
         if(en.awake&&!alert) lift=.95;
         alert=en.awake;
         if(!alert)lift=0;
         lift=Math.max(0,lift-dt);
         const flare=Math.sin(Math.PI*lift/.95);
         const ambush=en.cast==='ambush'?Math.sin(Math.PI*Math.min(1,en.castT/.65)):0;
-        crown.scale.setScalar((1+.62*flare+.72*ambush)*(en.alive?1:Math.max(0,1-en.deadT*1.7)));
-        g.rotation.x=en.alive?-.13*flare+.21*ambush:0;
-        crown.rotation.y = t * 0.6; M.crown.opacity = 0.7 + Math.sin(t * 2.2) * 0.15;
+        if(!isGrist){
+          crown.scale.setScalar((1+.62*flare+.72*ambush)*(en.alive?1:Math.max(0,1-en.deadT*1.7)));
+          crown.rotation.y = t * 0.6; M.crown.opacity = 0.7 + Math.sin(t * 2.2) * 0.15;
+        }
+        g.rotation.x=en.alive&&!whistle?.visible?-.13*flare+.21*ambush:0;
         if (!en.alive) { if (!dead) { dead = true; anim.play('Death', { fade: 0.1 }); } anim.update(dt); return; }
         dead = false;
         if (en.hitFlash > 0.1 && anim.current !== 'Hit_React' && !(en.cast)) anim.play('Hit_React', { fade: 0.05, restart: true });
         // play() restarts one-shots. Seek the swing once per cast clock instead.
-        if(en.cast){
+        if(whistle?.visible){
+          // Keep the hammer shouldered through the signal. A windup here
+          // would incorrectly telegraph a second melee attack.
+          if(lastCast)castAction?.setEffectiveTimeScale(1);
+          lastCast='';
+          anim.play('Idle_ShoulderHammer',{fade:.12});
+        }else if(en.cast){
           const clip=en.cast==='melee'?'Attack_1':en.cast==='sweep'||en.cast==='rollers'?'Attack_2':'Attack_3';
           if(lastCast!==en.cast||anim.current!==clip)castAction=anim.play(clip,{fade:.085,restart:true,speed:0});
           lastCast=en.cast;
@@ -336,6 +349,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     if (houndAsset) {
       const body = cloneSkinned(houndAsset.scene); body.scale.setScalar(1.66 * 1.06); body.position.y = -0.259 * 1.66;
       body.traverse((n) => { if (n.isSkinnedMesh) n.frustumCulled = false; });
+      if(isGrist)fitWhistlerHound(gfx,body);
       const mixer = new THREE.AnimationMixer(body), acts = {};
       for (const c of houndAsset.animations) {
         const a=acts[c.name]=mixer.clipAction(c);
@@ -491,9 +505,14 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     if (!b.alive || !isChannelInterruptable(b.cast)) return false;
     const prev = b.cast;
     b.cast = ''; b.castT = 0; castCd = 1.0;
+    const prevCairnX = (isGrist && prev === 'cairn') ? r2(cairn.x) : undefined;
+    const prevCairnZ = (isGrist && prev === 'cairn') ? r2(cairn.z) : undefined;
+    const prevCairnY = (isGrist && prev === 'cairn') ? r2(gy(cairn.x, cairn.z)) : undefined;
     if (prev === 'cairn') clearCairn();
     if (rend && rend.interrupt) rend.interrupt();
-    if (conditions) conditions.apply(b.id, 'staggered', prev === 'cairn' ? 3.2 : 3.0);
+    const stagDur = prev === 'cairn' ? 3.2 : 3.0;
+    if (conditions) conditions.apply(b.id, 'staggered', stagDur);
+    try { bus.emit('owBoss:interrupt', { id: BCFG.id, name: BCFG.name, prev, source: why || 'interrupt', durationSec: stagDur, x: b.x, z: b.z, ...(prevCairnX != null ? { cairnX: prevCairnX, cairnY: prevCairnY, cairnZ: prevCairnZ } : {}) }); } catch (e) {}
     stats.interrupts++;
     const label = why === 'cairn_broken' ? 'CAIRN SHATTERED — STAGGERED!' : 'INTERRUPTED — STAGGERED!';
     fct(b.x, BCFG.height + 1.1, b.z, label, 'crit');
@@ -580,6 +599,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   // ---------- fight flow ----------
   function startFight(why) {
     fightOn = true; pullGrace = 1.0; stats.pulls++; stuckT = 0; lastAct = { x: b.x, z: b.z, hp: b.hp };
+    try { bus.emit('owBoss:aggro', { id: BCFG.id, name: BCFG.name, x: b.x, z: b.z, why }); } catch (e) {}
     b.state = 'chase'; b.awake = true;
     for (const q of players()) if (q.alive && dTo(b, q) <= BCFG.scaleRange) participants.add(q.nr);
     refreshScale();
@@ -617,13 +637,15 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   function killBoss() {
     if (!b.alive) return;
     b.alive = false; b.targetable = false; b.state = 'dead'; b.hp = 0; b.awake = false; b.cast = ''; b.castT = 0; b.deadT = 0; deadClock = 0;
+    const deadCairn = isGrist && (cairn.active || cairn.x || cairn.z) ? { cairnX: r2(cairn.x), cairnY: r2(gy(cairn.x, cairn.z)), cairnZ: r2(cairn.z) } : null;
     mire.on = false; clearAdds(); clearCairn(); setInvulnerable(false); phase2 = false; ambushLungeT = 0; stats.kills++;
     if (conditions) conditions.clear(b.id);
     if (hazards) hazards.clearBySource(b.id);
     if (targeting && targeting.current === b) { targeting.current = null; targeting.locked = false; }
     if (skills) skills.clearEffects(b.id);
     const by = [...contrib];
-    if (net.online()) net.send({ k: NET_PFX + 'dead', by, x: r2(b.x), z: r2(b.z), s: 1 });
+    if (net.online()) net.send({ k: NET_PFX + 'dead', by, x: r2(b.x), z: r2(b.z), s: 1, ...(deadCairn || {}) });
+    try { bus.emit('owBoss:dead', { id: BCFG.id, name: BCFG.name, place: PLACE, x: b.x, z: b.z, by, ...(deadCairn || {}) }); } catch (e) {}
     rewardBoss(by, b.x, b.z);
     if (checkQuestDone()) {
       timedActive = true;
@@ -637,13 +659,17 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     fightOn = false;
     pushSnap(true);
   }
-  function remoteKillBoss(by, x, z) {
+  function remoteKillBoss(by, x, z, cairnPos) {
+    const deadCairn = isGrist
+      ? (cairnPos && cairnPos.cairnX != null ? cairnPos : ((cairn.active || cairn.x || cairn.z) ? { cairnX: r2(cairn.x), cairnY: r2(gy(cairn.x, cairn.z)), cairnZ: r2(cairn.z) } : null))
+      : null;
     if (b.alive) {
       b.alive = false; b.targetable = false; b.state = 'dead'; b.hp = 0; b.cast = ''; b.deadT = 0;
-      mire.on = false; clearAdds();
+      mire.on = false; clearAdds(); clearCairn();
       if (targeting && targeting.current === b) { targeting.current = null; targeting.locked = false; }
     }
     if (x != null) { b.x = x; b.z = z; }
+    try { bus.emit('owBoss:dead', { id: BCFG.id, name: BCFG.name, place: PLACE, x: b.x, z: b.z, by: Array.isArray(by) ? by : [], ...(deadCairn || {}) }); } catch (e) {}
     rewardBoss(by, b.x, b.z);
   }
   function respawnBoss(announce = false) {
@@ -860,6 +886,8 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     }
     callout = isChannelInterruptable(kind) ? ('[INTERRUPT] ' + (B_CAST[kind] || kind)) : (B_CAST[kind] || '');
     calloutT = Math.max(2.4, b.castDur);
+    const castCairn = (isGrist && kind === 'cairn') ? { cairnX: r2(cairn.x), cairnY: r2(gy(cairn.x, cairn.z)), cairnZ: r2(cairn.z), cairn: { active: cairn.active, alive: cairn.alive, x: r2(cairn.x), y: r2(gy(cairn.x, cairn.z)), z: r2(cairn.z) } } : null;
+    try { bus.emit('owBoss:cast', { id: BCFG.id, name: BCFG.name, cast: kind, castDur: b.castDur, hpFrac: b.maxHp ? b.hp / b.maxHp : 1, whistleN: b.whistleN, x: b.x, z: b.z, ...(castCairn || {}) }); } catch (e) {}
   }
   function endCast(tgt) {
     const k = b.cast; b.cast = ''; b.castT = 0;
@@ -1068,6 +1096,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       c: b.cast || '', ct: r2(b.castT), cd: r2(b.castDur), cy: r2(b.castYaw), w: b.whistleN, fo: fightOn ? 1 : 0,
       ta: timedActive ? 1 : 0, ri: (timedActive && nextSpawnAt > 0) ? Math.max(0, Math.ceil((nextSpawnAt - Date.now()) / 1000)) : 0,
       mr: mire.on ? [mire.nr, r2(mire.x), r2(mire.z)] : 0,
+      ...(isGrist ? { cn: cairn.active ? [1, cairn.alive ? 1 : 0, r2(cairn.x), r2(cairn.z), r2(cairn.hp), cairn.maxHp] : 0 } : {}),
       adds: adds.map((e) => [e.active ? 1 : 0, e.alive ? 1 : 0, r2(e.x), r2(e.z), r2(e.yaw), r2(e.hp), r2(e.windup), e.moving ? 1 : 0, e.state]),
     };
   }
@@ -1087,6 +1116,15 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     // remember the master's fight flag so a client promoted to master (old master left) resumes the fight instead of idling
     if (s.fo != null) replicaFight = !!s.fo; else replicaFight = b.awake || b.hp < b.maxHp;
     if (s.mr) { mire.on = true; mire.nr = s.mr[0]; mire.x = s.mr[1]; mire.z = s.mr[2]; } else mire.on = false;
+    if (isGrist && 'cn' in s) {
+      if (s.cn && s.cn[0]) {
+        cairn.active = true; cairn.alive = !!s.cn[1]; cairn.targetable = cairn.alive;
+        cairn.x = s.cn[2]; cairn.z = s.cn[3]; cairn.hp = s.cn[4]; cairn.maxHp = s.cn[5];
+        if (cairn.group) { cairn.group.position.set(cairn.x, gy(cairn.x, cairn.z), cairn.z); cairn.group.visible = cairn.alive; }
+      } else if (cairn.active) {
+        clearCairn();
+      }
+    }
     b.nx = s.x; b.nz = s.z; b.nyaw = s.y;
     if (!s.a || b.nx === null) { b.x = s.x; b.z = s.z; }
     if (!wasAlive && s.a) { b.x = s.x; b.z = s.z; }
@@ -1118,7 +1156,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
       }
       case NET_PFX + 'dead': {
         const by = Array.isArray(d.by) ? d.by : [];
-        if (d.s) remoteKillBoss(by, d.x, d.z);
+        if (d.s) remoteKillBoss(by, d.x, d.z, d.cairnX != null ? { cairnX: d.cairnX, cairnY: d.cairnY, cairnZ: d.cairnZ } : null);
         else { const e = adds[d.f]; if (e) { if (e.alive) { e.alive = false; e.targetable = false; e.state = 'dead'; e.deadT = 0; } rewardAdd(e, by); } }
         break;
       }
@@ -1248,7 +1286,7 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
     else {
       // Fallback: if the master stops sending boss snapshots for 1.5 s (stalled / frozen master tab), keep the fight alive
       // locally until its snapshots resume, so the boss never stands frozen on the other players' screens.
-      const stale = net.online() && lastSnapAt > 0 && simNow - lastSnapAt > 1.5;
+      const stale = net.online() && lastSnapAt > 0 && simNow - lastSnapAt > 4.0;
       if (stale) {
         if (!takeover) {
           takeover = true; stats.takeovers = (stats.takeovers || 0) + 1;
@@ -1280,10 +1318,10 @@ export function createOwBoss({ gfx, level, player, camera, ui, rpg, skills, foes
   }
 
   return {
-    update, boss: b, adds, home: HOME, place: PLACE, getMapMarker, registerBossRenderer, registerTelegraphStyle,
+    update, boss: b, adds, cairn: isGrist ? cairn : null, home: HOME, place: PLACE, getMapMarker, registerBossRenderer, registerTelegraphStyle,
     state: () => ({
       id: BCFG.id, name: BCFG.name, place: PLACE, timedActive, questDone: checkQuestDone(), respawnInSec: Math.ceil(remainingRespawnSec()), lastAnnouncement: lastAnnounce,
-      auth: isAuth(), alive: b.alive, hp: Math.round(b.hp), maxHp: b.maxHp, players: b.players, state: b.state, cast: b.cast, castT: r2(b.castT), invulnerable: !!b.invulnerable, phase2: !!phase2, cairn: isGrist ? { active: cairn.active, alive: cairn.alive, hp: Math.round(cairn.hp), maxHp: cairn.maxHp } : null,
+      auth: isAuth(), alive: b.alive, hp: Math.round(b.hp), maxHp: b.maxHp, players: b.players, state: b.state, cast: b.cast, castT: r2(b.castT), invulnerable: !!b.invulnerable, phase2: !!phase2, cairn: isGrist ? { active: cairn.active, alive: cairn.alive, hp: Math.round(cairn.hp), maxHp: cairn.maxHp, x: r2(cairn.x), y: r2(gy(cairn.x, cairn.z)), z: r2(cairn.z) } : null,
       x: r2(b.x), z: r2(b.z), tgt: b.tgtNr, me: net.myNr(), fightOn, takeover, whistleN: b.whistleN, mire: mire.on ? { nr: mire.nr, x: r2(mire.x), z: r2(mire.z) } : null,
       threat: [...threat.entries()].map(([nr, t]) => ({ nr, total: Math.round(t.total), recent: Math.round(t.recent) })),
       participants: [...participants], contrib: [...contrib],

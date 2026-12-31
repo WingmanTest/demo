@@ -103,7 +103,7 @@ export class Market {
       const [role, x, z, yaw, scale] = residents[i];
       let person = this.people[i];
       const d = Math.hypot(x - p.x, z - p.y);
-      if (d > 21) {
+      if (d > 21 || (role==='keeper' && this.bellornSpeaker)) {
         if (person) person.m.visible = false;
         continue;
       }

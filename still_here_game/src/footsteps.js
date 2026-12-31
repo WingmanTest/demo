@@ -49,6 +49,7 @@ export function createFootsteps({ music, player, ui, isOpenWorld, qs }) {
     enabled: !qs || qs.get('sfx') !== '0', state: 'init', ctx: null, buffers: {}, loaded: 0, failed: [],
     steps: 0, surface: null, lastClip: {}, log: [], dist: 0, foot: 1, stride: 1.5, error: null,
   };
+  F.update = () => {};
   if (!F.enabled) { F.state = 'off'; return F; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) { F.state = 'unsupported'; return F; }
@@ -124,6 +125,7 @@ export function createFootsteps({ music, player, ui, isOpenWorld, qs }) {
 
   let px = player.x, pz = player.z, lastMoveAt = -1e9, clock = 0;
   F.update = (dt, dlg) => {
+    if (!F.enabled) { F.dist = 0; return; }
     clock += dt;
     const x = player.x, z = player.z;
     const d = Math.hypot(x - px, z - pz); px = x; pz = z;

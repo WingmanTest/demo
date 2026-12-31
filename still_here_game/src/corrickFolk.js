@@ -103,6 +103,25 @@ export function corrickFolk(gfx,world,level,root,entries,stops){
       const d=hypot(a.x-x,a.z-z);
       if(!ready&&d<64)ready=load();
       const show=d<24&&(!world.sight?.enabled||world.sight.visible(box.setFromCenterAndSize(center.set(a.x,a.y+1,a.z),dims)));
+      // A close Bellorn rig may share this anchor with the fallback.
+      if(a.old.userData.bellornStandIn){
+        if(a.body?.visible){a.body.visible=false;a.body.removeFromParent()}
+        if(a.id==='rusk')a.old.visible=false;
+        continue;
+      }
+      // The road group owns the speaker. Only one body may occupy this stop.
+      const speaker=a.id==='mabry'&&a.old.parent?.getObjectByName('Merren Sedge');
+      if(speaker){
+        speaker.visible=show&&(panel===a.id||d<(speaker.visible?16:13));
+        if(speaker.visible){
+          a.old.visible=false;
+          if(a.body?.visible){a.body.visible=false;a.body.removeFromParent()}
+          speaker.rotation.y=a.yaw+T.MathUtils.clamp(atan2(x-a.x,z-a.z)-a.yaw,-.69,.69);
+          shown++;
+          shadows.setMatrixAt(shadows.count++,basis.setPosition(a.x+speaker.position.x,a.y+.046,a.z+speaker.position.z));
+          continue;
+        }
+      }
       a.old.visible=show&&!library;
       if(!show||!library){
         if(a.body?.visible){a.body.visible=false;a.body.removeFromParent()}

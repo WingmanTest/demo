@@ -24,11 +24,22 @@ export class Net {
     this.onJoined = null; this.onActorJoin = null; this.onActorLeave = null; this.onMasterChange = null; this.onOffline = null; this.onEvent = null; this.onActorName = null;
     this.log = [];
     // Safari kills sockets of backgrounded tabs: when the player comes back, reconnect right away (and rejoin the room)
+    this.handoffCount = 0;
+    const handoffIfMaster = (why) => {
+      if (this.status !== 'online' || !this.isMaster || !this.client) return false;
+      const others = this.actors().filter((a) => a.actorNr !== this.myNr).sort((a, b) => a.actorNr - b.actorNr);
+      if (!others.length) return false;
+      this.handoffCount++;
+      this.note('proactive handoff (' + why + ') -> ' + others[0].actorNr);
+      return this.setMasterClient(others[0].actorNr);
+    };
     document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') { handoffIfMaster('hidden'); return; }
       if (document.visibilityState !== 'visible' || this.dead || this.status !== 'offline') return;
       if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = 0; }
       this.retries = 0; this.dropClient(); this.start();
     });
+    window.addEventListener('pagehide', () => { handoffIfMaster('pagehide'); });
   }
 
   dropClient() { if (this.client) { const c = this.client; this.client = null; try { c.onStateChange = () => {}; c.disconnect(); } catch (e) { /* already closed */ } } }
@@ -99,6 +110,21 @@ export class Net {
     if (this.status !== 'online') return;
     const m = this.client.myRoomMasterActorNr();
     if (m !== this.masterNr) { const old = this.masterNr; this.masterNr = m; this.note('master ' + old + ' -> ' + m); if (this.onMasterChange) this.onMasterChange(m, old); }
+  }
+
+  setMasterClient(actorNr) {
+    if (this.status !== 'online' || !this.client || !actorNr) return false;
+    try {
+      const room = this.client.myRoom();
+      if (!room || typeof room.setMasterClient !== 'function') return false;
+      this.note('setMasterClient -> ' + actorNr);
+      room.setMasterClient(actorNr);
+      this.checkMaster();
+      return true;
+    } catch (e) {
+      this.note('setMasterClient err ' + (e && e.message));
+      return false;
+    }
   }
 
   fail(why) {

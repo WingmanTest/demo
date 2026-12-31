@@ -13,15 +13,15 @@
 /* Prologue -> open world arrival: if this load comes straight from the end of the prologue's Reprieve, paint black from the
    very first frame (before the intro or loading screen can show) and remember it for the intro controller and main.js. */
 (function () {
-  var arrive = false;
-  try { arrive = sessionStorage.getItem('sh_arrive_ow') === '1'; sessionStorage.removeItem('sh_arrive_ow'); } catch (e) {}
-  try { if (new URLSearchParams(location.search).get('arrive') === 'prologue') arrive = true; } catch (e) {}
+  var prologueArrive = false;
+  try { prologueArrive = sessionStorage.getItem('sh_arrive_ow') === '1'; sessionStorage.removeItem('sh_arrive_ow'); } catch (e) {}
+  try { if (new URLSearchParams(location.search).get('arrive') === 'prologue') prologueArrive = true; } catch (e) {}
   var partyTp = false, owUrl = false;
   try { var q0 = new URLSearchParams(location.search); partyTp = q0.has('tp'); owUrl = q0.get('world') === '1' || q0.get('mode') === 'open_world' || q0.has('zone'); } catch (e) {}
   window.__partyTp = partyTp;
-  if (partyTp) arrive = true;   // party fast travel (either map): never replay the intro video
-  window.__arriveFromPrologue = arrive;
-  if (partyTp && !owUrl) arrive = false;   // prologue has no arrive fade-in, so no black cover there
+  // Separate scripted Prologue completion arrival from party fast travel so travel never triggers story completion.
+  window.__arriveFromPrologue = prologueArrive && !partyTp;
+  var arrive = window.__arriveFromPrologue || (partyTp && owUrl);   // black fade-in cover on open-world arrival or cross-map travel
   if (arrive) {
     document.documentElement.classList.add('arriveow');
     try { var u = new URL(location.href); if (u.searchParams.has('arrive')) { u.searchParams.delete('arrive'); history.replaceState(null, '', u.pathname + u.search + u.hash); } } catch (e) {}
@@ -152,11 +152,37 @@ button{font-family:inherit}
 #dlg .who{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--amber);margin-bottom:6px}
 #dlg .tx{font-size:14px;line-height:1.45;color:var(--ink);min-height:62px}
 #dlg button{margin-top:10px;float:right;padding:8px 16px;border-radius:18px;border:1px solid var(--amber);background:rgba(201,154,74,.16);color:var(--bone);font-size:13px;letter-spacing:.04em}
+/* Keep all text prompts above the fixed stick (64 px center + 72 px hit radius + 8 px gap). */
+#dlg:not(.vo){bottom:calc(var(--sab) + 144px)}
+#dlg:not(.vo) button{min-height:44px;line-height:1.32}
+#dlg button[data-dlg-choice]{
+  display:block;float:none;width:100%;box-sizing:border-box;margin:8px 0 0;
+  border:1px solid #886943;border-radius:5px;text-align:left;padding:10px 14px 10px 31px;
+  font-size:14px;letter-spacing:.01em;background:linear-gradient(100deg,#352a22,#19191e);
+  position:relative
+}
+#dlg button[data-dlg-choice]::before{
+  content:"";position:absolute;left:13px;top:calc(50% - 3px);width:5px;height:5px;
+  transform:rotate(45deg);border:1px solid #d7af6a
+}
+#dlg button[data-dlg-choice]:active{background:#4a3929;border-color:#ebc68b}
+#dlg button[data-dlg-choice="step_back"]{background:#17181b;border-color:#575153}
 #dlg:after{content:"";display:block;clear:both}
 body.dlg #cluster,body.dlg #hint{opacity:.15;pointer-events:none}
 /* reprieve + end card */
 .screen{position:fixed;inset:0;z-index:35;display:none;background:#030304;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:0 34px}
 .screen.on{display:flex}
+#reprieve{
+  background:#06070c;padding:0 24px;isolation:isolate;overflow:hidden;
+  box-sizing:border-box;padding-top:32vh
+}
+#reprieve::before{
+  content:"";position:absolute;inset:0 0 44%;z-index:-1;pointer-events:none;
+  background:url('./assets/reprieve42.svg') center bottom / 100% 100% no-repeat;
+  animation:veil-in 1.8s ease-out both
+}
+@keyframes veil-in{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#reprieve::before{animation:none}}
 #reprieve .ln{font-size:20px;line-height:1.5;font-style:italic;color:#d4c8b0;letter-spacing:.02em;margin:7px 0;opacity:0;transition:opacity 1.6s;max-width:320px}
 #reprieve .ln.on{opacity:1}
 #reprieve .tap{position:absolute;bottom:calc(var(--sab) + 48px);font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:rgba(232,223,200,.4);opacity:0;transition:opacity 1s}
@@ -215,7 +241,7 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
 "./src/burdenMotion15.js?v=1":"./src/burdenMotion15.js?v=2fit",
 "./src/parish11.js?v=16":"./src/parish11.js?v=22atlas",
 "./src/lanes11.js?v=1":"./src/lanes11.js?v=18",
-"./src/market12.js?v=16":"./src/market12.js?v=37purge",
+"./src/market12.js?v=16":"./src/market12.js?v=44cast",
 "./src/joinery11.js?v=2":"./src/joinery11.js?v=22ktx2",
 "./src/hearth12.js?v=1":"./src/hearth12.js?v=18",
 "./src/woods11.js?v=2":"./src/woods11.js?v=32caves",
@@ -248,28 +274,32 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
 "sh/gfx":"./src/gfx.js?v=22silk",
 "sh/daynight":"./src/daynight.js?v=25day10",
 "sh/openworld_data":"./src/openworld_data.js?v=37purge",
-  "./src/caveRoutes.js?v=32":"./src/caveRoutes.js?v=37purge",
+  "./src/caveRoutes.js?v=32":"./src/caveRoutes.js?v=38cand",
+  "./src/westernReach.js?v=32":"./src/westernReach.js?v=38cand",
 "sh/openworld":"./src/openworld.js?v=32caves",
-"sh/road_stops":"./src/road_stops.js?v=37purge",
-"sh/zone_templates":"./src/zone_templates.js?v=37purge",
-"sh/corrick_fill":"./src/corrick_fill.js?v=37purge",
-"sh/save_sync":"./src/save_sync.js?v=36classes",
+"sh/road_stops":"./src/road_stops.js?v=38cand",
+"sh/zone_templates":"./src/zone_templates.js?v=38cand",
+"sh/corrick_fill":"./src/corrick_fill.js?v=44cast",
+"sh/save_sync":"./src/save_sync.js?v=39cand2",
 "sh/audio_sfx":"./src/audio_sfx.js?v=28ader1",
 "./src/identity33.js?v=33":"./src/identity33.js?v=36classes",
-"sh/skills":"./src/skills.js?v=36classes",
+"sh/skills":"./src/skills.js?v=38cand",
 "sh/nav_map":"./src/nav_map.js?v=37purge",
-"sh/story_vein":"./src/story_vein.js?v=37purge",
-"./src/partyGuide.js?v=3stand":"./src/partyGuide.js?v=24orbit",
-"sh/mmo_social":"./src/mmo_social.js?v=24orbit",
+"sh/story_vein":"./src/story_vein.js?v=38cand",
+"./src/partyGuide.js?v=3stand":"./src/partyGuide.js?v=47focus",
+"sh/mmo_social":"./src/mmo_social.js?v=39cand2",
 "sh/gear_perks":"./src/gear_perks.js?v=37purge",
 "sh/ow_shrines":"./src/ow_shrines.js?v=37purge",
 "sh/ow_roamers_caches":"./src/ow_roamers_caches.js?v=37purge",
-"sh/ow_coop":"./src/ow_coop.js?v=1coop",
+"sh/ow_coop":"./src/ow_coop.js?v=39cand2",
 "sh/ow_conditions":"./src/ow_conditions.js?v=28ader1",
-"sh/ow_combat":"./src/ow_combat.js?v=40",
-"sh/ow_boss":"./src/ow_boss.js?v=37purge",
-"sh/boss_focus":"./src/boss_focus.js?v=21stand",
-"sh/rpg":"./src/rpg.js?v=37purge",
+"sh/ow_combat":"./src/ow_combat.js?v=45iron",
+"sh/ow_boss":"./src/ow_boss.js?v=45iron",
+"sh/boss_focus":"./src/boss_focus.js?v=47focus",
+"sh/rpg":"./src/rpg.js?v=39cand2",
+"sh/ow_trade":"./src/ow_trade.js?v=39cand2",
+"sh/ow_event_sync":"./src/ow_event_sync.js?v=39cand2",
+"sh/quest_engine":"./src/quest_engine.js?v=40route",
 "sh/camera":"./src/camera.js?v=25follow",
 "sh/world":"./src/world.js?v=27ktx2",
 "sh/actor":"./src/actor.js?v=18",
@@ -279,16 +309,17 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
 "sh/input":"./src/input.js?v=21loot",
 "sh/targeting":"./src/targeting.js?v=39",
 "sh/ui":"./src/ui.js?v=20finish",
-"sh/quest":"./src/quest.js?v=37purge",
+"sh/quest":"./src/quest.js?v=42visual1",
 "sh/deathflow":"./src/deathflow.js?v=28ader1",
 "sh/collapse":"./src/collapse.js?v=17",
 "sh/debug":"./src/debug.js?v=17",
 "./src/wind22.js":"./src/wind22.js?v=23flow",
 "sh/burden":"./src/burden.js?v=34fit",
 "sh/burden_loader":"./src/burden_loader.js?v=17",
-"sh/net":"./src/net.js?v=19",
-"sh/mp":"./src/mp.js?v=40",
-"sh/footsteps":"./src/footsteps.js?v=2mix",
+"sh/net":"./src/net.js?v=38cand",
+"sh/mp":"./src/mp.js?v=38cand",
+"sh/footsteps":"./src/footsteps.js?v=3fix",
+"sh/perf_export":"./src/perf_export.js?v=38cand",
 "sh/music":"./src/music.js?v=18",
 "sh/voice":"./src/voice.js?v=17",
 "sh/env":"./src/env.js?v=26",
@@ -470,5 +501,5 @@ html.sim #sim-island{display:block;position:fixed;left:50%;top:11px;width:124px;
 <div id="load"><div>Loading</div><div class="b"><i></i></div></div>
 <div id="err"></div>
 <div id="sim-island"></div>
-<script type="module" src="./src/main.js?v=34fit"></script>
+<script type="module" src="./src/main.js?v=45iron"></script>
 </body></html>
